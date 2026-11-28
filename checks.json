@@ -37,7 +37,8 @@
         ".gitignore",
         ".gitattributes",
         "checks.json",
-        ".github/workflows/release.yml"
+        ".github/workflows/release.yml",
+        "design/"
       ]
     },
     {

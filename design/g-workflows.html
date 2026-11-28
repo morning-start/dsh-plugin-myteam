@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1280">
+<meta name="dsh-design" content="dshplugin 1280x800">
+<title>工作流 · myteam</title>
+<link rel="stylesheet" href="dsh-shell.css">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="myteam.css">
+<!-- 外框（DSH 插件 · 左侧栏入口）：只改 data-slot 里面，别动外框的结构、文字和 dsh-shell.css -->
+</head>
+<body>
+<div class="dsh-app" data-frame="dsh/sidebar">
+  <aside class="dsh-side">
+    <div class="dsh-brand"><div class="dsh-logo">deepseek<span class="dsh-logo-tag">HARNESS</span></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg></div></div>
+    <div class="dsh-new"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>新会话</div>
+    <nav class="dsh-nav">
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l3 3-3 3-3-3zM18.5 9l3 3-3 3-3-3zM5.5 9l3 3-3 3-3-3zM12 15.5l3 3-3 3-3-3z"/></svg>插件</div>
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>自动化任务</div>
+      <div class="dsh-row on"><span data-slot="entry-icon"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M15.5 5.8a3 3 0 0 1 0 5.4"/><path d="M17 14a4.5 4.5 0 0 1 3.5 5"/></svg></span><span data-slot="entry-label">myteam</span></div>
+      <div class="dsh-row"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="3"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><rect x="14" y="14" width="6" height="6" rx="1.5"/></svg>更多</div>
+    </nav>
+    <div class="dsh-sec">工作区<div class="dsh-sec-acts"><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></svg></div><div class="dsh-iconbtn"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 11v5M9.5 13.5h5"/></svg></div></div></div>
+    <div class="dsh-row"><span class="dsh-folder"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>我的项目</div>
+    <div class="dsh-sess">整理会议记录<span class="dsh-time">2 小时</span></div>
+    <div class="dsh-sess">新会话</div>
+    <div class="dsh-acct"><div class="dsh-avatar">我</div>我的账号</div>
+  </aside>
+  <main class="dsh-main">
+    <div class="dsh-bar"><div class="dsh-iconbtn dsh-corner"><svg class="dsh-i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18"/></svg></div></div>
+    <div data-slot="main">
+      <div class="wt">
+        <aside class="ir">
+          <a class="team" href="g-overview.html" title="全局库 · $DSH_HOME/myteam" style="font-family:var(--dsh-font-code);font-size:12px">my</a>
+          <div class="line"></div>
+          <nav class="ir-nav">
+            <a class="ri " href="g-overview.html" title="概览"><svg class="ic" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>概览</span></a>
+            <a class="ri " href="g-roles.html" title="全局角色"><svg class="ic" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 5.5a3 3 0 0 1 0 5M17 14a6 6 0 0 1 4 6"/></svg><span>角色</span></a>
+            <a class="ri on" href="g-workflows.html" title="全局工作流"><svg class="ic" viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7 8.4l4 7.2M17 8.4l-4 7.2"/></svg><span>工作流</span></a>
+            <a class="ri " href="g-blueprints.html" title="团队蓝图"><svg class="ic" viewBox="0 0 24 24"><path d="M12 3l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4"/><path d="M4 17l8 4 8-4"/></svg><span>蓝图</span></a>
+            <a class="ri " href="g-publish.html" title="发布与全局审计"><svg class="ic" viewBox="0 0 24 24"><path d="M12 16V4M8 8l4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg><span>发布</span><i class="bdg"></i></a>
+          </nav>
+        </aside>
+
+        <div class="pane">
+<div class="hd">
+  <div class="hd-l">
+    <h2>工作流<span class="scope"><b>全局</b> · WorkflowDefinition</span></h2>
+    <p class="sub">
+      <span class="l">4 个</span><i class="sep"></i>
+      <span class="l">用户 3 · 内置 1</span><i class="sep"></i>
+      <span class="l">被 3 个蓝图引用</span>
+      <span class="tr">定义只有 TaskTemplate、初始依赖与完成条件；实例化后才在项目里生成 Run 与任务</span>
+    </p>
+  </div>
+  <div class="hd-r">
+    <button class="btn"><svg class="ic s" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新建工作流</button>
+    <button class="ibtn" title="更多"><svg class="ic" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></button>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="seg">
+    <a href="g-workflows.html" class="on">全部 4</a>
+    <a href="g-workflows.html">用户 3</a>
+    <a href="g-workflows.html">内置 1</a>
+    <a href="g-publish.html">发布 1</a>
+  </div>
+  <span class="grow"></span>
+  <label class="field w"><svg class="ic s" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input placeholder="搜索工作流、模板键" aria-label="搜索工作流"></label>
+</div>
+
+<div class="body pad">
+  <div class="layer"><b>工作流库</b><span>4 张卡 · 点卡片看定义</span><i class="rule"></i><a class="link" href="g-publish.html">最近写入</a></div>
+
+  <div class="grid c3">
+    <a class="rcard" href="g-workflow.html">
+      <div class="rcard-h">
+        <span class="av sm">审</span><span class="nm">结算单点审查</span>
+        <span class="tag line">用户</span><span class="st-chip">v2</span>
+        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+      </div>
+      <div class="id">settlement-review</div>
+      <div class="kws"><span class="kw">4 个 TaskTemplate</span><span class="kw">门禁 3 道</span><span class="kw">4 个角色</span></div>
+      <div class="rcard-foot"><span>蓝图 1 · 副本 2</span><span>1 个本地已改</span><span class="go">定义<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
+    </a>
+
+    <a class="rcard" href="g-workflow.html">
+      <div class="rcard-h">
+        <span class="av sm">版</span><span class="nm">发版检查</span>
+        <span class="tag line">用户</span><span class="st-chip">v3</span>
+        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+      </div>
+      <div class="id">release-check</div>
+      <div class="kws"><span class="kw">5 个 TaskTemplate</span><span class="kw">门禁 2 道</span><span class="kw">3 个角色</span></div>
+      <div class="rcard-foot"><span>蓝图 2 · 副本 1</span><span>未改</span><span class="go">定义<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
+    </a>
+
+    <a class="rcard" href="g-workflow.html">
+      <div class="rcard-h">
+        <span class="av sm">档</span><span class="nm">文档整理</span>
+        <span class="tag line">用户</span><span class="st-chip">v1</span>
+        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+      </div>
+      <div class="id">doc-sweep</div>
+      <div class="kws"><span class="kw">3 个 TaskTemplate</span><span class="kw">门禁 2 道</span><span class="kw">2 个角色</span></div>
+      <div class="rcard-foot"><span>未被引用</span><span>副本 0</span><span class="go">定义<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
+    </a>
+
+    <a class="rcard" href="g-workflow.html">
+      <div class="rcard-h">
+        <span class="av sm">简</span><span class="nm">极简任务</span>
+        <span class="tag line">内置</span><span class="st-chip">v1</span>
+        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+      </div>
+      <div class="id">single-task</div>
+      <div class="kws"><span class="kw">1 个 TaskTemplate</span><span class="kw">门禁 1 道</span><span class="kw">1 个角色</span></div>
+      <div class="rcard-foot"><span>蓝图固定引用</span><span>不可改</span><span class="go">定义<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
+    </a>
+
+    <a class="rcard add" href="g-workflows.html">
+      <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+      <span>新建工作流</span>
+      <span class="muted" style="font-size:12px">从空白或复制现成的工作流；保存算提案</span>
+    </a>
+  </div>
+
+  <div class="box" style="margin-top:14px">
+    <div class="meta-grid">
+      <span class="k">定义里有什么</span><span class="v">TaskTemplate（标题、角色要求、初始依赖、门禁、AC）+ 完成条件；不含真实任务、不含 Run</span>
+      <span class="k">实例化</span><span class="v">蓝图或项目里开 Run 时，才按模板生成任务；之后改定义不会改已在跑的 Run</span>
+      <span class="k">写入</span><span class="v">全部对外只读；发布到 <span class="mono-sm">$DSH_HOME/myteam</span> 要人类确认</span>
+    </div>
+  </div>
+</div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</body>
+</html>
