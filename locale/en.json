@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "MyTeam",
+    "description": "Skeleton for the MyTeam collaboration plugin: registers config and service entry points only; tools and UI come later."
+  }
+}
