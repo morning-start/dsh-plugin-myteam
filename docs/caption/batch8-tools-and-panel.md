@@ -8,7 +8,9 @@
 - **顺序**：① 主体解析（`resolvePrincipal`，所有工具的前置）→ ② 工具定义与注册 →
   ③ 面板查询 RPC → ④ 回头验 U-7 / U-14。
 - **不做**：Web UI 面板本身（客户端半边要单独一轮）；打包发布。
-- **状态**：进行中。
+- **状态**：已完成（2026-11-29）。`npm test` 398 pass / 0 fail；`dsh_project_check` 12 pass / 0 fail。
+  验收「成员能干活、队长能派活；面板读得到同一份投影」——九条工具在真宿主里注册成功，
+  端到端（建队→聘任→建任务→指派→上报→drain→提交→证据→裁决→完成）有用例跑通。
 
 ## 1. 摸底：`captain.sessionId` 存的其实是一个**对象**
 
@@ -115,18 +117,86 @@
 `UNKNOWN_EVENT` 整次失败（**这是对的行为**：未知类型不该被当成"某个实体坏了"）。
 改成真实类型 + 断号（`member.paused` 从 rev1 跳到 rev3），才得到"该实体 unavailable、其余照常"。
 
-## 7. 阶段收口
+## 7. 阶段收口（成员侧 + 面板）
 
 - **Evidence**：`npm test` → `392 pass / 0 fail`，退出码 `0`；`dsh_project_check` → `12 pass / 0 warn / 0 fail`。
 - **Outcome**：done。**批 8 还剩**：队长工具（建队 / 聘任 / 建任务 / 分配 / drain / 裁决 / 完成）。
   面板数据已经就绪，但**客户端半边（Web UI）本轮明确不做**。
 
+## 8. 队长工具：七条，加一个"自举"的例外
+
+- **Saw**：`appointMember` 里写着 `sessionRef: null, // 批 7 接真会话时补`。而**分配要会话**——
+  不补这一行，队长能聘任、却永远派不了活。那条注释就是"批 7 没做完的那一格"。
+- **Decided**：聘任时用 `Agents.spawn` 造一个真会话，把 `sessionRef` 带进事件；
+  `appointMember` 改成 `sessionRef: input.sessionRef ?? null`。没有 `Agents` 时**仍然允许聘任**，
+  但返回里必须写「没有会话——他接不了活（Agents 未接线）」。不能让人以为成员能干活了。
+- **Saw（自举问题）**：建队之前，**没有任何会话能解析成"队长"**——而建队这个动作本身就是产生队长的动作。
+  第一版让所有队长工具都先 `resolvePrincipal`，于是 `create_team` 永远 `NO_BINDING`。
+- **Decided**：`create_team` 带 `bootstrap: true`：不要求先有身份，只要求"有一个会话"，身份由它自己建立。
+  其余六条仍然要求队长身份。
+- **Decided（`drain` 的同步/异步缝）**：`drain` 的 `toSeqOf` 是**同步**的（逐条决策时调用），
+  而读会话 seq 是异步的。所以工具先把"要提交的那几条命令涉及的会话 seq"一次性查出来，再交给 `drain`。
+- **Evidence**：`test/captain-tools.test.js` 6 个用例，其中一条是**端到端**：
+  建队 → 聘任 → 建任务 → 指派 → 成员上报 → drain → 提交 → 再 drain → 记证据 → 裁决 → 完成，
+  最后断言 `task.status === 'done'`；另一条断言"越界写入让完成失败，且 message 里点了文件名"。
+- **Outcome**：done。
+
+### 8.1 一个工具层的坑：`validateProject` 是校验器，不是解析器
+
+`zoneMapOf(project)` 要的是**原始对象**，而 `validateProject(raw)` 成功时只返回 `{ ok: true }`（不带值）。
+第一版写 `zoneMapOf(checked.value)`，于是 `project` 是 `undefined`，报 `Cannot read properties of undefined`。
+这类"名字像解析器、其实是校验器"的函数，读签名看不出来，只能靠跑。
+
+## 9. 接线：六个服务，缺一个就少一半能力
+
+`inject` 从两个加到六个（`storageDomain` / `tools` / `workingDirectory` / `sessions` / `agents` / `workspaceChanges`）。
+这五个在批 7 的探针里都实测存在，所以不是赌。**声明了就会等它们全部就绪**——
+这是刻意的：少一个，工具就会静默地少一半能力。
+
+| 服务 | 用途 |
+|---|---|
+| `sessions` | `currentSeq` → `fromSeq` |
+| `workspaceChanges` | 逐 seq 并集 → 越界核对 |
+| `agents` | 聘任时造真会话 |
+| `workingDirectory` | 项目根（`project.json` 与 `roles/` 在那里） |
+
+### 9.1 真机确认：七个队长工具都被宿主接受
+
+临时打点（验完已删）读到：
+
+```json
+{"stage":"all-tools-registered","tools":["myteam_create_team","myteam_appoint","myteam_task_create",
+ "myteam_task_assign","myteam_drain","myteam_review","myteam_complete"]}
+```
+
+连同前面注册的两个成员工具，**九个工具**在真宿主里注册成功。
+
+## 10. 守卫：两处，都看过红
+
+| 破坏 | 结果 |
+|---|---|
+| 去掉 `create_team` 的 `bootstrap` | 四条红，含端到端验收（`2 pass / 4 fail`） |
+| 聘任不再造会话 | 四条红，含端到端验收——因为"没有会话的成员派不了活" |
+
+恢复后 `398 pass / 0 fail`。
+
+## 11. 批 8 收口
+
+- **Evidence**：`npm test` → `398 pass / 0 fail`，退出码 `0`；`dsh_project_check` → `12 pass / 0 warn / 0 fail`；
+  沙盒里九个工具全部注册成功。
+- **验收对照**（02 原文"成员能干活、队长能派活；面板读得到同一份投影"）：
+  - 成员能干活 ✅ 两个成员工具 + 端到端里真上报、真记证据；
+  - 队长能派活 ✅ 七个队长工具 + 端到端跑完整条链；
+  - 面板读同一份投影 ✅ `buildPanelSnapshot` 吃的是同一个投影，带 `rev`。
+- **Outcome**：done。**批 8 完成**（客户端 Web UI 明确不在本批范围内）。
+
 ## 未验清单（跟着走）
 
 | # | 没验到的事 | 说明 |
 |---|---|---|
-| U-7 | 子会话里的成员工具面 | 成员工具**现在真的注册了**，可以验了——但要有成员会话才能派生子会话 |
+| U-7 | 子会话里的成员工具面 | 九个工具注册了，但"子会话能看到哪些"仍要一次真派生 |
 | U-14 | 打断 agent 的实测路径 | `agents.interrupt` 仍明确失败 |
-| — | 工具的失败呈现 | 用"返回值 + render"绕开了；`execute` 抛错后 runner 怎么呈现**仍未测** |
-| — | 面板客户端 | 快照有了，UI 没有 |
-| — | 队长工具的整链 | 下一段 |
+| — | 工具的失败呈现 | 用"返回值 + render"绕开；`execute` 抛错后 runner 怎么呈现**仍未测** |
+| — | 面板客户端 | 快照有了，Web UI 没有 |
+| — | `Agents.spawn` 在真宿主里造会话 | 适配器有单测，但 `agents.create` 的真实调用发生在聘任工具里，**还没在真宿主里跑过一次聘任** |
+| — | 聘任造出的会话是否真是"成员会话" | 只传了 `sessionId` + `cwd`，没传 preset；成员工具在那边可不可用要靠 U-7 才谈得上 |

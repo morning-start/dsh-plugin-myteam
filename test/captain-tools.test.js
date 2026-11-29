@@ -1,0 +1,232 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { createMemberCommands } from '../src/app/member-commands.js'
+import { createCaptainTools, createMemberTools } from '../src/app/tools.js'
+import { createTaskCommands } from '../src/app/task-commands.js'
+import { createTeamCommands } from '../src/app/team-commands.js'
+import { createRuntime } from '../src/adapters/runtime.js'
+import { createChangeLog } from '../src/adapters/change-log.js'
+import { FakeHostWorkspaceChanges } from './fakes/host.js'
+import { MemoryStorageDomain } from './fakes/kv.js'
+import { FrozenClock, SeqIds } from './fakes/ports.js'
+
+const CAPTAIN_SESSION = 's-cap'
+const MEMBER_SESSION = 's-m1'
+const ZONES = { frontend: ['src/web/**'], docs: ['docs/**'] }
+
+/**
+ * 一套真的装置：真 runtime（含定义存储）+ 真用例 + 真工具。
+ * 事件落进内存 KV，`project.json` / `roles/` 落在一个临时目录。
+ */
+async function setup() {
+  const root = mkdtempSync(join(tmpdir(), 'myteam-b8-'))
+  const clock = new FrozenClock(10_000)
+  const ids = new SeqIds()
+  const changeLog = new FakeHostWorkspaceChanges()
+  const storageDomain = new MemoryStorageDomain()
+
+  const runtime = await createRuntime({ storageDomain, root })
+  assert.equal(runtime.ok, true)
+  const rt = runtime.value
+
+  // project.json：zone 映射是"谁能改哪片文件"的翻译表。
+  // `zones.revision` 是 manifest 的必填字段（validateProject 会查），漏了就是 MANIFEST_INVALID
+  await rt.definitions.write('project.json', {
+    projectId: 'demo',
+    schemaVersion: 1,
+    name: '演示项目',
+    zones: { zones: ZONES, revision: 1 },
+  })
+
+  // 一个角色：只能改 frontend
+  const created = await rt.roles.create({
+    id: 'code-front',
+    scope: 'project',
+    profile: { name: '前端专家', purpose: '把界面做到可用', instructions: '你负责 Web 前端。' },
+    capability: { toolPolicy: { allow: [], deny: [] }, writeZones: ['frontend'] },
+    at: 1_000,
+  })
+  assert.equal(created.ok, true, JSON.stringify(created))
+
+  const teams = createTeamCommands({ store: rt.store, roles: rt.roles, ids, clock })
+  const tasks = createTaskCommands({ store: rt.store, ids, clock, changeLog: createChangeLog({ service: changeLog }) })
+  const member = createMemberCommands({ store: rt.store, ids, clock })
+
+  const seqOf = async () => 0
+  // 假的 Agents：只要我们给 sessionId，就给回一个 SessionRef（真实现是 agents.create）
+  const agents = {
+    async spawn(spec) {
+      return { ok: true, value: { session: { host: 'dsh', id: spec.sessionId }, presetApplied: false, inheritedContext: false } }
+    },
+    async release() {
+      return { ok: true, value: undefined }
+    },
+  }
+  const captainTools = Object.fromEntries(
+    createCaptainTools({ runtime: rt, teams, tasks, seqOf, agents, ids }).map((tool) => [tool.name, tool]),
+  )
+  const memberTools = Object.fromEntries(createMemberTools({ runtime: rt, member }).map((tool) => [tool.name, tool]))
+
+  const cleanup = () => rmSync(root, { recursive: true, force: true })
+  return { rt, root, teams, tasks, member, captainTools, memberTools, changeLog, cleanup }
+}
+
+const captainExec = { callId: 'c1', name: 'x', agent: { id: CAPTAIN_SESSION } }
+/** @param {string} sessionId */ const memberExecFor = (sessionId) => ({ callId: 'c2', name: 'y', agent: { id: sessionId } })
+
+test('ACCEPTANCE: the captain drives a task from creation to done through the tools alone', async () => {
+  const s = await setup()
+  try {
+    // 1. 建队（队长身份由会话决定，不需要参数）
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: '把东西做出来' }, captainExec)
+    assert.equal(team.ok, true, JSON.stringify(team))
+    const teamId = team.teamId
+    assert.match(teamId, /^team-/)
+
+    // 2. 聘任一名成员
+    const appoint = await s.captainTools.myteam_appoint.execute({ teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    assert.equal(appoint.ok, true, JSON.stringify(appoint))
+    const memberSessionId = appoint.sessionId
+
+    // 3. 建任务（带 zone 与验收标准）
+    const task = await s.captainTools.myteam_task_create.execute(
+      { taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' },
+      captainExec,
+    )
+    assert.equal(task.ok, true, JSON.stringify(task))
+
+    // 4. 指派
+    const assign = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(assign.ok, true, JSON.stringify(assign))
+    const attemptId = assign.attemptId
+
+    // 5. 成员上报 progress → 队长 drain 消费
+    const progress = await s.memberTools.myteam_report.execute({ taskId: 't1', attemptId, kind: 'progress', note: '改到一半' }, memberExecFor(memberSessionId))
+    assert.equal(progress.ok, true, JSON.stringify(progress))
+
+    const drained = await s.captainTools.myteam_drain.execute({}, captainExec)
+    assert.equal(drained.ok, true, JSON.stringify(drained))
+    assert.equal(drained.drained[0].action, 'applied')
+
+    // 6. 成员提交 → drain 变成 task.submitted
+    const submit = await s.memberTools.myteam_report.execute({ taskId: 't1', attemptId, kind: 'submit', note: '做完了' }, memberExecFor(memberSessionId))
+    assert.equal(submit.ok, true, JSON.stringify(submit))
+
+    const drainedSubmit = await s.captainTools.myteam_drain.execute({}, captainExec)
+    assert.equal(drainedSubmit.ok, true, JSON.stringify(drainedSubmit))
+    assert.equal(drainedSubmit.drained[0].action, 'submitted')
+
+    // 7. 成员记证据
+    const evidence = await s.memberTools.myteam_evidence.execute({ taskId: 't1', attemptId, kind: 'note', summary: '测试通过' }, memberExecFor(memberSessionId))
+    assert.equal(evidence.ok, true, JSON.stringify(evidence))
+
+    // 8. 裁决 pass
+    const review = await s.captainTools.myteam_review.execute({ taskId: 't1', attemptId, outcome: 'pass', note: '可以' }, captainExec)
+    assert.equal(review.ok, true, JSON.stringify(review))
+
+    // 9. 完成（越界核对由 ChangeLog 真跑：这次没有改文件，所以干净）
+    const done = await s.captainTools.myteam_complete.execute({ taskId: 't1', attemptId }, captainExec)
+    assert.equal(done.ok, true, JSON.stringify(done))
+
+    await s.rt.refresh()
+    assert.equal(s.rt.projection.entities.get('task__t1').data.status, 'done')
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('a member cannot use captain tools, and the refusal says which tool to use instead', async () => {
+  const s = await setup()
+  try {
+    // create_team 是自举动作，谁都能建自己的队；用 task_create 验权限
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    const appointed = await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    const value = await s.captainTools.myteam_task_create.execute({ title: '偷偷建任务', acceptance: ['x'] }, memberExecFor(appointed.sessionId))
+    assert.equal(value.ok, false)
+    assert.equal(value.code, 'FORBIDDEN')
+    assert.match(value.message, /myteam_report/)
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('a captain that writes out of scope is stopped at completion, and the reason names the file', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    const teamId = team.teamId
+    const appointed = await s.captainTools.myteam_appoint.execute({ teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    const memberSessionId = appointed.sessionId
+    await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' }, captainExec)
+    const assign = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+
+    await s.memberTools.myteam_report.execute({ taskId: 't1', attemptId: assign.attemptId, kind: 'submit', note: '交了' }, memberExecFor(memberSessionId))
+    await s.captainTools.myteam_drain.execute({}, captainExec)
+    await s.memberTools.myteam_evidence.execute({ taskId: 't1', attemptId: assign.attemptId, kind: 'note', summary: '好了' }, memberExecFor(memberSessionId))
+    await s.captainTools.myteam_review.execute({ taskId: 't1', attemptId: assign.attemptId, outcome: 'pass', note: '可以' }, captainExec)
+
+    // 这次 attempt 真改了一个越界文件
+    s.changeLog.record(memberSessionId, 0, [{ path: 'src/server/secret.ts' }])
+
+    const done = await s.captainTools.myteam_complete.execute({ taskId: 't1', attemptId: assign.attemptId }, captainExec)
+    assert.equal(done.ok, false)
+    assert.equal(done.code, 'OUT_OF_SCOPE_WRITE')
+    assert.match(done.message, /src\/server\/secret\.ts/)
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('assigning a task outside the member write set is refused before anything is written', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    const appointed = await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    const memberSessionId = appointed.sessionId
+    // 任务在 docs，成员只有 src/web/**
+    await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '写文档', acceptance: ['能跑'], zone: 'docs' }, captainExec)
+
+    const assign = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(assign.ok, false)
+    assert.equal(assign.code, 'OUT_OF_SCOPE_WRITE')
+
+    await s.rt.refresh()
+    assert.equal(s.rt.projection.entities.get('task__t1').data.status, 'planned')
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('without a project root the zone map is missing, and the tools say so instead of guessing', async () => {
+  const storageDomain = new MemoryStorageDomain()
+  const noRoot = await createRuntime({ storageDomain })
+  assert.equal(noRoot.ok, true)
+
+  const zones = await noRoot.value.zoneMap()
+  assert.equal(zones.ok, false)
+  assert.equal(zones.error.code, 'PROJECT_NOT_INITIALIZED')
+  assert.match(zones.error.message, /project\.json/)
+  await noRoot.value.dispose()
+})
+
+test('every captain tool states its required parameters, so the model cannot call one blind', async () => {
+  const s = await setup()
+  try {
+    const tools = createCaptainTools({ runtime: s.rt, teams: s.teams, tasks: s.tasks, seqOf: async () => 0 })
+    assert.deepEqual(
+      tools.map((tool) => tool.name),
+      ['myteam_create_team', 'myteam_appoint', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete'],
+    )
+    for (const tool of tools) {
+      assert.equal(tool.parameters.type, 'object')
+      assert.ok(tool.description.length > 20, `${tool.name} needs a real description`)
+      assert.equal(typeof tool.output.render, 'function')
+    }
+  } finally {
+    s.cleanup()
+  }
+})

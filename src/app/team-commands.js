@@ -117,7 +117,7 @@ export function createTeamCommands(deps) {
         zoneSubset: input.zoneSubset,
         instanceName: input.instanceName,
         zoneMap: input.zoneMap,
-        sessionRef: null, // 批 7 接真会话时补
+        sessionRef: input.sessionRef ?? null, // 有真会话就带上；没有就是 null（批 7 的 Agents 补上）
       })
       if (!planned.ok) return planned
 

@@ -17,11 +17,15 @@
 
 import { fail, ok } from '../kernel/result.js'
 import { foldEvents } from '../domain/projection/index.js'
+import { validateProject, zoneMapOf } from '../domain/project.js'
+import { createRoleRepository } from '../app/role-store.js'
 import { createToolGuard } from '../app/tool-guard.js'
 import { closeEventStore, openEventStore } from './event-store.js'
+import { createDefinitionStore } from './definition-store.js'
 
 /**
  * @param {{ storageDomain: { open: (spec: object) => Promise<{ table: (name: string) => any }> },
+ *           root?: string,
  *           onWarn?: (warning: { code: string, message: string, detail?: unknown }) => void }} deps
  */
 export async function createRuntime(deps) {
@@ -39,6 +43,11 @@ export async function createRuntime(deps) {
 
   const guard = createToolGuard({ projection: /** @type {any} */ (folded).value })
 
+  // 定义存储：角色、团队定义、project.json 都住在文件里（D18）。
+  // 没有 root 就没有定义层——**成员侧工具仍然可用**（它只碰事件），队长侧会明确报错。
+  const definitions = typeof deps.root === 'string' && deps.root !== '' ? createDefinitionStore(deps.root) : null
+  const roles = definitions ? createRoleRepository(definitions) : null
+
   // **必须跟着 refresh 走**：第一版这里直接闭包了 `folded`，于是 `refresh()` 重折了投影、
   // 重建了守卫索引，而 `runtime.projection` 永远还是开机那一刻的空投影。
   // 表现是"工具永远说你不是成员"——不报错，只是谁都不认识。
@@ -49,6 +58,32 @@ export async function createRuntime(deps) {
     domain,
     removedTmp,
     guard,
+    definitions,
+    roles,
+    /**
+     * 读 `project.json` 拿 zone 映射（D15）。**每次现读**，因为它是文件、可能被人改过；
+     * 缓存住就等于让 zone 映射与人手里的文件漂移。
+     * @returns {Promise<{ ok: true, value: { zones: Record<string, readonly string[]> } } | { ok: false, error: object }>}
+     */
+    async zoneMap() {
+      if (!definitions) {
+        return fail('PROJECT_NOT_INITIALIZED', 'no project root is wired, so project.json cannot be read')
+      }
+      let raw
+      try {
+        raw = await definitions.read('project.json')
+      } catch (cause) {
+        return fail(
+          'PROJECT_NOT_INITIALIZED',
+          `project.json could not be read at the project root: ${cause instanceof Error ? cause.message : String(cause)}`,
+        )
+      }
+      const checked = validateProject(raw)
+      if (!checked.ok) return checked
+      // `validateProject` 是**校验器**：成功时返回 `{ ok: true }`，不带值。
+      // 所以这里传的是刚读到的那份 `raw`——别再想着从 `checked.value` 拿。
+      return ok(zoneMapOf(raw))
+    },
     /** 当前投影（调用方只读；refresh 之后才变） */
     get projection() {
       return current

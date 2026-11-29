@@ -27,6 +27,7 @@
  */
 
 import { resolvePrincipal } from '../domain/identity.js'
+import { pendingCommands } from '../domain/drain.js'
 import { COMMAND_KINDS } from '../domain/projection/command.js'
 import { EVIDENCE_KINDS } from '../domain/projection/evidence.js'
 
@@ -167,4 +168,299 @@ export function createMemberTools(deps) {
   }
 
   return [reportTool, evidenceTool]
+}
+
+/**
+ * 队长工具（F2–F14 的入口）。
+ *
+ * 与成员工具同构：刷新投影 → 解析主体 → 断言是队长 → 调用例 → 返回结构化结果。
+ * 差别只有两条：
+ *
+ * 1. **`zoneMap` 来自 `project.json`，每次现读**（`runtime.zoneMap()`）。它是文件、可能被人改过，
+ *    缓存住就等于让"谁能改哪片文件"与人手里的文件漂移；
+ * 2. **`fromSeq` 由调用方提供**（`seqOf(会话 id)`）。它是 T9 越界核对的区间起点，
+ *    这一层不替它猜——没有就明确失败。
+ *
+ * `myteam_complete` 在没有 `ChangeLog` 时会失败（`scopeOk` 缺）。**这是对的**：
+ * 完成需要越界核对，而核对的结论不能由调用方声明。
+ *
+ * @param {{
+ *   runtime: { refresh: () => Promise<any>, projection: any, zoneMap: () => Promise<any> },
+ *   teams: { createTeam: Function, appointMember: Function, releaseMember: Function, cloneMember: Function },
+ *   tasks: { createTask: Function, addDependency: Function, assignTask: Function, drain: Function, review: Function, completeTask: Function },
+ *   seqOf: (sessionId: string) => Promise<number>,
+ *   agents?: { spawn: (spec: object) => Promise<any>, release: Function },
+ *   ids?: { next: (kind: string) => string },
+ * }} deps
+ */
+export function createCaptainTools(deps) {
+  async function prepare(sessionId, { allowMember = false, bootstrap = false } = {}) {
+    const refreshed = await deps.runtime.refresh()
+    if (!refreshed?.ok) {
+      return { error: failure(refreshed?.error?.code ?? 'STORE_READ_FAILED', refreshed?.error?.message ?? 'cannot refresh the projection') }
+    }
+
+    // **建队是自举动作**：团队还不存在时，没有任何会话能解析成"队长"——
+    // 而建队这个动作本身就是产生队长的那个动作。所以它不要求先有身份，
+    // 只要求"有一个会话"，身份由它自己建立（actor 就是那个会话）。
+    if (bootstrap) {
+      if (typeof sessionId !== 'string' || sessionId === '') {
+        return { error: failure('NO_BINDING', 'creating a team needs a session to attribute it to') }
+      }
+      return { actor: { kind: 'captain', teamId: '', session: { host: 'dsh', id: sessionId }, generation: 1 } }
+    }
+
+    const actor = resolvePrincipal(deps.runtime.projection, sessionId ?? null)
+    if (!actor) {
+      return { error: failure('NO_BINDING', 'this session is not a MyTeam principal; only a captain or a member can use these tools') }
+    }
+    if (!allowMember && actor.kind !== 'captain') {
+      return { error: failure('FORBIDDEN', 'only the captain does this; members report with myteam_report') }
+    }
+    return { actor }
+  }
+
+  /**
+   * @param {object} spec
+   * @param {string} spec.name
+   * @param {string} spec.description
+   * @param {object} spec.parameters
+   * @param {(args: any, actor: any) => Promise<any>} spec.run
+   * @param {{ allowMember?: boolean }} [spec.options]
+   */
+  function build(spec) {
+    return {
+      name: spec.name,
+      description: spec.description,
+      parameters: spec.parameters,
+      output: {
+        schema: { type: 'object', properties: { ok: { type: 'boolean' } } },
+        render: (_args, value) => {
+          const v = /** @type {any} */ (value)
+          if (v?.ok) return text(v.message ?? '完成。')
+          return text(`${spec.name} 失败：${v?.code ?? 'UNKNOWN'} — ${v?.message ?? ''}`)
+        },
+      },
+      async execute(args, exec) {
+        const ready = await prepare(/** @type {any} */ (exec)?.agent?.id, spec.options)
+        if (ready.error) return ready.error
+        try {
+          const result = await spec.run(/** @type {any} */ (args) ?? {}, ready.actor)
+          if (result?.ok === false) return failure(result.code, result.message)
+          return result
+        } catch (cause) {
+          // 适配层抛出来的（读文件失败等）也要变成值，不让它穿到 runner 去
+          return failure('INTERNAL', cause instanceof Error ? cause.message : String(cause))
+        }
+      },
+    }
+  }
+
+  const teamIdParam = { type: 'string', description: 'the team id; omit to let the plugin mint one' }
+
+  return [
+    build({
+      name: 'myteam_create_team',
+      description: 'Create a team. You become its captain, and the team starts with no members.',
+      // 见 prepare 的 bootstrap：建队不需要先有身份
+      options: { bootstrap: true },
+      parameters: {
+        type: 'object',
+        properties: {
+          teamId: teamIdParam,
+          name: { type: 'string', description: 'a short human name for the team' },
+          goal: { type: 'string', description: 'what this team is for, in one sentence' },
+        },
+        required: ['name', 'goal'],
+      },
+      async run(args, actor) {
+        const result = await deps.teams.createTeam(deps.runtime.projection, actor, {
+          teamId: args.teamId,
+          name: args.name,
+          goal: args.goal,
+          // 队长就是按这个会话认出来的，不需要调用方声明
+          captainSession: actor.session,
+        })
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return { ok: true, teamId: result.value.event.entity.id, message: `队伍已建：${result.value.event.entity.id}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_appoint',
+      description:
+        'Appoint a member from a role definition. The new member may not share files with any active member, ' +
+        'so pass a zone subset when the role covers more than one area.',
+      parameters: {
+        type: 'object',
+        properties: {
+          teamId: { type: 'string' },
+          roleId: { type: 'string', description: 'a role id from the project roles directory' },
+          zoneSubset: { type: 'array', items: { type: 'string' }, description: 'the zones this instance takes; omit only if the role declares one' },
+          instanceName: { type: 'string' },
+          memberId: teamIdParam,
+        },
+        required: ['teamId', 'roleId'],
+      },
+      async run(args, actor) {
+        const zones = await deps.runtime.zoneMap()
+        if (!zones.ok) return { ok: false, code: zones.error.code, message: zones.error.message }
+
+        // 聘任要带上**真会话**，否则这个成员没法接活（分配时会被"没有会话"拦住）。
+        // 没有 Agents 端口时仍然允许聘任，但要在返回里说清楚——**不能让人以为成员能干活了**。
+        let sessionRef = null
+        if (deps.agents && deps.ids) {
+          const spawned = await deps.agents.spawn({ sessionId: deps.ids.next('session') })
+          if (!spawned.ok) return { ok: false, code: spawned.error.code, message: spawned.error.message }
+          sessionRef = spawned.value.session
+        }
+
+        const result = await deps.teams.appointMember(deps.runtime.projection, actor, {
+          teamId: args.teamId,
+          roleId: args.roleId,
+          zoneSubset: args.zoneSubset,
+          instanceName: args.instanceName,
+          memberId: args.memberId,
+          zoneMap: zones.value,
+          sessionRef,
+        })
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return {
+          ok: true,
+          memberId: result.value.event.entity.id,
+          hasSession: Boolean(sessionRef),
+          sessionId: sessionRef?.id ?? null,
+          message: sessionRef
+            ? `成员已聘任：${result.value.event.entity.id}（会话 ${sessionRef.id}）`
+            : `成员已聘任：${result.value.event.entity.id}，但**没有会话**——他接不了活（Agents 未接线）`,
+        }
+      },
+    }),
+
+    build({
+      name: 'myteam_task_create',
+      description: 'Create a task with acceptance criteria. It starts as planned and is not assigned to anyone.',
+      parameters: {
+        type: 'object',
+        properties: {
+          taskId: { type: 'string', description: 'omit to let the plugin mint one' },
+          title: { type: 'string' },
+          acceptance: { type: 'array', items: { type: 'string' }, description: 'each item is something a reviewer can check; at least one is required' },
+          priority: { type: 'integer', enum: [0, 1, 2] },
+          zone: { type: 'string', description: 'the zone this task touches; a member may only take it if their write set covers it' },
+          deps: { type: 'array', items: { type: 'string' } },
+        },
+        required: ['title', 'acceptance'],
+      },
+      async run(args, actor) {
+        const zones = await deps.runtime.zoneMap()
+        if (!zones.ok) return { ok: false, code: zones.error.code, message: zones.error.message }
+        const result = await deps.tasks.createTask(deps.runtime.projection, actor, { ...args, zoneMap: zones.value })
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return { ok: true, taskId: result.value.taskId, message: `任务已建：${result.value.taskId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_task_assign',
+      description:
+        'Assign a planned task to a member. The task starts running with an attempt; the member must be told its attempt id.',
+      parameters: {
+        type: 'object',
+        properties: { taskId: { type: 'string' }, memberId: { type: 'string' } },
+        required: ['taskId', 'memberId'],
+      },
+      async run(args, actor) {
+        const zones = await deps.runtime.zoneMap()
+        if (!zones.ok) return { ok: false, code: zones.error.code, message: zones.error.message }
+
+        const member = deps.runtime.projection.entities.get(`member__${args.memberId}`)
+        if (!member || member.state !== 'ok') {
+          return { ok: false, code: 'NOT_FOUND', message: `member "${args.memberId}" does not exist` }
+        }
+        const sessionId = member.data?.sessionRef?.id
+        if (typeof sessionId !== 'string') {
+          return { ok: false, code: 'NOT_FOUND', message: `member "${args.memberId}" has no session, so there is nothing to run the task in` }
+        }
+        const fromSeq = await deps.seqOf(sessionId)
+
+        const result = await deps.tasks.assignTask(deps.runtime.projection, actor, {
+          taskId: args.taskId,
+          memberId: args.memberId,
+          fromSeq,
+          zoneMap: zones.value,
+        })
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return { ok: true, attemptId: result.value.attemptId, message: `已派给 ${args.memberId}，attempt ${result.value.attemptId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_drain',
+      description:
+        'Consume the member command queue before your next action. One command becomes one event; ' +
+        'a submit turns into task.submitted, the others become applied or rejected.',
+      parameters: { type: 'object', properties: {} },
+      async run(_args, actor) {
+        // `drain` 的 `toSeqOf` 是**同步**的（它在逐条决策里被调用），而读会话 seq 是异步的。
+        // 所以先把要提交的那几条命令涉及的会话 seq 一次性查出来，再交给 drain。
+        const seqs = new Map()
+        for (const command of pendingCommands(deps.runtime.projection)) {
+          if (command.data.kind !== 'submit') continue
+          const task = deps.runtime.projection.entities.get(`task__${command.data.taskId}`)
+          const attempt = (task?.data?.attempts ?? []).find((item) => item.id === command.data.attemptId)
+          const sessionId = attempt?.sessionId
+          if (typeof sessionId !== 'string' || seqs.has(sessionId)) continue
+          seqs.set(sessionId, await deps.seqOf(sessionId))
+        }
+
+        const result = await deps.tasks.drain(deps.runtime.projection, actor, {
+          toSeqOf: (attempt) => seqs.get(attempt?.sessionId) ?? null,
+        })
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        const drained = result.value.drained ?? []
+        return {
+          ok: true,
+          drained,
+          message: drained.length === 0 ? '队列是空的。' : `已处理 ${drained.length} 条：${drained.map((item) => `${item.commandId}=${item.action}`).join(', ')}`,
+        }
+      },
+    }),
+
+    build({
+      name: 'myteam_review',
+      description: 'Judge a submitted attempt. A pass leaves the task at the gate; a fail returns it to the pool.',
+      parameters: {
+        type: 'object',
+        properties: {
+          taskId: { type: 'string' },
+          attemptId: { type: 'string' },
+          outcome: { type: 'string', enum: ['pass', 'fail', 'blocked'] },
+          note: { type: 'string', description: 'why; a fail without a reason leaves the member guessing' },
+        },
+        required: ['taskId', 'attemptId', 'outcome', 'note'],
+      },
+      async run(args, actor) {
+        const result = await deps.tasks.review(deps.runtime.projection, actor, args)
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return { ok: true, message: `已裁决：${args.outcome}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_complete',
+      description:
+        'Complete a reviewed task. Refused when there is no pass verdict, no evidence, or an out-of-scope write.',
+      parameters: {
+        type: 'object',
+        properties: { taskId: { type: 'string' }, attemptId: { type: 'string' } },
+        required: ['taskId', 'attemptId'],
+      },
+      async run(args, actor) {
+        const result = await deps.tasks.completeTask(deps.runtime.projection, actor, args)
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return { ok: true, message: '任务已完成' }
+      },
+    }),
+  ]
 }
