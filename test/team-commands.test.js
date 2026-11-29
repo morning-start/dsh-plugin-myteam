@@ -220,41 +220,76 @@ test('a member holding a live attempt cannot be released (M4)', async () => {
   assert.match(/** @type {any} */ (result).error.message, /live attempt/)
 })
 
-test('a body with live clones cannot be released before the clones are gone (K4)', async () => {
-  const { store, roles, clock, commands } = setup()
-  await seedRole(roles)
+test('a clone is appointed by the same command path, and inherits the body role verbatim', async () => {
+  const { store, roles, commands } = setup()
+  await seedRole(roles, { capability: { toolPolicy: { allow: [], deny: [] }, writeZones: ['frontend', 'docs'] } })
   await commands.createTeam(await projectionOf(store), captain, {
     teamId: 'core',
     name: '核心队',
     goal: 'x',
     captainSession: { host: 'dsh', id: 's-cap' },
   })
-  await commands.appointMember(await projectionOf(store), captain, { teamId: 'core', roleId: 'code-front', zoneMap, memberId: 'm1' })
+  await commands.appointMember(await projectionOf(store), captain, {
+    teamId: 'core',
+    roleId: 'code-front',
+    // 本体要同时持有两块：分身只能拿本体**已有**的一部分（K2），不能拿它没有的
+    zoneSubset: ['frontend', 'docs'],
+    zoneMap: { zones: { frontend: ['src/web/**'], docs: ['docs/**'] } },
+    memberId: 'm1',
+  })
 
-  // 直接写一条 member.cloned：F6b 的用例还没写，但 K4 的判据现在就得对
-  clock.advance(100)
-  await store.append(
-    makeEvent({
-      type: 'member.cloned',
-      kind: 'member',
-      id: 'm1-clone',
-      revision: 1,
-      at: clock.now(),
-      payload: {
-        teamId: 'core',
-        parentId: 'm1',
-        roleId: 'code-front',
-        roleHash: 'sha256:aaaa',
-        instanceName: '前端-分身',
-        writeSet: { patterns: ['src/web/a/**'], hash: 'h2' },
-        sessionRef: null,
-      },
-    }),
-  )
+  const cloned = await commands.cloneMember(await projectionOf(store), captain, {
+    teamId: 'core',
+    parentId: 'm1',
+    zoneSubset: ['docs'],
+    zoneMap: { zones: { frontend: ['src/web/**'], docs: ['docs/**'] } },
+    memberId: 'm1-c1',
+  })
+  assert.equal(cloned.ok, true)
+
+  const projection = await projectionOf(store)
+  const body = /** @type {any} */ (projection).entities.get('member__m1').data
+  const clone = /** @type {any} */ (projection).entities.get('member__m1-c1').data
+
+  assert.equal(clone.parentId, 'm1')
+  assert.equal(clone.roleId, body.roleId)
+  assert.equal(clone.roleHash, body.roleHash)
+  assert.deepEqual(clone.writeSet.patterns, ['docs/**'])
+  assert.equal(store.size, 3, 'team + body + clone, one event each')
+})
+
+test('a body with live clones cannot be released before the clones are gone (K4)', async () => {
+  const { store, roles, commands } = setup()
+  await seedRole(roles, { capability: { toolPolicy: { allow: [], deny: [] }, writeZones: ['frontend', 'docs'] } })
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core',
+    name: '核心队',
+    goal: 'x',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  await commands.appointMember(await projectionOf(store), captain, {
+    teamId: 'core',
+    roleId: 'code-front',
+    // 本体要同时持有两块：分身只能拿本体**已有**的一部分（K2），不能拿它没有的
+    zoneSubset: ['frontend', 'docs'],
+    zoneMap: { zones: { frontend: ['src/web/**'], docs: ['docs/**'] } },
+    memberId: 'm1',
+  })
+  await commands.cloneMember(await projectionOf(store), captain, {
+    teamId: 'core',
+    parentId: 'm1',
+    zoneSubset: ['docs'],
+    zoneMap: { zones: { frontend: ['src/web/**'], docs: ['docs/**'] } },
+    memberId: 'm1-c1',
+  })
 
   const result = await commands.releaseMember(await projectionOf(store), captain, { teamId: 'core', memberId: 'm1' })
   assert.equal(/** @type {any} */ (result).error.code, 'MEMBER_BUSY')
-  assert.match(/** @type {any} */ (result).error.message, /m1-clone/)
+  assert.match(/** @type {any} */ (result).error.message, /m1-c1/)
+
+  // 把分身放掉之后本体才能走
+  assert.equal((await commands.releaseMember(await projectionOf(store), captain, { teamId: 'core', memberId: 'm1-c1' })).ok, true)
+  assert.equal((await commands.releaseMember(await projectionOf(store), captain, { teamId: 'core', memberId: 'm1' })).ok, true)
 })
 
 test('releasing a member of another team is NOT_FOUND, not a silent no-op', async () => {

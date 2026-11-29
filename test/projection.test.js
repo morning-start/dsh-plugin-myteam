@@ -250,6 +250,24 @@ test('completion without evidence is refused by the fold too (EV4)', () => {
   assert.match(task?.reason?.message ?? '', /without any evidence/)
 })
 
+test('a body with live clones cannot be paused either - K4 blocks every step down (K4)', () => {
+  const events = [
+    teamCreated(),
+    memberAppointed('m1', 1),
+    memberAppointed('m1-c1', 1, 'core'),
+    ev('member.paused', 'member', 'm1', 2, {}),
+  ]
+  // the clone needs a parentId; the shared builder adds it only when asked
+  events[2].payload.parentId = 'm1'
+  events[2].type = 'member.cloned'
+
+  const folded = /** @type {any} */ (foldEvents(events)).value
+  const member = entityOf(folded, 'member', 'm1')
+  assert.equal(member?.state, ENTITY_STATE.UNAVAILABLE)
+  assert.equal(member?.reason?.code, 'MEMBER_BUSY')
+  assert.match(member?.reason?.message ?? '', /m1-c1/)
+})
+
 test('a member with a live attempt cannot be paused (M4), and the fold says so', () => {
   const events = [
     teamCreated(),

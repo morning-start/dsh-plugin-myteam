@@ -10,6 +10,7 @@
  */
 
 import { fail, ok } from '../../kernel/result.js'
+import { liveClonesOf } from '../workload.js'
 import { bad, hasLiveAttempt } from './context.js'
 
 /** 成员状态边 —— 目录 #5–#9 的前置列。 */
@@ -56,6 +57,18 @@ function moveMember(data, type, event, ctx) {
   }
   if ((edge.to === 'paused' || edge.to === 'released') && hasLiveAttempt(ctx, data.id)) {
     return fail('MEMBER_BUSY', `${type} refused: this member still has an executable attempt; finish or revoke it first`)
+  }
+  // K4 / M2‴：本体下去之前先把分身收掉。少了这条，一支有分身的队伍可以
+  // 暂停本体然后继续用分身干活——分身就没有归属了，切片也没人负责收回。
+  if (edge.to !== 'active') {
+    const clones = liveClonesOf(ctx, data.id)
+    if (clones.length > 0) {
+      return fail(
+        'MEMBER_BUSY',
+        `${type} refused: this member still has ${clones.length} live clone(s): ` +
+          `${clones.map((clone) => clone.id).join(', ')}; release them first (K4)`,
+      )
+    }
   }
   return ok({ ...data, status: edge.to, updatedAt: event.at })
 }

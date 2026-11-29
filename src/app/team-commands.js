@@ -17,6 +17,7 @@
 
 import { fail, ok } from '../kernel/result.js'
 import { planAppointment, planTeamCreation, requireActiveTeam } from '../domain/appointment.js'
+import { planClone } from '../domain/clone.js'
 import { createEvent } from '../domain/events.js'
 import { applyEvent, ENTITY_STATE } from '../domain/projection/index.js'
 import { hasLiveAttempt, liveClonesOf } from '../domain/workload.js'
@@ -122,6 +123,41 @@ export function createTeamCommands(deps) {
 
       const event = createEvent({
         type: 'member.appointed',
+        actor,
+        at: deps.clock.now(),
+        entity: { kind: 'member', id: memberId },
+        revision: 1,
+        payload: /** @type {any} */ (planned).value,
+      })
+      const written = await appendOne(projection, event)
+      if (!written.ok) return written
+      return ok({ memberId, .../** @type {any} */ (written).value })
+    },
+
+    /**
+     * F6b 派生分身（K1–K4）。**不读角色库**：分身的 `roleId`/`roleHash` 逐字继承本体（K1），
+     * 读角色定义等于给分身一个"更新版本的角色"，那正是 K1 禁止的事。
+     * @param {import('../domain/projection/core.js').Projection} projection
+     * @param {any} actor
+     * @param {{ teamId: string, parentId: string, zoneSubset?: readonly string[], instanceName?: string, zoneMap: { zones: Record<string, readonly string[]> }, memberId?: string }} input
+     */
+    async cloneMember(projection, actor, input) {
+      const authorized = requireCaptain(actor)
+      if (!authorized.ok) return authorized
+
+      const memberId = input.memberId ?? deps.ids.next('member')
+      const planned = planClone(projection, {
+        teamId: input.teamId,
+        memberId,
+        parentId: input.parentId,
+        zoneSubset: /** @type {any} */ (input.zoneSubset),
+        instanceName: input.instanceName,
+        zoneMap: input.zoneMap,
+      })
+      if (!planned.ok) return planned
+
+      const event = createEvent({
+        type: 'member.cloned',
         actor,
         at: deps.clock.now(),
         entity: { kind: 'member', id: memberId },
