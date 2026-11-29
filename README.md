@@ -1,60 +1,53 @@
 # @morning-start/dsh-plugin-myteam
 
-Teams of expert agents inside DeepSeek Harness: a captain decides what gets done, members do it,
-and every change lands as an event you can audit afterwards.
+DeepSeek Harness 里的多智能体团队：队长决定做什么，成员去做，每一次改动都落成一条事后可以审计的事件。
 
-> **Status: not usable yet.** The plugin row loads, but it registers no tool and no panel —
-> installing it today gives you nothing you can click. This page will say so plainly when that
-> changes; until then treat it as a preview of the shape, not a feature.
+> **当前状态：还不能用。** 插件行能加载，但还没有任何工具和面板——现在装上，你点不到任何东西。
+> 等它能用了，这一句会改口；在那之前，把它当成"形状预览"，不是功能。
 
-## What it adds
+## 它带来什么
 
-One Host plugin row, `myteam`. The row is active but inert today.
+一个 Host 插件行：`myteam`。这一行今天是活的，但什么也不做。
 
-What it is being built for, in two parts:
+要做的是两件事：
 
-- **角色管理** — role definitions you write once and reuse across projects. A role says what an agent
-  is for, which tools it may use, and which parts of the repository it may write.
-- **任务管理** — tasks with dependencies, assigned by the captain to the member whose role covers the
-  area the task touches. Two members can never hold the same files.
+- **角色管理** —— 写一次、跨项目复用的角色定义。一个角色说清三件事：这个 agent 是干什么的、
+  能用哪些工具、能改仓库里的哪些区域。
+- **任务管理** —— 带依赖的任务，由队长派给"角色正好覆盖了这块区域"的成员。
+  两个成员永远不会同时持有同一片文件。
 
-If you want to read what it is supposed to do before it does it, the scenario and function-path
-document is [docs/02-场景与功能路径.md](docs/02-场景与功能路径.md).
+想在它能用之前先看它打算做什么：场景与功能路径在 [docs/02-场景与功能路径.md](docs/02-场景与功能路径.md)。
 
-## Install
+## 安装
 
-**This bundle is under development, so it goes into a sandbox first.** Installing a
-local bundle into the environment you actually work in risks a host that boots with a
-broken composition; a sandbox makes that cost nothing.
+**这个包还在开发中，所以先进沙盒。** 把本地包装进你实际在用的环境，风险是那个宿主起来时组合是坏的；
+沙盒让这个代价等于零。
 
-With `@morning-start/dsh-plugin-creator` installed, ask the agent in Creator mode to:
+装好 `@morning-start/dsh-plugin-creator` 之后，让 Creator 模式里的 agent 执行：
 
 ```
-dsh_sandbox { action: 'create', name: 'dev', plugin: '<this directory>' }
+dsh_sandbox { action: 'create', name: 'dev', plugin: '<本目录>' }
 dsh_sandbox { action: 'start', name: 'dev' }
 ```
 
-Then add a model once in the page (Settings → Models); the sandbox keeps it, so later
-runs are just `start dev`.
+然后在页面里加一次模型（设置 → 模型）；沙盒会记住它，之后只需要 `start dev`。
 
-Installing into the current environment is a deliberate step, not the default:
+装进当前环境是**刻意的一步，不是默认**：
 
-- publish it and install by registry spec, or
-- the user explicitly decides to link it here, and sets `DSH_ALLOW_LOCAL_PLUGIN_INSTALL=1`
-  for the host before restarting (the install guard in `@morning-start/dsh-plugin-creator` refuses a
-  local bundle install otherwise).
+- 发布它，然后按 registry 规格安装；或者
+- 你明确决定在这里 link 它，并在重启宿主前设 `DSH_ALLOW_LOCAL_PLUGIN_INSTALL=1`
+  （否则 `dsh-plugin-creator` 的安装守卫会拒绝本地包安装）。
 
-A local directory install links this checkout, so later edits are picked up without
-reinstalling — but a changed module needs a restart to load a fresh module generation.
+本地目录安装是 link 进来，所以之后的改动不用重装就能生效——但**模块变了要重启**，
+才会加载新的模块世代。
 
-## Verify
+## 确认装上了
 
-1. `dsh --profile <profile> --dump-config` shows the `myteam` row.
-2. The row is active and the plugin loads without a diagnostic.
-   Nothing is user-visible yet — that is the expected result right now, not a failure.
+1. `dsh --profile <profile> --dump-config` 里能看到 `myteam` 这一行。
+2. 这一行是 active，插件加载时没有诊断信息。
+   现在还看不到任何东西——这是**预期结果，不是失败**。
 
-## Developing this plugin
+## 开发这个插件
 
-Everything about building it — how to run the tests, where source and documents belong, the
-invariants that must not break, and how to add a new capability — is in [AGENTS.md](AGENTS.md).
-Publishing is covered there too; nothing is published from your machine.
+怎么跑测试、源码和文档各放哪儿、哪些不变量不能破、怎么加一个新能力——都在 [AGENTS.md](AGENTS.md)。
+发布流程也在那份里；**本机不发版**。
