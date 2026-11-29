@@ -39,7 +39,8 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 ```
 
 沙盒按 4 个阶段推进（`apply` → 开域 → 折投影 → 挂守卫），**任何一步失败都会让后续功能静默消失**，
-所以改动接线之后跑一次是真有必要的。剩下的（面板、成员工具）等批 8。
+所以改动接线之后跑一次是真有必要的。要让沙盒也能真跑会话，得先有模型；
+`tmp/sandboxes/dev` 里现在有一份从 `probe` 复制过来的模型配置（本机文件，不是仓库内容）。
 
 ## 2. 内容归属：先问「这是哪一类」
 
@@ -145,16 +146,22 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 **批 6**（写文件守卫 + 越界事后核）、**批 7**（真会话：`Sessions` / `ChangeLog` / `Agents` 三个适配器、
 守卫挂上 `tools.guard`、`index.js` 首次真接线，沙盒里确认过 `apply` 走到挂守卫）。
 
-进行中：**批 8**（面板 / RPC / 工具）。
+进行中：**批 8 收尾**（面板客户端还没做）。
 
 已完成：主体解析 `resolvePrincipal`、**九个工具**（两个成员 + 七个队长，沙盒里确认过全部注册上）、
-面板数据 `buildPanelSnapshot`（一次给全 + `rev`）、`inject` 扩到六个服务。
-未完成：面板客户端（Web UI）。
+面板数据 `buildPanelSnapshot`（一次给全 + `rev`）、`inject` 扩到七个服务；
+**U-7 修法**（`src/app/member-setup.js`：用 `deny` 在成员作用域里去掉队长工具）、
+**U-14 落点**（`subagents.interruptByUser`）。
 
-下一步：**Web UI 面板**（客户端半边），或先补 U-7（子会话里的成员工具面）。
+**项目根是按会话的**：`workingDirectory.get(sessions.get(id))`。
+别用 `workingDirectory.defaultDirectory`——那是**部署兜底**（真机里是 `.dsh/profiles/desktop`），
+批 8 用它当项目根，结果 `project.json` 找不到。
+
+下一步：**Web UI 面板**；或者先给"给成员会话发一条消息"做入口——
+没有它，`restrict` 是否真的生效就永远验不了（见 `docs/caption/member-tool-surface.md`）。
 
 每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
-**未验清单跟着走，不会自己消失**：U-7（子会话里的成员工具面）与 U-14（打断 agent 的实测路径）
-都要等成员工具注册（批 8）才谈得上。
+**未验清单跟着走，不会自己消失**：U-7 的**修法**已落地，但"`restrict` 是否真的生效"仍没验到；
+U-14 的落点找到了（`subagents.interruptByUser`），但"真打断一个跑着的 agent"也没验过。
 
 > §8 这段只在每批收口时改一次。如果你读着觉得它旧了，**以 `docs/caption/` 里最近一份台账为准**。
