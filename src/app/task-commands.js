@@ -14,11 +14,75 @@ import { planAssignment } from '../domain/assignment.js'
 import { decideCommand, pendingCommands } from '../domain/drain.js'
 import { createEvent } from '../domain/events.js'
 import { planCompletion, planVerdict } from '../domain/review.js'
+import { checkScope } from '../domain/scope.js'
 import { planDependency, planDependencyRemoval, planTaskCreation } from '../domain/task-plan.js'
 import { applyEvent, ENTITY_STATE } from '../domain/projection/index.js'
+import { listOf } from '../domain/projection/core.js'
 
 /**
- * @param {{ store: import('../ports/ports.js').EventStore, ids: { next: (prefix: string) => string }, clock: { now: () => number } }} deps
+ * F16 事后核的实现（**模块级**，不是对象方法）。
+ *
+ * 写成对象方法、内部用 `this.scopeOf`，一旦有人 `const { completeTask } = commands`
+ * 解构出来调用就会静默失效——那种错只在生产里出现，测试里永远绿的。
+ *
+ * @param {import('../domain/projection/core.js').Projection} projection
+ * @param {{ taskId: string, attemptId: string }} input
+ * @param {{ changeLog?: import('../ports/ports.js').ChangeLog }} deps
+ */
+async function scopeOfImpl(projection, input, deps) {
+  if (!deps.changeLog) {
+    return fail(
+      'INTERNAL',
+      'no ChangeLog port is wired, so the out-of-scope check cannot be computed; ' +
+        'either pass the port or let the caller supply scopeOk explicitly',
+    )
+  }
+
+  const taskRecord = projection.entities.get(`task__${input.taskId}`)
+  if (!taskRecord || taskRecord.state !== ENTITY_STATE.OK) {
+    return fail('NOT_FOUND', `task "${input.taskId}" does not exist or cannot be read`)
+  }
+  const attempt = (taskRecord.data.attempts ?? []).find((item) => item.id === input.attemptId)
+  if (!attempt) return fail('ATTEMPT_STALE', `no attempt "${input.attemptId}" on task "${input.taskId}"`)
+  if (!Number.isInteger(attempt.toSeq)) {
+    // 没有右边界就核不了：区间开放意味着"整段历史都算这次改的"（T9）
+    return fail('TASK_NOT_READY', `attempt "${input.attemptId}" has no toSeq yet; it has not been submitted`)
+  }
+
+  const memberRecord = projection.entities.get(`member__${attempt.memberId}`)
+  const sessionRef = memberRecord?.state === ENTITY_STATE.OK ? memberRecord.data.sessionRef : null
+  if (!sessionRef) {
+    return fail('NOT_FOUND', `member "${attempt.memberId}" has no session, so its changes cannot be inspected`)
+  }
+
+  let changed
+  try {
+    changed = await deps.changeLog.changedFiles(sessionRef, attempt.fromSeq, attempt.toSeq)
+  } catch (error) {
+    return fail(
+      'STORE_READ_FAILED',
+      `cannot read the change log for session ${String(sessionRef.id)}: ${/** @type {Error} */ (error).message}`,
+    )
+  }
+
+  // 证据里引用的文件也算"改了什么"：artifacts 之外的东西被当证据塞进来，同样要拦
+  const evidenceFiles = []
+  for (const record of listOf(projection, 'evidence')) {
+    if (record.state !== ENTITY_STATE.OK || record.data?.taskId !== input.taskId) continue
+    const path = record.data?.ref?.path
+    if (typeof path === 'string') evidenceFiles.push(path)
+  }
+
+  const result = checkScope({
+    writeSet: memberRecord.data.writeSet ?? { patterns: [] },
+    changedFiles: changed,
+    evidenceFiles,
+  })
+  return ok({ ...result, changedFiles: [...changed], evidenceFiles })
+}
+
+/**
+ * @param {{ store: import('../ports/ports.js').EventStore, ids: { next: (prefix: string) => string }, clock: { now: () => number }, changeLog?: import('../ports/ports.js').ChangeLog }} deps
  */
 export function createTaskCommands(deps) {
   /** @param {any} actor */
@@ -235,17 +299,52 @@ export function createTaskCommands(deps) {
     },
 
     /**
+     * F16 越界事后核：把这次 attempt **实际改了什么**与它**被允许改什么**对一遍。
+     *
+     * 这是判据，不是建议——守卫可以被绕过（子会话、直接写文件、另一个工具），
+     * 事后核不会（C24）。所以完成时用它给出的结论，而不是调用方说了算。
+     *
+     * @param {import('../domain/projection/core.js').Projection} projection
+     * @param {{ taskId: string, attemptId: string }} input
+     */
+    async scopeOf(projection, input) {
+      return scopeOfImpl(projection, input, deps)
+    },
+
+    /**
      * F14 完成。`scopeOk` 由守卫（批 6）给出，这一层只收结论、不替它猜。
      * @param {import('../domain/projection/core.js').Projection} projection
      * @param {any} actor
-     * @param {{ taskId: string, attemptId: string, scopeOk: boolean }} input
+     * @param {{ taskId: string, attemptId: string, scopeOk?: boolean }} input
      */
     async completeTask(projection, actor, input) {
       const authorized = requireCaptain(actor)
       if (!authorized.ok) return authorized
 
-      const planned = planCompletion(projection, input)
-      if (!planned.ok) return planned
+      // 有 ChangeLog 就**自己算**；没有才退回到"调用方给了结论"。
+      // 顺序不能反：先信调用方再算，等于给自己留了一个"忘了就默认通过"的口子。
+      let scopeOk = input.scopeOk
+      let scope = null
+      if (deps.changeLog) {
+        const checked = await scopeOfImpl(projection, { taskId: input.taskId, attemptId: input.attemptId }, deps)
+        if (!checked.ok) return checked
+        scope = /** @type {any} */ (checked).value
+        scopeOk = scope.ok
+      }
+
+      const planned = planCompletion(projection, { ...input, scopeOk: /** @type {any} */ (scopeOk) })
+      if (!planned.ok) {
+        if (scope && !scope.ok) {
+          // 越界时把"越了哪些"带上，否则队长只知道"不行"
+          return fail(
+            'OUT_OF_SCOPE_WRITE',
+            `${planned.error.message} — violations: ${scope.violations
+              .map((item) => `${String(item.path ?? item.rawPath)} (${item.source})`)
+              .join(', ')}`,
+          )
+        }
+        return planned
+      }
 
       const record = projection.entities.get(`task__${input.taskId}`)
       const event = createEvent({
