@@ -98,22 +98,51 @@
  */
 
 /**
- * 端口清单 —— 用来机械检查"每个端口是否都有假实现"。
- * 加端口必须同时改 06 §2 与这里。
+ * 端口方法表 —— 端口的**可执行契约**。
+ *
+ * 这张表有三个用处，缺一不可：
+ *  1. 机械检查"每个端口都有假实现、且假实现一个方法都不少"（test/fakes.test.js）；
+ *  2. 机械检查 B2（每端口 ≤ 5 个方法）——加方法时先撞这里的上限；
+ *  3. 适配器按它自查，避免"宿主有这个能力但我们忘了接"。
+ *
+ * 加端口 / 加方法必须同时改 06 §2 与这里，否则测试红。
  */
-export const PORT_NAMES = Object.freeze([
-  'EventStore',
-  'DefinitionStore',
-  'Clock',
-  'Ids',
-  'Identity',
-  'Agents',
-  'ChangeLog',
-  'Approval',
-  'PackCodec',
-  'Sessions',
-  'WorkspaceFiles',
-])
+export const PORT_METHODS = Object.freeze({
+  EventStore: Object.freeze(['append', 'appendMany', 'scanAll']),
+  DefinitionStore: Object.freeze(['read', 'list', 'write', 'remove']),
+  Clock: Object.freeze(['now']),
+  Ids: Object.freeze(['next']),
+  Identity: Object.freeze(['resolvePrincipal']),
+  Agents: Object.freeze(['spawn', 'release', 'resume', 'interrupt']),
+  ChangeLog: Object.freeze(['changedFiles']),
+  Approval: Object.freeze(['request', 'verify']),
+  PackCodec: Object.freeze(['encode', 'decode']),
+  Sessions: Object.freeze(['alive', 'currentSeq', 'listFor']),
+  WorkspaceFiles: Object.freeze(['list']),
+})
+
+/** 端口清单 —— 由 PORT_METHODS 派生，避免两张表打架。 */
+export const PORT_NAMES = Object.freeze(Object.keys(PORT_METHODS))
 
 /** 每个端口的方法上限（06 B2）。 */
 export const MAX_PORT_METHODS = 5
+
+/**
+ * 失败结果的唯一构造点 —— 别在适配器里手拼对象，少一个字段就少一条纪律。
+ * @param {string} code       contracts/02 里的错误码
+ * @param {string} message
+ * @param {boolean} [retryable]
+ * @returns {{ ok: false, code: string, message: string, retryable: boolean }}
+ */
+export function fail(code, message, retryable = false) {
+  return { ok: false, code, message, retryable }
+}
+
+/**
+ * @template T
+ * @param {T} value
+ * @returns {{ ok: true, value: T }}
+ */
+export function ok(value) {
+  return { ok: true, value }
+}
