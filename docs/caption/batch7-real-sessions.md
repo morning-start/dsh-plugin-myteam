@@ -52,6 +52,37 @@
 - **Evidence**：`npm test` → `337 pass / 0 fail`，退出码 `0`；`dsh_project_check` → `12 pass / 0 warn / 0 fail`。
 - **Outcome**：done。**下一步**：把守卫挂到 `tools.guard` 上（要改 `index.js`，这是它第一次有真内容）。
 
+## 5. `tools.guard` 的契约：查出来的，不是猜的
+
+- **Saw**：`cordis_inspect_query(host, Service, listService, {service:'tools'})` 直接给了准确签名：
+
+  ```ts
+  guard(guard: ToolGuard): () => void
+  type ToolGuard = (execution) => string | { reason: string, info?: ToolErrorInfo } | undefined
+  // execution = { callId, rootCallId?, name, schema?, arguments, agent?, toolSet?, parent?, signal }
+  ```
+
+  另外 `checkGuards` 的说明写着"Check global and **inherited** guards"——**"inherited"这个词是 U-6 的第一条线索**，
+  但它只是措辞，仍然要实测。
+- **Decided**：先不碰 `index.js`，先把**守卫的实质**写出来并测掉：`src/app/tool-guard.js`。
+  理由：`index.js` 需要宿主才能验，而"从工具调用里找出它要写哪个文件"这件事现在就能测。
+- **Saw（真正的难点）**：`execution` 只有 `name` + `arguments`，**没有统一的 target path**。
+  `write` 是 `{path}`，`move` 是 `{from,to}`，`edit` 是 `{path,old_string,new_string}`——每个工具一套。
+- **Decided**：**保守扫描**——在参数里递归找白名单字段名（`path`/`file_path`/`from`/`to`/…），**全部**检查，
+  任何一个越界就拒。**少检查比多检查危险**：漏掉的那个就是越界写入。
+- **Decided（三条边界，写进文件头）**：
+  1. 只拦写类工具（`WRITE_TOOLS`），读类工具不拦——否则成员连文件都看不了；
+  2. **认不出的写工具不拦**（`bash` 里 `rm x.ts`，参数里没有路径字段）→ 交给 F16 事后核。
+     守卫不是唯一防线，这是设计，不是缺口；
+  3. 不是成员就放行（C30/D32），由 `guard.check` 负责。
+- **Evidence**：`test/tool-guard.test.js` 10 个用例。
+- **Outcome**：done。
+
+### 5.1 守卫：路径检查那条，看过它红
+
+- **Evidence**：把 `if (!decision.allowed)` 改成 `if (false && …)` → 五条红，含验收
+  `a write outside the write set is denied`（`pass 341 / fail 5`）；恢复后 `346 pass`。
+
 ## 未验清单（跟着走）
 
 | # | 没验到的事 | 说明 |
