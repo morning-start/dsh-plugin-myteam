@@ -21,6 +21,43 @@ import { commandView } from '../domain/drain.js'
 import { ENTITY_STATE, listOf } from '../domain/projection/core.js'
 
 /**
+ * 面板的 RPC 入口（**一个操作、两个调用方**的 Host 那一半）。
+ *
+ * 客户端拿不到 Service，只能调 `commands.execute`（`@Remote`）。所以面板读数据这件事
+ * 做成一条会话命令：`/myteam_panel {"op":"snapshot"}`，返回值是 JSON 文本。
+ *
+ * 这不是"为了 UI 另开一条路"：同一份 `buildPanelSnapshot` 也给将来的人类命令和工具用。
+ *
+ * @param {import('../domain/projection/core.js').Projection} projection
+ * @param {string} rawInput 命令名之后的那段原文
+ * @param {{ now?: number }} [options]
+ * @returns {{ kind: 'success', text: string } | { kind: 'error', text: string }}
+ */
+export function handlePanelRequest(projection, rawInput, options = {}) {
+  let request = {}
+  const raw = typeof rawInput === 'string' ? rawInput.trim() : ''
+  if (raw !== '') {
+    try {
+      request = JSON.parse(raw)
+    } catch {
+      // 参数是给人手打的，所以错误信息里直接给出该怎么写
+      return { kind: 'error', text: 'myteam_panel 需要一个 JSON 参数，例如 {"op":"snapshot"}' }
+    }
+  }
+  if (typeof request !== 'object' || request === null || Array.isArray(request)) {
+    return { kind: 'error', text: 'myteam_panel 的参数必须是一个 JSON 对象' }
+  }
+
+  const op = typeof request.op === 'string' ? request.op : 'snapshot'
+  if (op !== 'snapshot') {
+    return { kind: 'error', text: `不认识的 op：${op}（目前只有 snapshot）` }
+  }
+
+  return { kind: 'success', text: JSON.stringify(buildPanelSnapshot(projection, options)) }
+}
+/**
+ * 一次给全的面板快照。坏实体在 `unavailable` 里而非被过滤掉（P4）。
+ *
  * @param {import('../domain/projection/core.js').Projection} projection
  * @param {{ now?: number }} [options]
  */

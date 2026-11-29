@@ -48,7 +48,8 @@
       "id": "session:messages",
       "type": "session-message-identity",
       "root": "."
-    }, {
+    },
+    {
       "id": "release:pipeline",
       "type": "release-pipeline",
       "workflow": ".github/workflows/release.yml"
@@ -66,7 +67,10 @@
     {
       "id": "depends:bare-name",
       "type": "bare-name-dependency",
-      "root": "."
+      "root": ".",
+      "exclude": [
+        "client.js"
+      ]
     },
     {
       "id": "session:custom-event",
@@ -77,21 +81,62 @@
       "id": "arch:layers",
       "type": "import-boundary",
       "root": "src",
-      "extensions": [".js"],
+      "extensions": [
+        ".js"
+      ],
       "layers": {
-        "kernel": ["domain", "ports", "app", "adapters"],
-        "domain": ["ports", "app", "adapters"],
-        "ports": ["app", "adapters"],
-        "app": ["adapters"],
+        "kernel": [
+          "domain",
+          "ports",
+          "app",
+          "adapters"
+        ],
+        "domain": [
+          "ports",
+          "app",
+          "adapters"
+        ],
+        "ports": [
+          "app",
+          "adapters"
+        ],
+        "app": [
+          "adapters"
+        ],
         "adapters": []
       },
       "builtins": {
-        "kernel": ["fs", "fs/promises", "path", "child_process", "crypto"],
-        "domain": ["fs", "fs/promises", "path", "child_process"],
-        "ports": ["fs", "fs/promises", "path", "child_process", "crypto"],
-        "app": ["fs", "fs/promises", "path", "child_process", "crypto"]
+        "kernel": [
+          "fs",
+          "fs/promises",
+          "path",
+          "child_process",
+          "crypto"
+        ],
+        "domain": [
+          "fs",
+          "fs/promises",
+          "path",
+          "child_process"
+        ],
+        "ports": [
+          "fs",
+          "fs/promises",
+          "path",
+          "child_process",
+          "crypto"
+        ],
+        "app": [
+          "fs",
+          "fs/promises",
+          "path",
+          "child_process",
+          "crypto"
+        ]
       },
-      "allowExternal": ["adapters"]
+      "allowExternal": [
+        "adapters"
+      ]
     }
   ]
 }

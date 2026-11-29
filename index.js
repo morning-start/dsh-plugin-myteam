@@ -16,7 +16,7 @@ export const name = 'myteam'
 
 // 这五个服务在批 7 的探针里都实测存在（`hasTools/hasSessions/hasAgents/hasWorkspaceChanges/hasWorkingDirectory`）。
 // 声明了它们，插件就会等它们全部就绪——**这是刻意的**：少一个，工具就会静默地少一半能力。
-export const inject = ['storageDomain', 'tools', 'workingDirectory', 'sessions', 'agents', 'subagents', 'workspaceChanges']
+export const inject = ['storageDomain', 'tools', 'commands', 'workingDirectory', 'sessions', 'agents', 'subagents', 'workspaceChanges']
 
 /**
  * `ctx` 用 `any` 而不是宿主自己的 Context 类型：本包不依赖类型包，
@@ -38,6 +38,7 @@ export async function apply(ctx, config) {
     { CAPTAIN_TOOL_NAMES },
     { createMemberSetup },
     { createClock, createIds },
+    { handlePanelRequest },
   ] = await Promise.all([
     import('./src/adapters/runtime.js'),
     import('./src/app/member-commands.js'),
@@ -50,6 +51,7 @@ export async function apply(ctx, config) {
     import('./src/app/tools.js'),
     import('./src/app/member-setup.js'),
     import('./src/kernel/ids.js'),
+    import('./src/app/panel.js'),
   ])
 
   const ids = createIds()
@@ -132,6 +134,25 @@ export async function apply(ctx, config) {
   for (const tool of createCaptainTools({ runtime: rt, teams, tasks, seqOf, rootOf, agents, ids })) {
     ctx.effect(() => ctx.tools.register(tool), `myteam/${tool.name}`)
   }
+
+  // 面板的数据入口：客户端拿不到 Service，只能调 `@Remote` 的 commands.execute。
+  // 所以面板读数据这件事做成一条会话命令——**同一个操作留给两个调用方**（UI 与将来的工具）。
+  ctx.effect(
+    () =>
+      ctx.commands.register({
+        name: 'myteam_panel',
+        description: 'Read one MyTeam panel snapshot as JSON（{"op":"snapshot"}）',
+        handler: async (invocation) => {
+          // 先重折再出快照：命令是**用户主动刷新**的时刻，值得一次现读
+          const refreshed = await rt.refresh()
+          if (!refreshed?.ok) {
+            return { kind: 'error', text: `折投影失败：${refreshed?.error?.message ?? 'unknown'}` }
+          }
+          return handlePanelRequest(rt.projection, invocation.rawInput, { now: clock.now() })
+        },
+      }),
+    'myteam/panel-command',
+  )
 
   // 域要跟着纤维一起关掉：宿主的域是单开的，不关会让下次启动只能只读（D4）
   ctx.effect(() => () => rt.dispose(), 'myteam/event-domain')
