@@ -45,8 +45,13 @@ export const taskAttemptReducers = {
     if (!data) return bad('task.revoked on a task that does not exist')
     const target = transition(data, 'revoke')
     if (!target.ok) return target
-    const attempt = data.attempts.find((/** @type {any} */ item) => item.id === payload?.attemptId)
-    if (!attempt) return fail('ATTEMPT_STALE', `no attempt ${String(payload?.attemptId)} on this task`)
+    if (typeof payload?.attemptId !== 'string') {
+      // 目录 #15 的 payload 是 {attemptId, toSeq, reason}；缺了它，报错只能说
+      // "没有名为 undefined 的 attempt"，那句话对用户毫无用处
+      return bad('task.revoked needs attemptId - say which attempt you are revoking (catalog #15)')
+    }
+    const attempt = data.attempts.find((/** @type {any} */ item) => item.id === payload.attemptId)
+    if (!attempt) return fail('ATTEMPT_STALE', `no attempt ${payload.attemptId} on this task`)
     if (!attemptIsLive(attempt)) return fail('ATTEMPT_STALE', `attempt ${attempt.id} already ended`)
     return ok({
       ...data,

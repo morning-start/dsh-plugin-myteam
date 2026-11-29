@@ -9,7 +9,8 @@
 - **顺序**：F10 分配 → F11/F11b 成员侧 → F12 drain → F13/F14 裁决与完成。
   每一段单独一轮提交，因为后一段都要引用前一段造出来的 Attempt。
 - **不做**：守卫（批 6）、真会话（批 7）、面板（批 8）。
-- **状态**：进行中。
+- **状态**：已完成（2026-11-29）。`npm test` 301 pass / 0 fail；`dsh_project_check` 12 pass / 0 fail。
+  F10（分配）→ F11/F11b（成员侧）→ F12（drain）→ F13/F14（裁决与完成）全部落地。
 
 ## 1. 摸底：F10 的三个前置不在同一个地方
 
@@ -98,6 +99,68 @@ T9 的越界核对区间是 `[attempt.fromSeq, attempt.toSeq]`。给它默认 0 
 
 - **Evidence**：`npm test` → `291 pass / 0 fail`，退出码 `0`；`dsh_project_check` → `12 pass / 0 warn / 0 fail`。
 - **Outcome**：done。**批 5 还剩两段**：F12（drain）→ F13/F14（裁决与完成）。
+
+## 7. F12 drain：一条命令三种结局，其中一种不写"已处理"
+
+- **Saw**：契约 §3 早就写明 `submit` 不写 `command.applied`，由 `task.submitted.consumedCommandId` 表达（T8）。
+  reducer 上也写着"fold 不替它做推导，推导是查询层的事"。
+- **Saw（于是我撞上了那个坑）**：既然没人做这层推导，被消费的 `submit` 在投影里**永远停在 `pending`**。
+  第一次跑通整条链之后，第二次 drain 会把它再捞出来、发现 attempt 已结束、
+  然后给一条**已经成功执行过**的命令补写 `command.rejected` ——历史被写错，不是显示问题。
+- **Decided**：把推导补成查询层的两个函数，写在 `src/domain/drain.js`：
+  - `consumedCommandIds(projection)`：扫全部 attempt 的 `consumedCommandId`（**永久保留**，所以能扫出全集）
+    + `task.lastConsumedCommandId`；
+  - `commandView(command, projection, now)`：`pending / applied / rejected / expired` 四态，
+    其中 `expired` 是**视图态**（仍是 pending，等 drain 转 rejected，D13）。
+  `pendingCommands` 只排除"已被消费"的，**不排除过期**——排除过期会让它们永远挂在队列里，
+  既没执行也没被驳回。
+- **Did**：`decideCommand`（过期→rejected / submit 且 attempt 活着→submitted / submit 且 attempt 结束→rejected /
+  其余→applied）；`task-commands.drain` 逐条落事件，**一条命令一条事件**。
+- **Evidence**：`test/batch5-flow.test.js` 11 个用例，含整条链的验收。
+- **Outcome**：done。
+
+### 7.1 `toSeqOf` 是入参，不给就一条都不写
+
+`submit` 的 `toSeq` 是 T9 核对区间的终点，只有 `Sessions` 知道。所以 drain 收 `toSeqOf(attempt)`；
+拿到 `undefined` 时**在写任何东西之前** `INVALID_PAYLOAD`。
+用例证明了这一点：缺 `toSeqOf` 时存储一条不动，命令仍然是 `pending`。
+
+## 8. F13 / F14：裁决与完成
+
+- **Did**：`src/domain/review.js` 的 `planVerdict` / `planCompletion`，用例层的 `review` / `completeTask`。
+- **Decided**：完成的三个条件**分开报**，因为三种情况的下一步完全不同：
+  没 pass 裁决 → 队长；没证据 → 成员；越界 → 队长看那次会话。
+  合成一句"条件不满足"等于让人自己猜。
+- **Decided**：`scopeOk` 是**入参**，不给就报错——**绝不默认 true**。
+  越界核对要读会话变更集（P7），那是批 6 的事；这一层只收结论。
+- **Evidence**：`test/batch5-flow.test.js` 覆盖 fail 回池子、二次裁决被拒、缺证据、缺裁决、越界拒绝。
+- **Outcome**：done。
+
+### 8.1 两处真 bug，都是用例逼出来的
+
+| 现象 | 真相 | 修法 |
+|---|---|---|
+| 完成任务永远 `TASK_NOT_READY`（缺证据） | `planCompletion` 读的是 `task.evidence`，而投影里**根本没有这个字段**——证据是独立实体 | 改成数 `evidence` 实体，且**按任务**数，与 fold 的 `evidenceCountOf` 同口径 |
+| `task.revoked` 让任务直接 `unavailable` | 我漏了 `attemptId`，reducer 报 "no attempt undefined on this task" | 用例补 `attemptId`（目录 #15 本来就有这个字段）；reducer 补一条明确的 `bad('task.revoked needs attemptId…')` |
+
+第二条值得记：**报错里出现 `undefined` 就说明校验位置错了**。payload 缺字段应该在 reducer 入口就说清楚。
+
+## 9. 守卫：两处，都看过红
+
+| 破坏 | 结果 |
+|---|---|
+| `pendingCommands` 不再排除"已被消费"的命令 | `✖ a consumed submit is never drained twice`（`300/1`）——就是第 7 条那个真 bug 的回归守卫 |
+| 关掉 drain 的过期判定 | `✖ an expired command is rejected, never executed (D13)`（`300/1`） |
+
+恢复后 `301 pass / 0 fail`。
+
+## 10. 收口（批 5）
+
+- **Did**：契约 01 §3 补一段"推导从哪里读"（实现注记），把 completeness 的来源写清楚。
+- **Evidence**：
+  - `npm test` → `301 pass / 0 fail`，退出码 `0`；
+  - `dsh_project_check` → `12 pass, 0 warn, 0 fail`。
+- **Outcome**：done。**批 5 完成**（F10–F14 全部落地）。
 
 ## 未验清单（跟着走）
 
