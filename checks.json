@@ -38,7 +38,8 @@
         ".gitattributes",
         "checks.json",
         ".github/workflows/release.yml",
-        "design/"
+        "design/",
+        "tmp/"
       ]
     },
     {
