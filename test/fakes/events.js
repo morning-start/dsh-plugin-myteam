@@ -59,7 +59,7 @@ export function teamCreated(id = 'core', at = 100, name = '核心队') {
 
 /**
  * 聘任的标准事件。
- * @param {{ id?: string, at?: number, teamId?: string, roleId?: string, writeSet?: { patterns: string[], hash?: string }, parentId?: string }} [spec]
+ * @param {{ id?: string, at?: number, teamId?: string, roleId?: string, writeSet?: { patterns: string[], hash?: string }, parentId?: string, sessionRef?: unknown }} [spec]
  */
 export function memberAppointed(spec = {}) {
   const id = spec.id ?? 'm1'
@@ -75,7 +75,8 @@ export function memberAppointed(spec = {}) {
       roleHash: 'sha256:aaaa',
       instanceName: `前端-${id}`,
       writeSet: spec.writeSet ?? { patterns: ['src/web/**'], hash: 'h1' },
-      sessionRef: null,
+      // 批 7 之前默认没有会话；要测 F10 的会话前置时显式给一个
+      sessionRef: spec.sessionRef ?? null,
       ...(spec.parentId === undefined ? {} : { parentId: spec.parentId }),
     },
   })

@@ -132,6 +132,86 @@ test('ACCEPTANCE: a cycle that spans two teams is refused and nothing is written
   assert.equal(store.size, before, 'a refused dependency must not reach storage')
 })
 
+test('assignTask writes one event and the task becomes running with an attempt', async () => {
+  const { store, clock, commands } = setup()
+  await store.append(makeEvent({ type: 'team.created', kind: 'team', id: 'core', revision: 1, at: clock.now(), payload: { name: '核心队', goal: 'x', captainSession: { host: 'dsh', id: 's' } } }))
+  await store.append(
+    makeEvent({
+      type: 'member.appointed',
+      kind: 'member',
+      id: 'm1',
+      revision: 1,
+      at: clock.now(),
+      payload: {
+        teamId: 'core',
+        roleId: 'code-front',
+        roleHash: 'sha256:a',
+        instanceName: '前端-1',
+        writeSet: { patterns: ['src/web/**'], hash: 'h' },
+        sessionRef: { sessionId: 's-m1', generation: 1 },
+      },
+    }),
+  )
+  await store.append(makeEvent({ type: 'task.created', kind: 'task', id: 't1', revision: 1, at: clock.now(), payload: { title: '改首页', acceptance: ['x'], priority: 1, zone: 'frontend' } }))
+
+  const before = store.size
+  const result = await commands.assignTask(await projectionOf(store), captain, {
+    taskId: 't1',
+    memberId: 'm1',
+    fromSeq: 12,
+    zoneMap,
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(/** @type {any} */ (result).value.attemptId, 't1#1')
+  assert.equal(store.size, before + 1, 'one action, one event (C3)')
+
+  const projection = await projectionOf(store)
+  const task = projection.entities.get('task__t1').data
+  assert.equal(task.status, 'running')
+  assert.deepEqual(task.assignee, { memberId: 'm1', attemptId: 't1#1' })
+  assert.equal(task.attempts[0].fromSeq, 12)
+})
+
+test('assignTask refuses an out-of-scope task and writes nothing (C18)', async () => {
+  const { store, clock, commands } = setup()
+  await store.append(makeEvent({ type: 'team.created', kind: 'team', id: 'core', revision: 1, at: clock.now(), payload: { name: '核心队', goal: 'x', captainSession: { host: 'dsh', id: 's' } } }))
+  await store.append(
+    makeEvent({
+      type: 'member.appointed',
+      kind: 'member',
+      id: 'm1',
+      revision: 1,
+      at: clock.now(),
+      payload: {
+        teamId: 'core',
+        roleId: 'code-front',
+        roleHash: 'sha256:a',
+        instanceName: '前端-1',
+        writeSet: { patterns: ['src/web/**'], hash: 'h' },
+        sessionRef: { sessionId: 's-m1', generation: 1 },
+      },
+    }),
+  )
+  await store.append(makeEvent({ type: 'task.created', kind: 'task', id: 't1', revision: 1, at: clock.now(), payload: { title: '写文档', acceptance: ['x'], priority: 1, zone: 'docs' } }))
+
+  const before = store.size
+  const result = await commands.assignTask(await projectionOf(store), captain, { taskId: 't1', memberId: 'm1', fromSeq: 3, zoneMap })
+
+  assert.equal(result.ok, false)
+  assert.equal(/** @type {any} */ (result).error.code, 'OUT_OF_SCOPE_WRITE')
+  assert.equal(store.size, before, 'a refused assignment must not reach storage')
+  const projection = await projectionOf(store)
+  assert.equal(projection.entities.get('task__t1').data.status, 'planned')
+})
+
+test('only the captain assigns work', async () => {
+  const { store, commands } = setup()
+  const result = await commands.assignTask(await projectionOf(store), memberActor('m1'), { taskId: 't1', memberId: 'm1', fromSeq: 0, zoneMap })
+  assert.equal(/** @type {any} */ (result).error.code, 'FORBIDDEN')
+  assert.equal(store.size, 0)
+})
+
 test('removing a dependency writes one event; removing an absent one writes nothing', async () => {
   const { store, commands } = setup()
   let projection = await projectionOf(store)

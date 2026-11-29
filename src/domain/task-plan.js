@@ -59,12 +59,14 @@ export function requireCompleteGraph(projection) {
  * 分开的理由很实：`NOT_FOUND` 会让人去"新建一个"，而真相是那条记录坏了、要人修（C29）。
  * 同一条 message 里带上 record.reason，用户才知道该修什么。
  *
+ * 导出是因为分配（F10）要用同一套消息口径——两处各写一份，迟早一处说"不存在"、一处说"读不出"。
+ *
  * @param {import('./projection/core.js').Projection} projection
  * @param {string} id
  * @param {string} role 用在消息里："task" / "dependency"
  * @returns {{ ok: true, value: any } | { ok: false, error: { code: string, message: string, retryable: boolean } }}
  */
-function requireTask(projection, id, role) {
+export function requireTask(projection, id, role) {
   const record = projection.entities.get(`task__${id}`)
   if (!record) return fail('NOT_FOUND', `${role} "${id}" does not exist in this project`)
   if (record.state !== ENTITY_STATE.OK) {
