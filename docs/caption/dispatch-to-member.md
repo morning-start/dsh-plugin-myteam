@@ -76,6 +76,18 @@ startActivation(spec: SubagentActivationSpec & { readonly childId: SessionId })
 `SubagentActivation` 还带 `result: Promise<SubagentResult>` 与 `dispose()`——**它有生命周期**，
 谁来持有它、什么时候关，是这次要一起想清楚的事（不是换个 API 就完）。
 
+### 3.2 死路：`meta.origin = 'subagent'` 不够
+
+试过在 `agents.create` 的 `meta` 上加 `origin: 'subagent'`（`CreateAgentOptions.meta` 里确实有这个字段），
+想让裸造的会话看起来像子代理。真机结果**一模一样**：
+
+```
+subagent "session-2-e246329e" has no supported continuation state and cannot be resumed
+```
+
+所以 continuation state 不是靠一个 `meta` 标记就能有的——它得由 provider 在
+`prepareContinuable` 里**真的建出来**。这条试验已从代码里撤掉（无效的标记只会让树的记账变乱）。
+
 ## 4. 收口
 
 - **Evidence**：`npm test` → `412 pass / 0 fail`（`+4`）；`dsh_project_check` → 12 pass。
