@@ -135,14 +135,44 @@ test('resume goes through the host resume path', async () => {
   assert.equal(service.resumed[0].resumeSessionId, 'session-old')
 })
 
-test('interrupt refuses instead of pretending the agent stopped (U-14)', async () => {
+test('interrupt goes through subagents.interruptByUser, which needs only a session id (U-14)', async () => {
+  const interrupted = []
+  const agents = createAgents({
+    service: new FakeAgentsService(),
+    cwd,
+    subagents: { interruptByUser: (id) => { interrupted.push(id); return { accepted: true } } },
+  })
+
+  const result = await agents.interrupt({ host: 'dsh', id: 'session-m1' }, '队长撤了任务')
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(interrupted, ['session-m1'])
+  assert.equal(result.value.interrupted, true)
+})
+
+test('interrupt with a caller-supplied authority uses subagents.interrupt, since that type is undocumented', async () => {
+  const calls = []
+  const authority = { kind: 'captain' }
+  const agents = createAgents({
+    service: new FakeAgentsService(),
+    cwd,
+    subagents: { interrupt: (id, auth) => calls.push([id, auth]), authority },
+  })
+
+  const result = await agents.interrupt({ host: 'dsh', id: 'session-m1' }, 'x')
+  assert.equal(result.ok, true)
+  assert.deepEqual(calls, [['session-m1', authority]])
+})
+
+test('interrupt refuses instead of pretending when no interrupt path is wired', async () => {
   const agents = createAgents({ service: new FakeAgentsService(), cwd })
   const result = await agents.interrupt({ host: 'dsh', id: 'session-m1' }, '队长撤了任务')
 
   assert.equal(result.ok, false)
   assert.equal(result.error.code, 'INTERNAL')
   assert.match(result.error.message, /U-14/)
-  assert.match(result.error.message, /refusing rather than pretending/)
+  assert.match(result.error.message, /interruptByUser/)
+  assert.match(result.error.message, /was not stopped/)
 })
 
 test('spawn without a sessionId is a payload error, so a caller cannot create an unrecordable agent', async () => {

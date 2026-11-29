@@ -37,6 +37,7 @@ import { fail, ok } from '../kernel/result.js'
  * @param {{
  *   service: { create: (options: object) => Promise<any>, resume: (options: object) => Promise<any> },
  *   sessions?: { get: (id: string) => any },
+ *   subagents?: { interruptByUser?: (childSessionId: string) => any, interrupt?: (targetSessionId: string, authority: unknown) => void },
  *   cwd: string,
  *   setup?: (agentCtx: unknown, agent: unknown) => unknown,
  * }} deps
@@ -136,12 +137,46 @@ export function createAgents(deps) {
       }
     },
 
-    /** @param {unknown} session @param {string} reason */
+    /**
+     * 打断一个 agent 的当前回合（U-14 已结案：路径在 **`subagents`**，不在 `agents`）。
+     *
+     * `cordis_inspect` 给出的两条真实入口：
+     *
+     * - `subagents.interruptByUser(childSessionId): SubagentInterruptReceipt` —— **只要会话 id**，
+     *   这是我们现在走的；
+     * - `subagents.interrupt(targetSessionId, authority: SubagentInterruptAuthority)` —— 要一个
+     *   authority 对象，而它的**类型没说**（`SubagentInterruptAuthority` 的定义没在目录里给出），
+     *   所以只在调用方显式给了 authority 时才走这条——**不猜这个对象长什么样**。
+     *
+     * @param {unknown} session @param {string} reason
+     */
     async interrupt(session, reason) {
+      const id = idOf(session)
+      if (typeof id !== 'string') return fail('INVALID_PAYLOAD', 'interrupt needs a session id')
+
+      if (typeof deps.subagents?.interruptByUser === 'function') {
+        try {
+          const receipt = deps.subagents.interruptByUser(id)
+          return ok({ interrupted: true, receipt: receipt ?? null, reason })
+        } catch (cause) {
+          return fail('INTERNAL', `interrupting "${id}" failed: ${cause instanceof Error ? cause.message : String(cause)}`)
+        }
+      }
+
+      if (typeof deps.subagents?.interrupt === 'function' && deps.subagents.authority !== undefined) {
+        try {
+          deps.subagents.interrupt(id, deps.subagents.authority)
+          return ok({ interrupted: true, authorityUsed: true, reason })
+        } catch (cause) {
+          return fail('INTERNAL', `interrupting "${id}" failed: ${cause instanceof Error ? cause.message : String(cause)}`)
+        }
+      }
+
+      // 没接 `subagents`：明确失败，而不是假装打断成功
       return fail(
         'INTERNAL',
-        `no measured way to interrupt an agent in this host (U-14); refusing rather than pretending ` +
-          `member "${String(idOf(session))}" stopped (reason given: ${reason})`,
+        `no subagent interrupt path is wired, so member "${id}" was not stopped ` +
+          `(U-14: the host exposes subagents.interruptByUser; wire the subagents service to use it). reason: ${reason}`,
       )
     },
   }

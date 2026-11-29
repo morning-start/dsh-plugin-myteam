@@ -194,9 +194,40 @@
 
 | # | 没验到的事 | 说明 |
 |---|---|---|
-| U-7 | 子会话里的成员工具面 | 九个工具注册了，但"子会话能看到哪些"仍要一次真派生 |
-| U-14 | 打断 agent 的实测路径 | `agents.interrupt` 仍明确失败 |
 | — | 工具的失败呈现 | 用"返回值 + render"绕开；`execute` 抛错后 runner 怎么呈现**仍未测** |
 | — | 面板客户端 | 快照有了，Web UI 没有 |
-| — | `Agents.spawn` 在真宿主里造会话 | 适配器有单测，但 `agents.create` 的真实调用发生在聘任工具里，**还没在真宿主里跑过一次聘任** |
-| — | 聘任造出的会话是否真是"成员会话" | 只传了 `sessionId` + `cwd`，没传 preset；成员工具在那边可不可用要靠 U-7 才谈得上 |
+| — | `Agents.spawn` 在真宿主里造会话 | 适配器有单测；聘任工具里那次真实调用还没被单独观察过 |
+| — | 聘任造出的会话是否真是"成员会话" | 只传了 `sessionId` + `cwd`，没传 preset；见 §12 的 U-7 结论 |
+
+## 12. 追加：U-7 / U-14 结案（模型配置复制进 `dev` 之后）
+
+- **Did**：把 `probe` 沙盒的模型配置（`.credentials.yaml` + `llm-pi-ai` / `agent-default-model` 两条补丁）
+  复制进 `dev`，于是 `dev` 也能真跑会话。**都是本机 `tmp/` 里的文件**，没有新增凭据。
+- **复制时踩了自己的坑**：`Get-Content`/`WriteAllText` 把 `·` 写成 `路`——正是 AGENTS §7 记的那条。
+  用 Node 显式 UTF-8 改回来，并核对了 `U+FFFD` 计数为 0。
+
+### 12.1 U-14：打断的入口在 `subagents`
+
+- **Saw**：`agents` 上没有取消方法；`subagents.interruptByUser(childSessionId)` 与
+  `subagents.interrupt(targetSessionId, authority)` 才是入口；`workspace/session-stop` 是归档流程触发的。
+- **Did**：`interrupt` 走 `interruptByUser`；authority 那条只在调用方显式给出时才用
+  （`SubagentInterruptAuthority` 的类型**没给**，不猜）；都没有则明确失败并点名 `interruptByUser`。
+  `index.js` 的 `inject` 加了 `subagents`。
+- **Evidence**：`test/agents-adapter.test.js` 12 个用例；把 `interruptByUser` 分支关掉 →
+  `✖ interrupt goes through subagents.interruptByUser`（`11/1`），恢复后绿。
+
+### 12.2 U-7：子会话看到**全部九个**工具——授权没错，工具面错了
+
+- **Did**：在 `dev` 里让 agent 调 `myteam_create_team`（**真跑通了**，事件落盘），
+  再用 `subagent` 派子会话，问它能看到哪些 `myteam_` 工具。
+- **Evidence**：子会话报告可见 **9 个**，含 `myteam_create_team` / `myteam_appoint` /
+  `myteam_drain` / `myteam_review` / `myteam_complete` 这些**队长工具**。
+- **判断**：授权仍然成立（子会话不是队长，调了会 `NO_BINDING`），但**模型被告知它做得到**，
+  于是会去试、然后把失败当成能力缺陷。这比"没权限"更糟——它误导计划。
+- **修法方向（未实施）**：`Agents.spawn` 的 `setup(agentCtx, agent)` 里用
+  `agentCtx.tools.restrict({ allow: [...] })` 按 agent 作用域收紧。已记进 08 §4.7。
+
+### 12.3 顺手修：`actor.teamId` 空串
+
+真机事件里 `actor.teamId` 是 `""`（建队时调用方还不知道 teamId）。用例层现在盖成真正的 id。
+把覆盖去掉 → `✖ createTeam writes exactly one event`（`10/1`）；恢复后绿。

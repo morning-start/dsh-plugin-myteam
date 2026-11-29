@@ -16,7 +16,7 @@ export const name = 'myteam'
 
 // 这五个服务在批 7 的探针里都实测存在（`hasTools/hasSessions/hasAgents/hasWorkspaceChanges/hasWorkingDirectory`）。
 // 声明了它们，插件就会等它们全部就绪——**这是刻意的**：少一个，工具就会静默地少一半能力。
-export const inject = ['storageDomain', 'tools', 'workingDirectory', 'sessions', 'agents', 'workspaceChanges']
+export const inject = ['storageDomain', 'tools', 'workingDirectory', 'sessions', 'agents', 'subagents', 'workspaceChanges']
 
 /**
  * `ctx` 用 `any` 而不是宿主自己的 Context 类型：本包不依赖类型包，
@@ -84,7 +84,13 @@ export async function apply(ctx, config) {
     },
   })
   const changeLog = createChangeLog({ service: ctx.workspaceChanges })
-  const agents = createAgents({ service: ctx.agents, sessions: ctx.sessions, cwd: root ?? '' })
+  const agents = createAgents({
+    service: ctx.agents,
+    sessions: ctx.sessions,
+    // U-14 的落点：宿主的打断入口在 subagents 上，不在 agents 上
+    subagents: ctx.subagents,
+    cwd: root ?? '',
+  })
 
   const teams = createTeamCommands({ store: rt.store, roles: rt.roles, ids, clock })
   const tasks = createTaskCommands({ store: rt.store, ids, clock, changeLog })

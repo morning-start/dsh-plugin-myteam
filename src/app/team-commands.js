@@ -76,7 +76,10 @@ export function createTeamCommands(deps) {
 
       const event = createEvent({
         type: 'team.created',
-        actor,
+        // 建队是自举动作：调用方还不可能知道 teamId（它正在被创建），所以 actor 里的
+        // `teamId` 可能是空串。这里把它盖成真正的 id——留空串会让"谁做的"这个问题
+        // 以后被答成"某支空 id 的队"，而那不是一支队。
+        actor: { ...actor, teamId },
         at: deps.clock.now(),
         entity: { kind: 'team', id: teamId },
         revision: 1,

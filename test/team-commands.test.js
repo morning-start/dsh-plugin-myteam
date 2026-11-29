@@ -55,6 +55,9 @@ test('createTeam writes exactly one event and the team folds back out of it', as
   assert.equal(/** @type {any} */ (result).value.teamId, 'team-1')
   assert.equal(store.size, 1, 'one action, one event (C3)')
 
+  // actor 上要带真正的 teamId：建队是自举动作，调用方那时还不知道它（真机里出现过空串）
+  assert.equal(/** @type {any} */ (result).value.event.actor.teamId, 'team-1')
+
   const projection = await projectionOf(store)
   const team = /** @type {any} */ (projection).entities.get('team__team-1')
   assert.equal(team.data.status, 'active')
