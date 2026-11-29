@@ -14,7 +14,7 @@ import {
   patternContains,
   patternsIntersect,
   resolveWriteSet,
-} from '../src/writeset.js'
+} from '../src/domain/writeset.js'
 
 const zoneMap = {
   zones: {

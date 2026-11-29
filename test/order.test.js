@@ -9,8 +9,8 @@ import {
   orderKey,
   revisionGaps,
   sortEvents,
-} from '../src/order.js'
-import { eventKey } from '../src/types.js'
+} from '../src/kernel/order.js'
+import { eventKey } from '../src/kernel/types.js'
 
 /**
  * @param {'task'|'member'|'team'|'command'|'evidence'|'captain'} kind

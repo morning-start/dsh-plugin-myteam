@@ -12,7 +12,7 @@
  * 这不是偷懒，是"取消"与"完成"在语义上就该不同。
  */
 
-import { fail } from './result.js'
+import { fail } from '../kernel/result.js'
 
 /** @typedef {{ id: string, deps?: readonly string[] }} DepNode */
 

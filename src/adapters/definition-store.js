@@ -17,7 +17,7 @@
 import { promises as fs } from 'node:fs'
 import { resolve, sep } from 'node:path'
 
-import { listJsonFiles, readJson, writeJsonAtomic } from '../atomic.js'
+import { listJsonFiles, readJson, writeJsonAtomic } from './atomic.js'
 
 /**
  * 把相对路径解析到根目录下，并确认结果仍在根目录里。
@@ -54,7 +54,7 @@ export function resolveInside(root, relPath) {
  * 端口之外的宿主细节（`fs`、`rename`、`fsync`）一步也不许越出去（06 B1）。
  *
  * @param {string} rootDir
- * @returns {import('../ports.js').DefinitionStore}
+ * @returns {import('../ports/ports.js').DefinitionStore}
  */
 export function createDefinitionStore(rootDir) {
   return {

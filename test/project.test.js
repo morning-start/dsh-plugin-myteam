@@ -11,8 +11,8 @@ import {
   validateProject,
   writeProject,
   zoneMapOf,
-} from '../src/project.js'
-import { resolveWriteSet } from '../src/writeset.js'
+} from '../src/domain/project.js'
+import { resolveWriteSet } from '../src/domain/writeset.js'
 import { MemoryDefinitionStore } from './fakes/ports.js'
 
 const seed = {

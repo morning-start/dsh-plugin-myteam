@@ -16,7 +16,7 @@
  * 方向不一致是有意的：**守卫不能冤枉人，授权校验不能大方**。
  */
 
-import { fail, ok } from './result.js'
+import { fail, ok } from '../kernel/result.js'
 
 /** 一段里含通配符？ */
 const hasWildcard = (segment) => segment.includes('*') || segment.includes('?')

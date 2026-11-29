@@ -4,9 +4,9 @@ import { promises as fs } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { MAX_PORT_METHODS, PORT_METHODS, PORT_NAMES, fail, ok } from '../src/ports.js'
-import { errorCodeOf } from '../src/result.js'
-import { isValidId } from '../src/types.js'
+import { MAX_PORT_METHODS, PORT_METHODS, PORT_NAMES, fail, ok } from '../src/ports/ports.js'
+import { errorCodeOf } from '../src/kernel/result.js'
+import { isValidId } from '../src/kernel/types.js'
 import {
   AutoApproval,
   DirCodec,

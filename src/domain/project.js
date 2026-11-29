@@ -16,8 +16,8 @@
  *    `src/`、`design/` 只是示意，真实映射由项目和用户定。
  */
 
-import { fail, ok } from './result.js'
-import { isValidId } from './types.js'
+import { fail, ok } from '../kernel/result.js'
+import { isValidId } from '../kernel/types.js'
 import { normalizePattern } from './writeset.js'
 
 /** 定义文件名（项目根下）。 */
@@ -171,7 +171,7 @@ export function zoneMapOf(project) {
  *  - 文件坏了/不合规 → `MANIFEST_INVALID`（报给人，不猜、不修好）
  *  - 读不动 → `STORE_READ_FAILED`（可重试）
  *
- * @param {import('./ports.js').DefinitionStore} definitions
+ * @param {import('../ports/ports.js').DefinitionStore} definitions
  * @returns {Promise<{ ok: true, value: Project } | { ok: false, error: { code: string, message: string, retryable: boolean } }>}
  */
 export async function readProject(definitions) {
@@ -196,7 +196,7 @@ export async function readProject(definitions) {
 
 /**
  * 写项目定义。**原子**：要么看到旧的完整文件，要么看到新的完整文件。
- * @param {import('./ports.js').DefinitionStore} definitions
+ * @param {import('../ports/ports.js').DefinitionStore} definitions
  * @param {Project} project
  */
 export async function writeProject(definitions, project) {
@@ -216,7 +216,7 @@ export async function writeProject(definitions, project) {
  * `created` 是给调用方看的：初始化那次要提示用户"我建了哪些 zone"，
  * 后续每次打开都不该再提示 —— 提示两次就会变成噪音。
  *
- * @param {import('./ports.js').DefinitionStore} definitions
+ * @param {import('../ports/ports.js').DefinitionStore} definitions
  * @param {{ projectId: string, name: string, zones?: Record<string, readonly string[]> }} seed 只在需要初始化时使用
  * @returns {Promise<{ ok: true, value: { project: Project, created: boolean } } | { ok: false, error: { code: string, message: string, retryable: boolean } }>}
  */

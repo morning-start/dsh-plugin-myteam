@@ -14,11 +14,11 @@ import {
   referencesOf,
   updateRole,
   validateRole,
-} from '../src/role.js'
+} from '../src/domain/role.js'
 
 /**
  * @param {Partial<Parameters<typeof createRole>[0]>} [overrides]
- * @returns {import('../src/role.js').RoleDefinition}
+ * @returns {import('../src/domain/role.js').RoleDefinition}
  */
 function roleOf(overrides = {}) {
   const result = createRole({

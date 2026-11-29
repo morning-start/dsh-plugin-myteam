@@ -10,7 +10,7 @@ import {
   openEventStore,
   unknownEventTypes,
 } from '../src/adapters/event-store.js'
-import { createEvent } from '../src/events.js'
+import { createEvent } from '../src/domain/events.js'
 import { MemoryKvTable, MemoryStorageDomain, makeArtifactName } from './fakes/kv.js'
 
 const human = { kind: 'human', userId: 'u1' }

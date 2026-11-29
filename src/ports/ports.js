@@ -19,9 +19,9 @@
  * 读取会失败（`STORE_READ_FAILED`），按 B3 必须能用结果表达失败。
  *
  * @typedef {object} EventStore
- * @property {(event: import('./types.js').EventRecord) => Promise<import('./result.js').Result<void>>} append
- * @property {(events: readonly import('./types.js').EventRecord[]) => Promise<import('./result.js').Result<void>>} appendMany  不是事务；失败即整域作废（01 §3.3.1）
- * @property {() => Promise<import('./result.js').Result<import('./types.js').EventRecord[]>>} scanAll  已按 orderKey 排好；必须忽略 .{uuid}.tmp（01 §3.6 规则 6）
+ * @property {(event: import('../kernel/types.js').EventRecord) => Promise<import('../kernel/result.js').Result<void>>} append
+ * @property {(events: readonly import('../kernel/types.js').EventRecord[]) => Promise<import('../kernel/result.js').Result<void>>} appendMany  不是事务；失败即整域作废（01 §3.3.1）
+ * @property {() => Promise<import('../kernel/result.js').Result<import('../kernel/types.js').EventRecord[]>>} scanAll  已按 orderKey 排好；必须忽略 .{uuid}.tmp（01 §3.6 规则 6）
  */
 
 /**
@@ -48,7 +48,7 @@
 /**
  * P5 身份解析（C6：参数里的身份不可信）。
  * @typedef {object} Identity
- * @property {(session: import('./types.js').SessionRef) => Promise<import('./types.js').ActorRef | null>} resolvePrincipal
+ * @property {(session: import('../kernel/types.js').SessionRef) => Promise<import('../kernel/types.js').ActorRef | null>} resolvePrincipal
  */
 
 /**
@@ -61,16 +61,16 @@
  * 等到批 7 才发现成员人格根本没生效。
  *
  * @typedef {object} Agents
- * @property {(spec: object) => Promise<import('./result.js').Result<{ session: import('./types.js').SessionRef, presetApplied: boolean, inheritedContext: boolean }>>} spawn
- * @property {(session: import('./types.js').SessionRef) => Promise<import('./result.js').Result<void>>} release
- * @property {(session: import('./types.js').SessionRef) => Promise<import('./result.js').Result<import('./types.js').SessionRef | null>>} resume
- * @property {(session: import('./types.js').SessionRef, reason: string) => Promise<import('./result.js').Result<boolean>>} interrupt   只用于打断/撤销（06 §2.1），不是常规协调
+ * @property {(spec: object) => Promise<import('../kernel/result.js').Result<{ session: import('../kernel/types.js').SessionRef, presetApplied: boolean, inheritedContext: boolean }>>} spawn
+ * @property {(session: import('../kernel/types.js').SessionRef) => Promise<import('../kernel/result.js').Result<void>>} release
+ * @property {(session: import('../kernel/types.js').SessionRef) => Promise<import('../kernel/result.js').Result<import('../kernel/types.js').SessionRef | null>>} resume
+ * @property {(session: import('../kernel/types.js').SessionRef, reason: string) => Promise<import('../kernel/result.js').Result<boolean>>} interrupt   只用于打断/撤销（06 §2.1），不是常规协调
  */
 
 /**
  * P7 会话变更（F16 越界核对的唯一数据源）。
  * @typedef {object} ChangeLog
- * @property {(session: import('./types.js').SessionRef, fromSeq: number, toSeq: number) => Promise<readonly string[]>} changedFiles
+ * @property {(session: import('../kernel/types.js').SessionRef, fromSeq: number, toSeq: number) => Promise<readonly string[]>} changedFiles
  */
 
 /**
@@ -90,9 +90,9 @@
 /**
  * P10 会话事实（D28）：Attempt.fromSeq/toSeq、队长离线、成员丢失都靠它。
  * @typedef {object} Sessions
- * @property {(session: import('./types.js').SessionRef) => Promise<boolean>} alive
- * @property {(session: import('./types.js').SessionRef) => Promise<number>} currentSeq
- * @property {(teamId: string) => Promise<readonly import('./types.js').SessionRef[]>} listFor
+ * @property {(session: import('../kernel/types.js').SessionRef) => Promise<boolean>} alive
+ * @property {(session: import('../kernel/types.js').SessionRef) => Promise<number>} currentSeq
+ * @property {(teamId: string) => Promise<readonly import('../kernel/types.js').SessionRef[]>} listFor
  */
 
 /**
@@ -135,4 +135,4 @@ export const MAX_PORT_METHODS = 5
  * 失败结果的唯一构造点现在在 result.js —— 这里只做转出，方便适配器一处 import。
  * 域层直接 import result.js，不 import 本文件（端口不该被域依赖）。
  */
-export { fail, ok } from './result.js'
+export { fail, ok } from '../kernel/result.js'

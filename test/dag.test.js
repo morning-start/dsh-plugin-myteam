@@ -9,7 +9,7 @@ import {
   readyTasks,
   topoOrder,
   validateDependencies,
-} from '../src/dag.js'
+} from '../src/domain/dag.js'
 
 /**
  * @param {string} id

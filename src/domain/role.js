@@ -16,8 +16,8 @@
 
 import { createHash } from 'node:crypto'
 
-import { fail, ok } from './result.js'
-import { isValidId } from './types.js'
+import { fail, ok } from '../kernel/result.js'
+import { isValidId } from '../kernel/types.js'
 
 /** R7：历史留最近 50 条，超出丢最旧。 */
 export const ROLE_HISTORY_LIMIT = 50

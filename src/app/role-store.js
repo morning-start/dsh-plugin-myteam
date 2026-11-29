@@ -9,8 +9,8 @@
  * 每个组合都要先 `definitions` 再路径再错误映射——散着写一定会有人漏掉一步。
  */
 
-import { ROLES_DIR, TEAMS_DIR, definitionPath } from './paths.js'
-import { fail, ok } from './result.js'
+import { ROLES_DIR, TEAMS_DIR, definitionPath } from '../kernel/paths.js'
+import { fail, ok } from '../kernel/result.js'
 import {
   ROLE_HISTORY_LIMIT,
   archiveRole,
@@ -20,10 +20,10 @@ import {
   createRole,
   updateRole,
   validateRole,
-} from './role.js'
+} from '../domain/role.js'
 
 /**
- * @param {import('./ports.js').DefinitionStore} definitions
+ * @param {import('../ports/ports.js').DefinitionStore} definitions
  */
 export function createRoleRepository(definitions) {
   /**
@@ -81,7 +81,7 @@ export function createRoleRepository(definitions) {
      * 读的时候**不**校验 hash：文件是定义的真源，可能被手工编辑过。
      * 判断内容请一律用 `contentHashOf(role)`，不要读 `meta.contentHash`。
      * @param {string} id
-     * @returns {Promise<{ ok: true, value: import('./role.js').RoleDefinition } | { ok: false, error: { code: string, message: string, retryable: boolean } }>}
+     * @returns {Promise<{ ok: true, value: import('../domain/role.js').RoleDefinition } | { ok: false, error: { code: string, message: string, retryable: boolean } }>}
      */
     async read(id) {
       let path
@@ -109,7 +109,7 @@ export function createRoleRepository(definitions) {
     /**
      * 写一个角色（新建或覆盖）。写之前把 hash 盖成**算出来的**那一份，
      * 所以磁盘上的缓存值永远不会和内容分家。
-     * @param {import('./role.js').RoleDefinition} role
+     * @param {import('../domain/role.js').RoleDefinition} role
      */
     async write(role) {
       const valid = validateRole(role)
@@ -267,7 +267,7 @@ export function createRoleRepository(definitions) {
      *
      * **不检查 zone 能不能解析**：那是聘任时的事。这里查了，角色就跨不了项目，
      * 而"跨项目复用"是这个产品的立身之本。
-     * @param {import('./role.js').RoleDefinition} source 已读好的源定义
+     * @param {import('../domain/role.js').RoleDefinition} source 已读好的源定义
      * @param {{ id: string, scope: 'global' | 'project', at: number }} target
      */
     async copy(source, target) {

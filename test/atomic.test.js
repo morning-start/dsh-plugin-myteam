@@ -12,7 +12,7 @@ import {
   readJson,
   writeJsonAtomic,
   writeTextAtomic,
-} from '../src/atomic.js'
+} from '../src/adapters/atomic.js'
 
 /** @returns {Promise<string>} */
 async function tempDir() {

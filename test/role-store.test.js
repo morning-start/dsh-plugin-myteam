@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { createRoleRepository } from '../src/role-store.js'
-import { contentHashOf } from '../src/role.js'
-import { resolveWriteSet } from '../src/writeset.js'
+import { createRoleRepository } from '../src/app/role-store.js'
+import { contentHashOf } from '../src/domain/role.js'
+import { resolveWriteSet } from '../src/domain/writeset.js'
 import { MemoryDefinitionStore } from './fakes/ports.js'
 
 /** @param {Record<string, unknown>} [seed] */

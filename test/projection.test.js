@@ -11,7 +11,7 @@ import {
   membersOf,
   snapshot,
   unavailableEntities,
-} from '../src/projection.js'
+} from '../src/domain/projection.js'
 
 const captain = { kind: 'captain', teamId: 'core', session: { host: 'dsh', id: 's-cap' }, generation: 1 }
 const memberActor = { kind: 'member', teamId: 'core', memberId: 'm1', session: { host: 'dsh', id: 's-m1' } }

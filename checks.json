@@ -71,6 +71,26 @@
       "id": "session:custom-event",
       "type": "custom-session-event",
       "root": "."
+    },
+    {
+      "id": "arch:layers",
+      "type": "import-boundary",
+      "root": "src",
+      "extensions": [".js"],
+      "layers": {
+        "kernel": ["domain", "ports", "app", "adapters"],
+        "domain": ["ports", "app", "adapters"],
+        "ports": ["app", "adapters"],
+        "app": ["adapters"],
+        "adapters": []
+      },
+      "builtins": {
+        "kernel": ["fs", "fs/promises", "path", "child_process", "crypto"],
+        "domain": ["fs", "fs/promises", "path", "child_process"],
+        "ports": ["fs", "fs/promises", "path", "child_process", "crypto"],
+        "app": ["fs", "fs/promises", "path", "child_process", "crypto"]
+      },
+      "allowExternal": ["adapters"]
     }
   ]
 }

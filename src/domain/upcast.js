@@ -11,7 +11,7 @@
  * 加 v2 时只需要往 `UPCASTS` 里加一步，不用碰 fold。
  */
 
-import { fail, ok } from './result.js'
+import { fail, ok } from '../kernel/result.js'
 
 /** 当前信封与 payload 版本。改形状时先加一步 upgrade，再改这个数。 */
 export const CURRENT_EVENT_SCHEMA = 1
@@ -19,15 +19,15 @@ export const CURRENT_EVENT_SCHEMA = 1
 /**
  * 版本 n → n+1 的升级函数表。
  * 键是**源版本**，值是纯函数：拿到 v(n) 的事件，返回 v(n+1) 的事件。
- * @type {Map<number, (event: import('./types.js').EventRecord) => import('./types.js').EventRecord>}
+ * @type {Map<number, (event: import('../kernel/types.js').EventRecord) => import('../kernel/types.js').EventRecord>}
  */
 export const UPCASTS = new Map()
 
 /**
  * 把一条事件升到当前版本。
  *
- * @param {import('./types.js').EventRecord} event
- * @returns {{ ok: true, value: import('./types.js').EventRecord } | { ok: false, error: { code: string, message: string, retryable: boolean } }}
+ * @param {import('../kernel/types.js').EventRecord} event
+ * @returns {{ ok: true, value: import('../kernel/types.js').EventRecord } | { ok: false, error: { code: string, message: string, retryable: boolean } }}
  */
 export function upcastEvent(event) {
   let current = event

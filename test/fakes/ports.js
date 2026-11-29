@@ -14,8 +14,8 @@ import { createHash } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { fail, ok } from '../../src/ports.js'
-import { sortEvents } from '../../src/order.js'
+import { fail, ok } from '../../src/ports/ports.js'
+import { sortEvents } from '../../src/kernel/order.js'
 
 /**
  * P1 事件存储 —— 内存版。
@@ -23,24 +23,24 @@ import { sortEvents } from '../../src/order.js'
  * 用来断言"一个业务动作只有一次写"（C3）。
  */
 export class MemoryEventStore {
-  /** @type {Map<string, import('../../src/types.js').EventRecord>} */
+  /** @type {Map<string, import('../../src/kernel/types.js').EventRecord>} */
   #byKey = new Map()
   /** 每次 append/appendMany 记一笔，测试用它数写次数 */
   appends = 0
 
-  /** @param {Iterable<import('../../src/types.js').EventRecord>} [seed] */
+  /** @param {Iterable<import('../../src/kernel/types.js').EventRecord>} [seed] */
   constructor(seed = []) {
     for (const event of seed) this.#byKey.set(event.key, event)
   }
 
-  /** @param {import('../../src/types.js').EventRecord} event */
+  /** @param {import('../../src/kernel/types.js').EventRecord} event */
   async append(event) {
     this.appends += 1
     this.#byKey.set(event.key, event)
     return ok(undefined)
   }
 
-  /** @param {readonly import('../../src/types.js').EventRecord[]} events */
+  /** @param {readonly import('../../src/kernel/types.js').EventRecord[]} events */
   async appendMany(events) {
     this.appends += 1
     for (const event of events) this.#byKey.set(event.key, event)
@@ -151,16 +151,16 @@ export class SeqIds {
  * 没登记的会话一律返回 null（"不认识你"），绝不返回一个猜出来的身份（C6）。
  */
 export class FakeIdentity {
-  /** @type {Map<string, import('../../src/types.js').ActorRef>} */
+  /** @type {Map<string, import('../../src/kernel/types.js').ActorRef>} */
   #bySession = new Map()
 
-  /** @param {import('../../src/types.js').ActorRef} actor @param {string} sessionId */
+  /** @param {import('../../src/kernel/types.js').ActorRef} actor @param {string} sessionId */
   bind(actor, sessionId) {
     this.#bySession.set(sessionId, actor)
     return this
   }
 
-  /** @param {import('../../src/types.js').SessionRef} session */
+  /** @param {import('../../src/kernel/types.js').SessionRef} session */
   async resolvePrincipal(session) {
     return this.#bySession.get(session.id) ?? null
   }
@@ -183,17 +183,17 @@ export class NoAgents {
     return fail('AGENT_SPAWN_FAILED', 'no agent adapter in this build; real sessions arrive in batch 7')
   }
 
-  /** @param {import('../../src/types.js').SessionRef} _session */
+  /** @param {import('../../src/kernel/types.js').SessionRef} _session */
   async release(_session) {
     return ok(undefined)
   }
 
-  /** @param {import('../../src/types.js').SessionRef} _session */
+  /** @param {import('../../src/kernel/types.js').SessionRef} _session */
   async resume(_session) {
     return ok(null)
   }
 
-  /** @param {import('../../src/types.js').SessionRef} _session @param {string} _reason */
+  /** @param {import('../../src/kernel/types.js').SessionRef} _session @param {string} _reason */
   async interrupt(_session, _reason) {
     return ok(false)
   }
@@ -213,7 +213,7 @@ export class StaticChangeLog {
     return this
   }
 
-  /** @param {import('../../src/types.js').SessionRef} session @param {number} fromSeq @param {number} toSeq */
+  /** @param {import('../../src/kernel/types.js').SessionRef} session @param {number} fromSeq @param {number} toSeq */
   async changedFiles(session, fromSeq, toSeq) {
     if (toSeq < fromSeq) return []
     return [
@@ -316,25 +316,25 @@ export class FakeSessions {
   /** @type {Map<string, { teamId: string, alive: boolean, seq: number }>} */
   #sessions = new Map()
 
-  /** @param {import('../../src/types.js').SessionRef} session @param {{ teamId: string, alive?: boolean, seq?: number }} state */
+  /** @param {import('../../src/kernel/types.js').SessionRef} session @param {{ teamId: string, alive?: boolean, seq?: number }} state */
   set(session, state) {
     this.#sessions.set(session.id, { teamId: state.teamId, alive: state.alive ?? true, seq: state.seq ?? 0 })
     return this
   }
 
-  /** @param {import('../../src/types.js').SessionRef} session @param {number} seq */
+  /** @param {import('../../src/kernel/types.js').SessionRef} session @param {number} seq */
   advanceSeq(session, seq) {
     const state = this.#sessions.get(session.id)
     if (state) state.seq = seq
     return this
   }
 
-  /** @param {import('../../src/types.js').SessionRef} session */
+  /** @param {import('../../src/kernel/types.js').SessionRef} session */
   async alive(session) {
     return this.#sessions.get(session.id)?.alive ?? false
   }
 
-  /** @param {import('../../src/types.js').SessionRef} session */
+  /** @param {import('../../src/kernel/types.js').SessionRef} session */
   async currentSeq(session) {
     return this.#sessions.get(session.id)?.seq ?? 0
   }

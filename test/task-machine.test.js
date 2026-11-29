@@ -12,7 +12,7 @@ import {
   checkStateInvariants,
   isFinal,
   viewColumn,
-} from '../src/task-machine.js'
+} from '../src/domain/task-machine.js'
 
 /** @param {string} status @param {string | null} [assignee] */
 const state = (status, assignee = status === 'running' || status === 'gate' ? 'm1' : null) => ({ status, assignee })

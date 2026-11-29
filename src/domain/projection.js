@@ -24,10 +24,10 @@
  */
 
 import { canApply, checkStateInvariants, TRANSITIONS, VERDICT_OUTCOMES } from './task-machine.js'
-import { fail, ok } from './result.js'
-import { ENTITY_KINDS } from './types.js'
+import { fail, ok } from '../kernel/result.js'
+import { ENTITY_KINDS } from '../kernel/types.js'
 import { isKnownEventType } from './events.js'
-import { sortEvents } from './order.js'
+import { sortEvents } from '../kernel/order.js'
 import { upcastEvent } from './upcast.js'
 
 /** 实体状态：要么能用，要么明确不可用。没有"大概能用"。 */
@@ -190,7 +190,7 @@ function evidenceCountOf(ctx, taskId) {
  * 一个 reducer：拿当前数据（新建时是 null）+ payload，返回新数据。
  * 只改自己这一份 `data`，**不许读别处再写别处**；只读 `ctx` 是允许的（完成时要数证据）。
  *
- * @type {Record<string, (data: any, payload: any, event: import('./types.js').EventRecord, ctx: { entities: Map<string, EntityRecord> }) => any>}
+ * @type {Record<string, (data: any, payload: any, event: import('../kernel/types.js').EventRecord, ctx: { entities: Map<string, EntityRecord> }) => any>}
  */
 const REDUCERS = {
   'team.created'(data, payload, event) {
@@ -493,7 +493,7 @@ const REDUCERS = {
   },
 }
 
-/** @param {any} data @param {any} payload @param {import('./types.js').EventRecord} event @param {string | null} parentId */
+/** @param {any} data @param {any} payload @param {import('../kernel/types.js').EventRecord} event @param {string | null} parentId */
 function createMember(data, payload, event, parentId) {
   if (data) return bad('member event on a member that already exists')
   for (const field of ['teamId', 'roleId', 'roleHash', 'instanceName']) {
@@ -521,7 +521,7 @@ function createMember(data, payload, event, parentId) {
   })
 }
 
-/** @param {any} data @param {string} type @param {import('./types.js').EventRecord} event @param {{ entities: Map<string, EntityRecord> }} ctx */
+/** @param {any} data @param {string} type @param {import('../kernel/types.js').EventRecord} event @param {{ entities: Map<string, EntityRecord> }} ctx */
 function moveMember(data, type, event, ctx) {
   if (!data) return bad(`${type} on a member that does not exist`)
   const edge = MEMBER_EDGES[type]
@@ -544,7 +544,7 @@ function moveMember(data, type, event, ctx) {
  * 把一个事件折进草稿投影（**就地修改**）。内部函数：公开入口是 `applyEvent` / `foldEvents`。
  *
  * @param {Projection} draft
- * @param {import('./types.js').EventRecord} event
+ * @param {import('../kernel/types.js').EventRecord} event
  * @returns {true | { ok: false, error: { code: string, message: string, retryable: boolean } }} true = 折进去了
  */
 function foldInto(draft, event) {
@@ -645,7 +645,7 @@ function foldInto(draft, event) {
  * 增量用这个；重建用 `foldEvents`。两者结果必须相同（P3），测试里逐字节比。
  *
  * @param {Projection} projection
- * @param {import('./types.js').EventRecord} event
+ * @param {import('../kernel/types.js').EventRecord} event
  * @returns {{ ok: true, value: Projection } | { ok: false, error: { code: string, message: string, retryable: boolean } }}
  */
 export function applyEvent(projection, event) {
@@ -661,7 +661,7 @@ export function applyEvent(projection, event) {
  * 顺序是**跨实体 orderKey**：`task.completed` 要数证据，而证据是别的实体；
  * 按实体分组 fold 会让完成先于证据，然后自己把自己判非法。
  *
- * @param {Iterable<import('./types.js').EventRecord>} events
+ * @param {Iterable<import('../kernel/types.js').EventRecord>} events
  * @returns {{ ok: true, value: Projection } | { ok: false, error: { code: string, message: string, retryable: boolean } }}
  */
 export function foldEvents(events) {

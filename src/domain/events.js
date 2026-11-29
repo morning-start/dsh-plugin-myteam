@@ -9,9 +9,9 @@
  * 不依赖存储；适配器只需要在 put 之前调一次，就白拿了 C8 的另一半。
  */
 
-import { eventKey, isValidId } from './types.js'
-import { ENTITY_KINDS } from './types.js'
-import { fail } from './result.js'
+import { eventKey, isValidId } from '../kernel/types.js'
+import { ENTITY_KINDS } from '../kernel/types.js'
+import { fail } from '../kernel/result.js'
 
 /** 当前信封版本。payload 的形状版本在 event.schemaVersion 里，不在这里。 */
 export const ENVELOPE_VERSION = 1
@@ -70,8 +70,8 @@ const ACTOR_KINDS = Object.freeze(['human', 'captain', 'member'])
 /**
  * 造一个事件。key 由这里算，**不让调用方自己拼**。
  *
- * @param {{ type: string, actor: import('./types.js').ActorRef, at: number, entity: { kind: import('./types.js').EntityKind, id: string }, revision: number, payload: unknown, schemaVersion?: number }} input
- * @returns {import('./types.js').EventRecord}
+ * @param {{ type: string, actor: import('../kernel/types.js').ActorRef, at: number, entity: { kind: import('../kernel/types.js').EntityKind, id: string }, revision: number, payload: unknown, schemaVersion?: number }} input
+ * @returns {import('../kernel/types.js').EventRecord}
  */
 export function createEvent(input) {
   return {

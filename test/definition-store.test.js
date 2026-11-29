@@ -5,9 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { createDefinitionStore, resolveInside } from '../src/adapters/definition-store.js'
-import { createRoleRepository } from '../src/role-store.js'
-import { contentHashOf } from '../src/role.js'
-import { listTmpFiles } from '../src/atomic.js'
+import { createRoleRepository } from '../src/app/role-store.js'
+import { contentHashOf } from '../src/domain/role.js'
+import { listTmpFiles } from '../src/adapters/atomic.js'
 
 /** @returns {Promise<string>} */
 async function tempRoot() {

@@ -1,8 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { ENTITY_KINDS, ID_PATTERN, eventKey, isValidId } from '../src/types.js'
-import { MAX_PORT_METHODS, PORT_NAMES } from '../src/ports.js'
+import { ENTITY_KINDS, ID_PATTERN, eventKey, isValidId } from '../src/kernel/types.js'
+import { MAX_PORT_METHODS, PORT_NAMES } from '../src/ports/ports.js'
 
 test('entity kinds are the six the catalog declares', () => {
   assert.deepEqual([...ENTITY_KINDS], ['team', 'captain', 'member', 'task', 'command', 'evidence'])

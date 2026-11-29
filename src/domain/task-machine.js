@@ -32,7 +32,7 @@
  * 现在 `fail` 回 `planned` 并清空 assignee（任务回池子），下一次 `assign` 开新 attempt。
  */
 
-import { fail, ok } from './result.js'
+import { fail, ok } from '../kernel/result.js'
 
 /** 存储态。`ready` / `blocked` 不在这里 —— 它们是派生的（D1′）。 */
 export const TASK_STATUSES = Object.freeze(['planned', 'running', 'gate', 'done', 'cancelled'])

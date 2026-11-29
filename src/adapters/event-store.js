@@ -22,10 +22,10 @@
  * 上层按"整个域作废"处理。假装它能原子提交才是真正的坑。
  */
 
-import { isTmpName } from '../atomic.js'
-import { isKnownEventType, validateEvent } from '../events.js'
-import { sortEvents } from '../order.js'
-import { fail, ok } from '../result.js'
+import { isTmpName } from './atomic.js'
+import { isKnownEventType, validateEvent } from '../domain/events.js'
+import { sortEvents } from '../kernel/order.js'
+import { fail, ok } from '../kernel/result.js'
 
 /**
  * 域与表的名字。
@@ -100,14 +100,14 @@ export function isTmpArtifactKey(key) {
  * @param {{ onWarn?: (warning: { code: string, message: string, detail?: unknown }) => void, eventCountWarn?: number, openDurationWarnMs?: number }} [options]
  *   两个阈值可以覆盖，只为了能在用例里用很小的数验证告警确实会响 ——
  *   不能为了可测就把阈值写死成"测不了的常量"。
- * @returns {import('../ports.js').EventStore & { cleanupTmp: () => Promise<number> }}
+ * @returns {import('../ports/ports.js').EventStore & { cleanupTmp: () => Promise<number> }}
  */
 export function createEventStore(table, options = {}) {
   const onWarn = options.onWarn ?? (() => {})
   const eventCountWarn = options.eventCountWarn ?? EVENT_COUNT_WARN
   const openDurationWarnMs = options.openDurationWarnMs ?? OPEN_DURATION_WARN_MS
 
-  /** @param {import('../types.js').EventRecord} event */
+  /** @param {import('../kernel/types.js').EventRecord} event */
   async function putOne(event) {
     try {
       await table.put(event.key, event)
@@ -120,7 +120,7 @@ export function createEventStore(table, options = {}) {
     /**
      * 追加一条事件。校验不过就**一条都不写** —— 坏记录写进去，
      * 下次 open 就打不开域了（F2）。
-     * @param {import('../types.js').EventRecord} event
+     * @param {import('../kernel/types.js').EventRecord} event
      */
     async append(event) {
       const valid = validateEvent(event)
@@ -135,7 +135,7 @@ export function createEventStore(table, options = {}) {
 
     /**
      * 追加多条（导入/迁移用）。**不是事务**。
-     * @param {readonly import('../types.js').EventRecord[]} events
+     * @param {readonly import('../kernel/types.js').EventRecord[]} events
      */
     async appendMany(events) {
       for (const event of events) {
@@ -182,7 +182,7 @@ export function createEventStore(table, options = {}) {
       }
 
       const realKeys = keys.filter((key) => !isTmpArtifactKey(key))
-      /** @type {import('../types.js').EventRecord[]} */
+      /** @type {import('../kernel/types.js').EventRecord[]} */
       const events = []
 
       for (const key of realKeys) {
@@ -205,7 +205,7 @@ export function createEventStore(table, options = {}) {
             ),
           )
         }
-        events.push(/** @type {import('../types.js').EventRecord} */ (record))
+        events.push(/** @type {import('../kernel/types.js').EventRecord} */ (record))
       }
 
       const durationMs = Date.now() - startedAt
@@ -294,7 +294,7 @@ export async function openEventStore(storageDomain, options = {}) {
  * 关不掉用 `INTERNAL`：契约 02 里它专管"未分类异常"，而"关不掉的域"确实没有更准的码。
  *
  * @param {{ close?: () => Promise<void> | void }} domain
- * @returns {Promise<import('../result.js').Result<void>>}
+ * @returns {Promise<import('../kernel/result.js').Result<void>>}
  */
 export async function closeEventStore(domain) {
   if (typeof domain?.close !== 'function') return ok(undefined)
@@ -328,7 +328,7 @@ function asResult(error) {
 
 /**
  * 事件表里的类型必须都在目录里 —— 导出给测试与迁移脚本用。
- * @param {readonly import('../types.js').EventRecord[]} events
+ * @param {readonly import('../kernel/types.js').EventRecord[]} events
  * @returns {string[]} 未登记的类型
  */
 export function unknownEventTypes(events) {
