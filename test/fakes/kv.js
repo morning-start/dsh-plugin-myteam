@@ -116,13 +116,29 @@ export class MemoryStorageDomain {
     if (this.#open.has(name)) {
       throw new Error(`domain '${name}' is already open`)
     }
+
+    // 像真宿主一样读 spec.tables：**对象映射**，每个表一个 { valueSchema }。
+    // 传数组会被当成 Map 迭代，于是"表名"变成下标 '0' —— 真宿主就是这么报的：
+    //   invalid table name '0' in unit '<domain>'
+    // 替身在这里宽容一点，就等于把这条错推迟到真机上（08 §4.4 记着那次翻车）。
+    const tables = /** @type {any} */ (spec).tables
+    if (tables === null || typeof tables !== 'object' || Array.isArray(tables)) {
+      const first = Array.isArray(tables) ? '0' : '0'
+      throw new Error(`invalid table name '${first}' in unit '${name}'`)
+    }
+    for (const [tableName, tableSpec] of Object.entries(tables)) {
+      if (!tableSpec || typeof tableSpec !== 'object' || !('valueSchema' in tableSpec)) {
+        throw new Error(`invalid table spec '${tableName}' in unit '${name}'`)
+      }
+    }
+
     this.#open.add(name)
     this.lastSpec = spec
     const kv = this.kv
     const openNames = this.#open
     return {
       /** @param {string} tableName */
-      table: (tableName) => (/** @type {{ tables?: readonly string[] }} */ (spec).tables?.includes(tableName) ? kv : undefined),
+      table: (tableName) => (Object.prototype.hasOwnProperty.call(tables, tableName) ? kv : undefined),
       // 真宿主的域句柄有 close()：08 §1 验过「close 后重新 open，值仍在」。
       // 句柄不带 close，就等于"单开槽位永远不释放"，第二个实例只能只读。
       close: async () => {

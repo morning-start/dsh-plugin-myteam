@@ -42,12 +42,33 @@ export const EVENTS_TABLE = 'events'
  * `layout: 'per-record'` 是一 key 一文件 —— 换来"单条写天然原子"，
  * 代价是事件多到几万条时 open 要逐文件加载。这就是 D21 那条阈值的来源，
  * 阈值不是拍的，是这一行规格的代价。
+ *
+ * ## `tables` 是**对象映射**，不是数组（这一条是真机教我的）
+ *
+ * 第一版写的是 `tables: ['events']`。替身照收，真宿主当场报
+ * `invalid table name '0' in unit 'myteam_events'`——它把数组当 Map 迭代，
+ * 于是"表名"变成了下标 `0`。沙盒里一启动就红，而单测全绿：
+ * **替身比宿主宽容，就等于没测**。
+ *
+ * 现在 `test/fakes/kv.js` 的 `open()` 会像宿主一样拒绝数组形式，这个坑不会再回来。
+ *
+ * ## `valueSchema` 是什么
+ *
+ * 每个表都要一个 schema。我们**不在存储层校验事件**——校验在 `domain/events.js`
+ * 的 `validateEvent` 里，那里有完整的语义（类型、动作、写入集）。所以这里给一个
+ * **全放行**的 schema 对象（形状取自 08 的探针实测：`parse`/`safeParse`/`optional`）。
  */
+const PERMISSIVE_SCHEMA = Object.freeze({
+  parse: (value) => value,
+  safeParse: (value) => ({ success: true, data: value }),
+  optional: () => PERMISSIVE_SCHEMA,
+})
+
 export const EVENTS_SPEC = Object.freeze({
   name: EVENTS_DOMAIN,
   version: 1,
   layout: 'per-record',
-  tables: Object.freeze([EVENTS_TABLE]),
+  tables: Object.freeze({ [EVENTS_TABLE]: Object.freeze({ valueSchema: PERMISSIVE_SCHEMA }) }),
 })
 
 /**

@@ -86,7 +86,7 @@ export function createToolGuard(deps) {
    * @param {{ name?: string, arguments?: unknown, agent?: { id?: string }, parent?: unknown }} execution
    * @returns {{ reason: string, info: { name: string, code: string, reason?: string } } | undefined}
    */
-  return function toolGuard(execution) {
+  function toolGuard(execution) {
     const name = execution?.name
     if (typeof name !== 'string' || !WRITE_TOOLS.includes(name)) return undefined
 
@@ -108,6 +108,13 @@ export function createToolGuard(deps) {
     }
     return undefined
   }
+
+  // 挂在函数上而不是改成返回对象：`ctx.tools.guard()` 要的就是一个函数
+  toolGuard.refresh = (projection) => guard.refresh(projection)
+  toolGuard.violationsOf = (memberId) => guard.violationsOf(memberId)
+  toolGuard.knownMembers = () => guard.knownMembers()
+
+  return toolGuard
 }
 
 export { createWriteGuard }

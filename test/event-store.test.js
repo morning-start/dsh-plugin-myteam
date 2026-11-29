@@ -32,8 +32,11 @@ const taskEvent = (id, revision, at = 1000 + revision) =>
 
 test('the domain spec is the one the design decided: one table, per-record layout', () => {
   assert.equal(EVENTS_SPEC.layout, 'per-record')
-  assert.deepEqual([...EVENTS_SPEC.tables], ['events'])
   assert.equal(EVENTS_SPEC.version, 1)
+  // `tables` 必须是**对象映射**：真宿主把它当 Map 迭代，数组会让"表名"变成 '0'
+  // （真机报 invalid table name '0' in unit 'myteam_events'，08 §4.4）
+  assert.deepEqual(Object.keys(EVENTS_SPEC.tables), ['events'])
+  assert.equal(typeof EVENTS_SPEC.tables.events.valueSchema.safeParse, 'function')
 })
 
 test('append writes once and scanAll reads it back in orderKey order', async () => {

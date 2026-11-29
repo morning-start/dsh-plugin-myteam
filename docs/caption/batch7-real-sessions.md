@@ -83,6 +83,69 @@
 - **Evidence**：把 `if (!decision.allowed)` 改成 `if (false && …)` → 五条红，含验收
   `a write outside the write set is denied`（`pass 341 / fail 5`）；恢复后 `346 pass`。
 
+## 6. 服务契约：全部从 `cordis_inspect` 取，不猜签名
+
+三个服务一次查清（`cordis_inspect_query` 的 host `Service` 提供者）：
+
+| 服务 | 关键签名 |
+|---|---|
+| `tools` | `guard(fn): () => void`；`fn(execution)` 收 `{ name, arguments, agent }` |
+| `sessions` | `fork(source, boundary?, childId?)`；`get(id)`；**`Session.seq` 是 getter** |
+| `agents` | `create(CreateAgentOptions): Promise<AgentHandle>`，`setup(agentCtx, agent)` 是注册成员工具/守卫的地方 |
+| `workingDirectory` | `defaultDirectory: string`（部署级兜底）；`get(session)` 要一个 Session |
+
+**没有一样是靠"试出来的"。** U-12/U-13 那次是试出来的（`[native code]`），这次不用——`cordis_inspect`
+把方法、参数、返回都给了。以后摸宿主 API 先查它，再去读文档，最后才考虑试。
+
+## 7. `index.js` 第一次有真内容：`src/adapters/runtime.js` + 六行接线
+
+- **Decided**：接线逻辑放 `src/adapters/runtime.js`，`index.js` 只做三件事（开运行时、挂守卫、挂关闭）。
+  理由是 `index.js` **没有测试**，而 runtime 可以用假 `storageDomain` 测。
+  分层上也必须这样：`layers.app = ['adapters']` 的意思是"只有 adapters 能 import app"，
+  所以"同时要 adapter 和 app"的代码只能住在 adapters 里。
+- **Did**：`createRuntime({ storageDomain, onWarn })` → `{ store, domain, guard, projection, refresh, dispose }`。
+- **Evidence**：`test/runtime.test.js` 4 个用例（空项目放行 / 聘任后开始拦 / 计数 / dispose 后能重开）。
+- **Outcome**：done。
+
+## 8. 真机第一跑就红了：一个替身放过的错
+
+- **Saw**：`dsh_sandbox create dev` 指向本仓库 → 启动 → 事件域没建出来。加临时打点（验完已删）后拿到：
+
+  ```
+  could not open the event domain: invalid table name '0' in unit 'myteam_events'
+  ```
+
+- **Saw（根因）**：`EVENTS_SPEC.tables` 写的是**数组** `['events']`，而宿主按 **Map** 迭代，
+  "表名"成了下标 `0`。探针一直在用的正确形状是 `{ events: { valueSchema } }`。
+- **Saw（为什么之前没发现）**：`MemoryStorageDomain.open` 只做 `spec.tables?.includes(name)`，
+  **数组完全满足它**。于是 **350 个单测全绿，插件在真宿主里根本打不开域**。
+- **Decided**：修的不只是 spec，**是替身**。把 `open()` 改成和宿主一样：`tables` 必须是对象映射、
+  每个表必须有 `valueSchema`，否则抛 `invalid table name '0' in unit …`。
+- **Evidence**：把 spec 改回数组 → **8 条红**（规格断言 + `openEventStore` + runtime 的四个全红）；
+  恢复后 `350 pass`。
+- **Outcome**：done。已写进 `08 §4.4`。
+
+### 8.1 修好之后：它真的活了
+
+临时打点记录到的四个阶段：`apply-entered` → `runtime-done { ok: true }` → `guard-ready` → `guard-installed`。
+即：**插件在真宿主里开了事件域、折了空投影、把守卫挂上了**。打点已删，重跑沙盒仍是干净启动。
+
+## 9. 这一段的诚实边界
+
+| 事实 | 含义 |
+|---|---|
+| 沙盒里没有任何成员 | 守卫对**所有**会话放行（C30）。所以"装上了"≠"在拦人"，现在它拦不到任何人 |
+| 索引在 `apply` 时建一次 | 之后新聘任的成员要调 `runtime.refresh()` 才被认识。批 8 的 RPC 会接这条 |
+| `ctx.logger` 未经验证 | `apply` 里的告警是"有就记、没有就静默"。真正的可见性靠返回值，不靠日志 |
+| 域打不开时不装守卫 | 空投影上的守卫放行一切，装着反而让人以为"有人在看" |
+| `Agents`（分身）还没做 | `sessions.fork` / `agents.create` 的契约有了，代码还没有 |
+
+## 10. 收口（本段）
+
+- **Evidence**：`npm test` → `350 pass / 0 fail`，退出码 `0`；`dsh_project_check` → `12 pass / 0 warn / 0 fail`；
+  `dsh_plugin_check` → 0 fail / 2 warn（都是既有的：`atomic.js` 会写文件；一份台账里有绝对路径）。
+- **Outcome**：done。**批 7 还剩**：`Agents`（`sessions.fork` 造分身）+ U-6 / U-7 实测。
+
 ## 未验清单（跟着走）
 
 | # | 没验到的事 | 说明 |
