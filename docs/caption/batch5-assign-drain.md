@@ -62,6 +62,43 @@ T9 的越界核对区间是 `[attempt.fromSeq, attempt.toSeq]`。给它默认 0 
 - **Evidence**：`npm test` → `269 pass / 0 fail`，退出码 `0`；`dsh_project_check` → `12 pass / 0 warn / 0 fail`。
 - **Outcome**：done。**批 5 还剩四段**：F11/F11b（成员侧）→ F12（drain）→ F13/F14（裁决与完成）。
 
+## 5. F11 / F11b：成员侧（命令是请求，证据是事实）
+
+- **Saw**：目录把两者写成两条不同的路——命令进队列等队长处理，证据**不进队列**（Q2）。
+  合并的后果只有两种：证据排队等人点"已读"，或者命令被当事实记进历史，"我申请过"和"这事发生过"再也分不开。
+- **Decided**：新增 `src/domain/report.js`（纯规则）+ `src/app/member-commands.js`（成员侧用例）。
+  **与队长的三条命令分文件**，因为写的事件不是一类：队长写 `team.*/member.*/task.*`（决定），
+  成员写 `command.reported`/`evidence.recorded`（报告）。混在一起，最容易发生的事是
+  某个成员侧入口忘了断言 `actor.kind === 'member'`。
+- **Did**：
+  - `planCommandReport`：kind 白名单 → 任务可读 → attempt 属于自己（C-1）→ G6 阶段判定 →
+    重复 `submit` 返回 `duplicate` → payload 校验（C31 的 `collab` 必须有 `with`/`topic`）→ `expiresAt`；
+  - `planEvidenceRecord`：kind + 摘要非空 + 归属 + 阶段 + **EV3 的 64KB** + `file` 必须带 `ref`；
+  - `COMMAND_TTL_MS = 24h`（G8 默认值，可按任务覆盖，缺字段用默认**不是**拒绝）。
+- **Evidence**：`test/report.test.js` 19 个用例、`test/member-commands.test.js` 5 个用例。
+- **Outcome**：done。
+
+### 5.1 G6 的两张脸，写进 `attemptStage`
+
+`可执行`（running + outcome 未定）与 `可裁决`（gate + outcome=submitted）是两件事，
+而"活跃 attempt"这个说法把它们揉在了一起。所以抽成 `attemptStage(task, attemptId)`，
+返回 `{ attempt, executable, decidable }`，让每条规则自己说要哪一个。
+`progress`/`submit` 只要 `executable`；`blocked`/`question` 两者皆可。
+
+**提交之后再投 `progress` 是 `ATTEMPT_STALE`** —— 不是"不理你"，是那个 attempt 已经结束了。
+
+### 5.2 守卫：C-1 那条，看过它红
+
+- **Evidence**：把命令路径的归属判断改成 `if (false && …)` → `✖ ACCEPTANCE: a member cannot report
+  against somebody else attempt (C-1)`，`pass 290 / fail 1`；恢复后 `291 pass`。
+- **顺带一个观察**：只有一条红——因为证据那条路径**自己**也有归属判断。
+  这不是漏测，正好证明了"每条路径各自校验"这件事：一条路径被改坏，另一条不会替它兜住。
+
+## 6. 收口（F11/F11b）
+
+- **Evidence**：`npm test` → `291 pass / 0 fail`，退出码 `0`；`dsh_project_check` → `12 pass / 0 warn / 0 fail`。
+- **Outcome**：done。**批 5 还剩两段**：F12（drain）→ F13/F14（裁决与完成）。
+
 ## 未验清单（跟着走）
 
 | # | 没验到的事 | 说明 |
