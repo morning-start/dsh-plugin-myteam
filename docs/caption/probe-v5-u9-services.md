@@ -68,3 +68,49 @@
 
 **下一步**（需要人参与，不是我能单方面推进的）：U-13 得在沙盒里起一轮真会话，看
 `sessions.get(id)` 返回什么、里面有没有 seq。
+
+## 6. 追加：U-12 / U-13 也测出来了（用 CDP 自己驱动页面）
+
+- **已授权**：用户 2026-11-29（"你自己处理就好dsh web用cdp就好了"）。
+- **做法**：`dsh_plugin_ui` 连沙盒页面 → 往输入框里打字 → 点"发送消息" → 会话真的建起来了
+  （`sessions.list()` 从 0 变 2）→ 再让 agent 在工作区里真写一个文件 → 常驻探针把服务调用结果落盘。
+- **改了什么**：探针加了一个 `setInterval` 观察器（1.5s 一次），把 `sessions.list/get`、
+  `seq` 的取值、`workspaceChanges.summary(seq)` 的结果写进 `myteam-probe-watch.json`。
+  **产品代码一行没动。**
+
+### U-13 的答案：`sessions.get(id).seq` 是**数字属性**
+
+```
+session-dedb4eab-…  seq = 37
+```
+
+它是 getter，不是方法——我第一次按"方法"调，得到 `not a function`，
+才把 `protoTypes` 打出来看清类型。**一个 `typeof` 的误判差点让我写出一条错的适配器。**
+
+配套：`sessions.list()` 返回 id 数组；活对象有 `eventAt()/snapshotEvents()/ownEvents()/isOwnSeq()`；
+会话 `log` 是 `{type, seq, time, data}` 从 0 起；**进程重启后会话仍在**。
+
+### U-12 的答案：`summary(sessionId, seq)` 按单 seq 查，没变更返回 `undefined`
+
+真写了一个文件之后（seq 35）：
+
+```
+{ turn: 2, cwd: '…\\workspace',
+  files: [{ path: 'probe-change.txt', added: 1, deleted: 0 }],
+  total: 1, added: 1, deleted: 0,
+  snapshot: { before: '88e066f8…', after: '88e066f8…' } }
+```
+
+扫 0..37，**只有 seq 35 有值**，其余 `undefined`——"没有变更"和"没查"因此能分开。
+`files[].path` 是相对 `cwd` 的工作区路径，形状与写集 pattern 一致。
+
+→ `ChangeLog.changedFiles(session, from, to)` = **逐 seq 调 summary 求并集**。
+端口签名不用改，改的是适配器。代价 O(区间长度) 次调用，**这个成本要在批 7 实测一次**。
+
+## 7. 这一轮的方法学（值得留下）
+
+1. **不猜 API**：`Object.getOwnPropertyNames(原型链)` 一次就拿到真实方法表。
+2. **类型也要实测**：`seq` 在方法表里出现，但它是 getter。`typeof` 必须问。
+3. **要看到"成功路径"的返回，得先制造一次成功**：`summary` 在没改文件的 seq 上返回 `undefined`，
+   只在真写了文件之后才给出形状。
+4. 探针把结果写 JSON 落盘，**用 `node -e` 读**，比在控制台里翻输出可靠。
