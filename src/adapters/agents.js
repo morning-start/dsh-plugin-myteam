@@ -36,12 +36,22 @@ import { fail, ok } from '../kernel/result.js'
 /**
  * @param {{
  *   service: { create: (options: object) => Promise<any>, resume: (options: object) => Promise<any> },
+ *   // `agents` 是活 agent 的登记处：`sendMessage` 要一个 `Agent`，拿活的比拿 `{id}` 更真
+ *   agents?: { get: (id: string) => any },
  *   sessions?: { get: (id: string) => any },
- *   subagents?: { interruptByUser?: (childSessionId: string) => any, interrupt?: (targetSessionId: string, authority: unknown) => void },
+ *   subagents?: {
+ *     interruptByUser?: (childSessionId: string) => any,
+ *     interrupt?: (targetSessionId: string, authority: unknown) => void,
+ *     sendMessage?: (sender: unknown, targetId: string, content: unknown[], options: unknown) => Promise<any>,
+ *   },
  *   cwd: string,
  *   setup?: (agentCtx: unknown, agent: unknown) => unknown,
+ *   signalFor?: () => AbortSignal,
  * }} deps
  */
+/** 工作单投递的默认超时：送不到要**马上**失败，不能挂在那里让队长以为成功了。*/
+const DELIVER_TIMEOUT_MS = 30_000
+
 export function createAgents(deps) {
   /** @type {Map<string, any>} */
   const handles = new Map()
@@ -80,6 +90,9 @@ export function createAgents(deps) {
         meta: {
           cwd: deps.cwd,
           ...(typeof spec.inheritFrom === 'string' ? { parentSession: spec.inheritFrom } : {}),
+          // 成员的父会话是队长：`subagents.sendMessage` 只认**同一棵树**里的成员，
+          // 不挂上去就会被判 "target is outside the tree"。
+          ...(typeof spec.parentSessionId === 'string' ? { parentSession: spec.parentSessionId } : {}),
           ...(typeof spec.preset === 'string' ? { agentPreset: spec.preset } : {}),
         },
         ...(seed ? { seed, inheritedEventCount: inherited } : {}),
@@ -150,25 +163,76 @@ export function createAgents(deps) {
      *
      * @param {unknown} session @param {string} reason
      */
+    /**
+     * 把一段话送进另一个会话（给成员派活就靠它）。
+     *
+     * 入口是 `subagents.sendMessage(sender: Agent, targetId: SessionId, content: ContentBlock[], options)`，
+     * 那次 `cordis_inspect` 里读到的方法表就是这么写的。
+     *
+     * 两条要注意的：
+     *
+     * 1. **`sender` 是 `Agent`**，而目录里 `Agent` 只有 `{ readonly id: SessionId }` 一个字段，
+     *    所以拿得到活 agent 就传活的（`agents.get`），拿不到就传 `{ id }`——形状上等价，
+     *    但活的那份能让宿主把"谁发起的"记对。
+     * 2. **`options` 的类型没在目录里给出**（`SubagentSendMessageOptions`）。传 `{}`：
+     *    不猜它的字段，也不假装知道它有默认值之外的含义。
+     *
+     * 送不到就**明确失败**——静默失败在这里最坏：队长以为派了活，成员根本没收到。
+     *
+     * @param {{ from: unknown, to: unknown, text: string }} spec
+     */
+    async deliver(spec) {
+      const to = idOf(spec?.to)
+      if (typeof to !== 'string' || to === '') return fail('INVALID_PAYLOAD', 'deliver needs a target session id')
+      if (!deps.subagents || typeof deps.subagents.sendMessage !== 'function') {
+        return fail('INTERNAL', 'no subagents.sendMessage is wired, so the member was not told anything')
+      }
+
+      const fromId = idOf(spec?.from)
+      const sender = (typeof fromId === 'string' ? deps.agents?.get?.(fromId) : null) ?? { id: fromId }
+
+      try {
+        // `SubagentSendMessageOptions` 是 `{ readonly signal: AbortSignal }`，**必填**。
+        // 第一版传了 `{}`，宿主里立刻炸在 `options.signal.throwIfAborted()`——
+        // 也就是说"可选参数"的猜测代价是一次运行时崩溃，而且报错里根本没提 signal。
+        const signal = deps.signalFor?.() ?? AbortSignal.timeout(DELIVER_TIMEOUT_MS)
+        const messageId = await deps.subagents.sendMessage(sender, to, [{ type: 'text', text: spec.text }], { signal })
+        return ok({ delivered: true, messageId: messageId ?? null })
+      } catch (cause) {
+        return fail(
+          'INTERNAL',
+          `could not deliver to "${to}": ${cause instanceof Error ? cause.message : String(cause)}`,
+        )
+      }
+    },
+
     async interrupt(session, reason) {
       const id = idOf(session)
       if (typeof id !== 'string') return fail('INVALID_PAYLOAD', 'interrupt needs a session id')
 
+      // `SubagentInterruptAuthority` 的形状现在知道了：`{ kind: 'user' }`，或者
+      // `{ kind: 'ancestor', agent }`。插件代表用户动作，所以用前者。
+      let lastError = null
+      if (typeof deps.subagents?.interrupt === 'function') {
+        try {
+          deps.subagents.interrupt(id, { kind: 'user' })
+          return ok({ interrupted: true, authority: 'user', reason })
+        } catch (cause) {
+          lastError = cause instanceof Error ? cause.message : String(cause)
+        }
+      }
+
+      // 备用入口：只要会话 id（Remote 那一面，授权由 Gateway 在目标会话上做）
       if (typeof deps.subagents?.interruptByUser === 'function') {
         try {
           const receipt = deps.subagents.interruptByUser(id)
           return ok({ interrupted: true, receipt: receipt ?? null, reason })
         } catch (cause) {
-          return fail('INTERNAL', `interrupting "${id}" failed: ${cause instanceof Error ? cause.message : String(cause)}`)
-        }
-      }
-
-      if (typeof deps.subagents?.interrupt === 'function' && deps.subagents.authority !== undefined) {
-        try {
-          deps.subagents.interrupt(id, deps.subagents.authority)
-          return ok({ interrupted: true, authorityUsed: true, reason })
-        } catch (cause) {
-          return fail('INTERNAL', `interrupting "${id}" failed: ${cause instanceof Error ? cause.message : String(cause)}`)
+          return fail(
+            'INTERNAL',
+            `interrupting "${id}" failed on both paths: ${cause instanceof Error ? cause.message : String(cause)}` +
+              (lastError ? ` (interrupt: ${lastError})` : ''),
+          )
         }
       }
 
@@ -176,7 +240,7 @@ export function createAgents(deps) {
       return fail(
         'INTERNAL',
         `no subagent interrupt path is wired, so member "${id}" was not stopped ` +
-          `(U-14: the host exposes subagents.interruptByUser; wire the subagents service to use it). reason: ${reason}`,
+          `(U-14: the host exposes subagents.interrupt with { kind: 'user' }; wire the subagents service). reason: ${reason}`,
       )
     },
   }

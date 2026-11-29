@@ -150,18 +150,79 @@ test('interrupt goes through subagents.interruptByUser, which needs only a sessi
   assert.equal(result.value.interrupted, true)
 })
 
-test('interrupt with a caller-supplied authority uses subagents.interrupt, since that type is undocumented', async () => {
+test('interrupt goes through subagents.interrupt with the { kind: "user" } authority', async () => {
   const calls = []
-  const authority = { kind: 'captain' }
   const agents = createAgents({
     service: new FakeAgentsService(),
     cwd,
-    subagents: { interrupt: (id, auth) => calls.push([id, auth]), authority },
+    subagents: { interrupt: (id, authority) => calls.push([id, authority]) },
   })
 
   const result = await agents.interrupt({ host: 'dsh', id: 'session-m1' }, 'x')
   assert.equal(result.ok, true)
-  assert.deepEqual(calls, [['session-m1', authority]])
+  // SubagentInterruptAuthority = { kind: 'user' } | { kind: 'ancestor', agent }
+  assert.deepEqual(calls, [['session-m1', { kind: 'user' }]])
+})
+
+test('deliver sends one text block through subagents.sendMessage (the member will not poll on its own)', async () => {
+  const sent = []
+  const agents = createAgents({
+    service: new FakeAgentsService(),
+    cwd,
+    agents: { get: (id) => ({ id, live: true }) },
+    subagents: {
+      sendMessage: async (sender, targetId, content, options) => {
+        sent.push({ sender, targetId, content, options })
+        return 'message-1'
+      },
+    },
+  })
+
+  const result = await agents.deliver({ from: 'session-cap', to: 'session-m1', text: '干活' })
+
+  assert.equal(result.ok, true)
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].targetId, 'session-m1')
+  assert.deepEqual(sent[0].content, [{ type: 'text', text: '干活' }])
+  assert.equal(sent[0].sender.live, true, 'the live Agent is passed when the registry has it')
+  // `SubagentSendMessageOptions` 只有 `signal` 一个字段，而且**必填**：
+  // 传 `{}` 会在宿主里炸在 `options.signal.throwIfAborted()` 上（真机踩过）
+  assert.equal(typeof sent[0].options?.signal?.aborted, 'boolean', 'a real AbortSignal is passed')
+})
+
+test('deliver falls back to a bare { id } sender when the agent is not live', async () => {
+  const sent = []
+  const agents = createAgents({
+    service: new FakeAgentsService(),
+    cwd,
+    agents: { get: () => undefined },
+    subagents: { sendMessage: async (sender, targetId) => { sent.push({ sender, targetId }); return 'm' } },
+  })
+
+  const result = await agents.deliver({ from: 'session-cap', to: 'session-m1', text: 'x' })
+  assert.equal(result.ok, true)
+  // Agent 的目录声明就是 { readonly id }，所以这个替代在形状上是等价的
+  assert.deepEqual(sent[0].sender, { id: 'session-cap' })
+})
+
+test('deliver refuses loudly rather than letting the captain believe the member was told', async () => {
+  const agents = createAgents({ service: new FakeAgentsService(), cwd })
+  const result = await agents.deliver({ from: 'session-cap', to: 'session-m1', text: 'x' })
+
+  assert.equal(result.ok, false)
+  assert.match(result.error.message, /sendMessage/)
+})
+
+test('a sendMessage that throws becomes a failure with the reason, not a silent success', async () => {
+  const agents = createAgents({
+    service: new FakeAgentsService(),
+    cwd,
+    subagents: { sendMessage: async () => { throw new Error('target session is not live') } },
+  })
+
+  const result = await agents.deliver({ from: 'session-cap', to: 'session-m1', text: 'x' })
+  assert.equal(result.ok, false)
+  assert.match(result.error.message, /not live/)
 })
 
 test('interrupt refuses instead of pretending when no interrupt path is wired', async () => {
@@ -171,7 +232,7 @@ test('interrupt refuses instead of pretending when no interrupt path is wired', 
   assert.equal(result.ok, false)
   assert.equal(result.error.code, 'INTERNAL')
   assert.match(result.error.message, /U-14/)
-  assert.match(result.error.message, /interruptByUser/)
+  assert.match(result.error.message, /subagents\.interrupt/)
   assert.match(result.error.message, /was not stopped/)
 })
 

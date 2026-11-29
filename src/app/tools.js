@@ -334,7 +334,7 @@ export function createCaptainTools(deps) {
         // 没有 Agents 端口时仍然允许聘任，但要在返回里说清楚——**不能让人以为成员能干活了**。
         let sessionRef = null
         if (deps.agents && deps.ids) {
-          const spawned = await deps.agents.spawn({ sessionId: deps.ids.next('session') })
+          const spawned = await deps.agents.spawn({ sessionId: deps.ids.next('session'), parentSessionId: sessionId })
           if (!spawned.ok) return { ok: false, code: spawned.error.code, message: spawned.error.message }
           sessionRef = spawned.value.session
         }
@@ -425,7 +425,33 @@ export function createCaptainTools(deps) {
           zoneMap: zones.value,
         })
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
-        return { ok: true, attemptId: result.value.attemptId, message: `已派给 ${args.memberId}，attempt ${result.value.attemptId}` }
+
+        // 派了活还要**告诉那个会话**，否则成员永远不会开始——它不会自己去轮询投影。
+        // 送不到不是"派活失败"：attempt 已经落盘了，说失败会招来一次重复分配。所以 ok:true + 明写没送到。
+        // 工作单要说清楚范围。zone 属于**任务**，不是分配参数——从投影里读，
+        // 问调用方要等于让它有机会说错。
+        const zone = deps.runtime.projection.entities.get(`task__${args.taskId}`)?.data?.zone ?? null
+        const workOrder = [
+          `你是这次任务的成员，任务 ${args.taskId}（attempt ${result.value.attemptId}）现在归你。`,
+          `改动范围：${zone ?? '（未指定 zone）'}`,
+          '进度、问题、以及最终提交都用 myteam_report（kind=progress / question / submit）。',
+          '做完之前用 myteam_evidence 记一条证据，没有证据的任务不能被完成。',
+        ].join('\n')
+
+        let delivery = { delivered: false, message: 'Agents.deliver is not wired, so the member was not told' }
+        if (deps.agents && typeof deps.agents.deliver === 'function') {
+          const sent = await deps.agents.deliver({ from: sessionId, to: memberSessionId, text: workOrder })
+          delivery = sent.ok ? { delivered: true, messageId: sent.value.messageId } : { delivered: false, message: sent.error.message }
+        }
+
+        return {
+          ok: true,
+          attemptId: result.value.attemptId,
+          delivered: delivery.delivered,
+          message: delivery.delivered
+            ? `已派给 ${args.memberId}，attempt ${result.value.attemptId}；工作单已送达成员会话`
+            : `已派给 ${args.memberId}，attempt ${result.value.attemptId}；但**工作单没送到**：${delivery.message}`,
+        }
       },
     }),
 

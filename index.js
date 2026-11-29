@@ -94,6 +94,8 @@ export async function apply(ctx, config) {
   const memberSetup = createMemberSetup({ captainToolNames: CAPTAIN_TOOL_NAMES, onWarn: warn })
   const agents = createAgents({
     service: ctx.agents,
+    // 活 agent 的登记处：`sendMessage` 要一个 `Agent`，拿活的比拿 `{ id }` 更真
+    agents: ctx.agents,
     sessions: ctx.sessions,
     // U-14 的落点：宿主的打断入口在 subagents 上，不在 agents 上
     subagents: ctx.subagents,

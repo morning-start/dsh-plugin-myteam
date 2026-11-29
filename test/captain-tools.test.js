@@ -58,7 +58,12 @@ async function setup() {
 
   const seqOf = async () => 0
   // 假的 Agents：只要我们给 sessionId，就给回一个 SessionRef（真实现是 agents.create）
+  const delivered = []
   const agents = {
+    async deliver(spec) {
+      delivered.push(spec)
+      return { ok: true, value: { delivered: true, messageId: 'msg-1' } }
+    },
     async spawn(spec) {
       return { ok: true, value: { session: { host: 'dsh', id: spec.sessionId }, presetApplied: false, inheritedContext: false } }
     },
@@ -72,7 +77,7 @@ async function setup() {
   const memberTools = Object.fromEntries(createMemberTools({ runtime: rt, member }).map((tool) => [tool.name, tool]))
 
   const cleanup = () => rmSync(root, { recursive: true, force: true })
-  return { rt, root, teams, tasks, member, captainTools, memberTools, changeLog, cleanup }
+  return { rt, root, teams, tasks, member, captainTools, memberTools, changeLog, delivered, agents, cleanup }
 }
 
 const captainExec = { callId: 'c1', name: 'x', agent: { id: CAPTAIN_SESSION } }
@@ -211,6 +216,54 @@ test('without a project root the zone map is missing, and the tools say so inste
   assert.equal(zones.error.code, 'PROJECT_NOT_INITIALIZED')
   assert.match(zones.error.message, /project\.json/)
   await noRoot.value.dispose()
+})
+
+test('assigning a task also tells the member session, because it will not poll the projection by itself', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    const appointed = await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' }, captainExec)
+
+    const assign = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(assign.ok, true, JSON.stringify(assign))
+    assert.equal(assign.delivered, true)
+
+    assert.equal(s.delivered.length, 1, 'one work order, one delivery')
+    const sent = s.delivered[0]
+    assert.equal(sent.to, appointed.sessionId, 'delivered to the member session, not somewhere else')
+    // 工作单要能自证：成员收到后必须知道任务是哪条、attempt 是哪个、报告用什么工具
+    assert.match(sent.text, /t1/)
+    assert.match(sent.text, new RegExp(assign.attemptId))
+    assert.match(sent.text, /myteam_report/)
+    assert.match(sent.text, /myteam_evidence/)
+    assert.match(sent.text, /frontend/)
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('a delivery that fails does not turn into a failed assignment, but it is never silent', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' }, captainExec)
+
+    // 送不到：attempt 已经落盘，说"派活失败"会招来一次重复分配
+    s.agents.deliver = async () => ({ ok: false, error: { code: 'INTERNAL', message: 'sendMessage threw' } })
+
+    const assign = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(assign.ok, true, 'the assignment happened')
+    assert.equal(assign.delivered, false)
+    assert.match(assign.message, /没送到/)
+    assert.match(assign.message, /sendMessage threw/)
+
+    await s.rt.refresh()
+    assert.equal(s.rt.projection.entities.get('task__t1').data.status, 'running', 'the attempt exists regardless')
+  } finally {
+    s.cleanup()
+  }
 })
 
 test('every captain tool states its required parameters, so the model cannot call one blind', async () => {
