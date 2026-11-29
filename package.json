@@ -12,6 +12,7 @@
   },
   "files": [
     "index.js",
+    "src",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
@@ -22,5 +23,8 @@
     "bundle": {
       "patch": "./cordis.patch.yml"
     }
+  },
+  "scripts": {
+    "test": "node --test"
   }
 }

@@ -39,7 +39,8 @@
         "checks.json",
         ".github/workflows/release.yml",
         "design/",
-        "tmp/"
+        "tmp/",
+        "test/"
       ]
     },
     {
