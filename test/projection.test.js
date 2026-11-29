@@ -11,7 +11,17 @@ import {
   membersOf,
   snapshot,
   unavailableEntities,
-} from '../src/domain/projection.js'
+} from '../src/domain/projection/index.js'
+import { REDUCERS } from '../src/domain/projection/reducers.js'
+import { EVENT_TYPES } from '../src/domain/events.js'
+
+test('the reducer table and the event catalog are the same set, in both directions', () => {
+  // 少了：那个类型的事件一到就 UNKNOWN_EVENT，等于历史读不出来。
+  // 多了：目录里没登记的类型能折进来，等于两套契约。
+  // 参考项目用一条同样的断言钉住这两张表（t07-architecture），这里补上。
+  assert.deepEqual(Object.keys(REDUCERS).sort(), [...EVENT_TYPES].sort())
+  assert.equal(Object.keys(REDUCERS).length, EVENT_TYPES.length)
+})
 
 const captain = { kind: 'captain', teamId: 'core', session: { host: 'dsh', id: 's-cap' }, generation: 1 }
 const memberActor = { kind: 'member', teamId: 'core', memberId: 'm1', session: { host: 'dsh', id: 's-m1' } }
@@ -113,6 +123,32 @@ test('a full task life folds to done, with the attempt and verdict kept as histo
   assert.equal(task?.data.verdicts[0].outcome, 'pass')
   assert.ok(task?.data.attempts[0].endedAt, 'completion fills endedAt')
 })
+
+test('a revoked attempt puts the task back in the pool and ends the attempt', () => {
+  const events = [
+    teamCreated(),
+    memberAppointed(),
+    taskCreated(),
+    ev('task.assigned', 'task', 't1', 2, { memberId: 'm1', attemptId: 't1#1', fromSeq: 1 }),
+    ev('task.revoked', 'task', 't1', 3, { attemptId: 't1#1', toSeq: 6, reason: '先做别的' }),
+  ]
+  const folded = /** @type {any} */ (foldEvents(events)).value
+  const task = entityOf(folded, 'task', 't1')
+
+  assert.equal(task?.state, ENTITY_STATE.OK, 'a revoked task must still be readable')
+  assert.equal(task?.data.status, 'planned')
+  assert.equal(task?.data.assignee, null, 'T3: planned carries no assignee')
+  assert.equal(task?.data.attempts[0].outcome, 'revoked')
+  assert.equal(task?.data.attempts[0].toSeq, 6)
+  assert.ok(task?.data.attempts[0].endedAt)
+  // 收回池子之后还能再派：这条是"撤销"存在的理由（S06）
+  assert.equal(canReassign(task?.data), true)
+})
+
+/** @param {any} task */
+function canReassign(task) {
+  return task.status === 'planned' && task.assignee === null
+}
 
 test('a failed verdict returns the task to the pool, and a new attempt can start', () => {
   const events = [
