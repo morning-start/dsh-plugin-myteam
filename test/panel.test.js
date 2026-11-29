@@ -1,0 +1,133 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { buildPanelSnapshot } from '../src/app/panel.js'
+import { foldEvents } from '../src/domain/projection/index.js'
+import { makeEvent, memberAppointed, teamCreated } from './fakes/events.js'
+
+/** @param {any[]} events */
+function projectOf(events) {
+  const folded = foldEvents(events)
+  assert.equal(folded.ok, true, `fold failed: ${JSON.stringify(folded)}`)
+  return /** @type {any} */ (folded).value
+}
+
+const taskCreated = (id, deps = [], at = 120) =>
+  makeEvent({
+    type: 'task.created',
+    kind: 'task',
+    id,
+    revision: 1,
+    at,
+    payload: { title: `任务 ${id}`, acceptance: ['能跑'], priority: 1, deps },
+  })
+
+const populated = () =>
+  projectOf([
+    teamCreated('core', 100),
+    memberAppointed({ id: 'm1', at: 110, sessionRef: { host: 'dsh', id: 's-m1', generation: 1 } }),
+    memberAppointed({ id: 'm2', at: 115, writeSet: { patterns: [] } }),
+    taskCreated('t1', [], 120),
+    taskCreated('t2', ['t1'], 130),
+    makeEvent({
+      type: 'command.reported',
+      kind: 'command',
+      id: 'c1',
+      revision: 1,
+      at: 140,
+      actor: { kind: 'member', teamId: 'core', memberId: 'm1', session: { host: 'dsh', id: 's-m1' } },
+      payload: { taskId: 't1', attemptId: 't1#1', kind: 'progress', payload: { note: '在做了' }, expiresAt: 9_999_999 },
+    }),
+  ])
+
+test('the snapshot carries the whole picture in one call, so nothing is read at two different times', () => {
+  const snapshot = buildPanelSnapshot(populated())
+
+  assert.equal(snapshot.teams.length, 1)
+  assert.deepEqual(snapshot.teams[0].captain, { sessionId: 's-cap', status: 'active' })
+  assert.equal(snapshot.members.length, 2)
+  assert.equal(snapshot.board.totals.total, 2)
+  assert.equal(snapshot.commands.length, 1)
+})
+
+test('rev changes when the projection changes, so polling has something to compare', () => {
+  const before = buildPanelSnapshot(populated()).rev
+  const after = buildPanelSnapshot(
+    projectOf([
+      teamCreated('core', 100),
+      memberAppointed({ id: 'm1', at: 110, sessionRef: { host: 'dsh', id: 's-m1', generation: 1 } }),
+      taskCreated('t1', [], 120),
+    ]),
+  ).rev
+
+  assert.equal(typeof before, 'number')
+  assert.notEqual(before, after)
+})
+
+test('a read-only member is marked as such, not just as an empty list of patterns', () => {
+  const snapshot = buildPanelSnapshot(populated())
+  const m2 = snapshot.members.find((member) => member.id === 'm2')
+  assert.equal(m2.readOnly, true)
+  assert.deepEqual(m2.patterns, [])
+  assert.equal(m2.hasSession, false, 'a member without a session is visible as one')
+})
+
+test('a pending command shows its derived view, not the stored status', () => {
+  const snapshot = buildPanelSnapshot(populated())
+  assert.equal(snapshot.commands[0].view, 'pending')
+  assert.equal(snapshot.totals.commandsPending, 1)
+})
+
+test('an expired command reads as expired even though the row still says pending (D13)', () => {
+  const projection = projectOf([
+    teamCreated('core', 100),
+    memberAppointed({ id: 'm1', at: 110, sessionRef: { host: 'dsh', id: 's-m1', generation: 1 } }),
+    taskCreated('t1', [], 120),
+    makeEvent({
+      type: 'command.reported',
+      kind: 'command',
+      id: 'c1',
+      revision: 1,
+      at: 140,
+      actor: { kind: 'member', teamId: 'core', memberId: 'm1', session: { host: 'dsh', id: 's-m1' } },
+      payload: { taskId: 't1', attemptId: 't1#1', kind: 'progress', payload: { note: 'x' }, expiresAt: 200 },
+    }),
+  ])
+  const snapshot = buildPanelSnapshot(projection, { now: 1_000 })
+  assert.equal(snapshot.commands[0].view, 'expired')
+  assert.equal(snapshot.totals.commandsPending, 0, 'an expired command is not something to act on any more')
+})
+
+test('a broken entity is reported at the top level and marks the snapshot degraded (P4)', () => {
+  const projection = projectOf([
+    teamCreated('core', 100),
+    memberAppointed({ id: 'm-broken', at: 110, sessionRef: { host: 'dsh', id: 's-x', generation: 1 } }),
+    // 断号：rev1 之后直接 rev3，中间那条永远缺失 → 该成员 unavailable
+    makeEvent({ type: 'member.paused', kind: 'member', id: 'm-broken', revision: 3, at: 200, payload: {} }),
+  ])
+  const snapshot = buildPanelSnapshot(projection)
+
+  assert.equal(snapshot.degraded, true)
+  assert.equal(snapshot.unavailable.length, 1)
+  assert.equal(snapshot.unavailable[0].id, 'm-broken')
+  assert.equal(snapshot.unavailable[0].kind, 'member')
+  assert.ok(snapshot.unavailable[0].message.length > 0, 'a code without a sentence is not a diagnosis')
+  assert.equal(snapshot.totals.unavailable, 1)
+
+  // 坏实体不出现在正常列表里，但也没有消失——它在顶层
+  assert.equal(snapshot.members.length, 0)
+})
+
+test('the captains session id is a plain string, which is what a panel needs to match', () => {
+  const snapshot = buildPanelSnapshot(populated())
+  assert.equal(typeof snapshot.teams[0].captain.sessionId, 'string')
+})
+
+test('an empty project yields an empty snapshot rather than throwing', () => {
+  const snapshot = buildPanelSnapshot(projectOf([]))
+  assert.equal(snapshot.degraded, false)
+  assert.deepEqual(snapshot.teams, [])
+  assert.deepEqual(snapshot.members, [])
+  assert.deepEqual(snapshot.commands, [])
+  assert.equal(snapshot.rev, 0)
+})

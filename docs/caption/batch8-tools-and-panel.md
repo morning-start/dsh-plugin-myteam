@@ -91,3 +91,42 @@
   于是 kernel 保持"零 import"。不用 `Math.random()`：那不是密码学随机，"跨进程不撞"就不能只靠计数。
 - **Evidence**：`test/ids.test.js` 4 个用例，其中一条按 `ID_PATTERN` 校验 300 个 id——
   id 会变成文件名与存储 key，违例的后果是"写到一半被宿主拒"。
+
+## 6. 面板数据：`src/app/panel.js`（一次给全 + 一个 `rev`）
+
+- **Decided**：面板要的不是"一个查询一个接口"，而是**同一时刻的一整张图**。
+  分成多个接口，必然出现"队伍已经变了、任务还是旧的"——而面板最擅长把这种不一致显示成"看起来正常"。
+- **Did**：`buildPanelSnapshot(projection, { now })` → `{ rev, degraded, unavailable, teams, members, commands, board, totals }`。
+  - **`rev`**：所有实体 revision 之和。D31 说面板用轮询 + `projectionRevision`，没有它轮询只能整页重画。
+  - **命令的 `view` 是推导出来的**（`commandView`），不是 `data.status`：被消费的 `submit` 行永远停在 `pending`，
+    过期的也是。直接显示行状态等于把两件不同的事说成一件。
+  - **坏实体永远在顶层**（`unavailable` + `degraded`），不混进正常列表也不被过滤掉（P4）。
+- **Evidence**：`test/panel.test.js` 8 个用例。
+- **Outcome**：done。
+
+### 6.1 守卫：推导视图那条，看过它红
+
+把 `view: commandView(…)` 换成 `view: record.data.status` →
+`✖ an expired command reads as expired even though the row still says pending`（`391/1`）；恢复后 `392 pass`。
+
+### 6.2 一处测试自己的错
+
+第一版那个"坏实体"用例用了 `member.updated` —— 那不是登记过的事件类型，fold 直接
+`UNKNOWN_EVENT` 整次失败（**这是对的行为**：未知类型不该被当成"某个实体坏了"）。
+改成真实类型 + 断号（`member.paused` 从 rev1 跳到 rev3），才得到"该实体 unavailable、其余照常"。
+
+## 7. 阶段收口
+
+- **Evidence**：`npm test` → `392 pass / 0 fail`，退出码 `0`；`dsh_project_check` → `12 pass / 0 warn / 0 fail`。
+- **Outcome**：done。**批 8 还剩**：队长工具（建队 / 聘任 / 建任务 / 分配 / drain / 裁决 / 完成）。
+  面板数据已经就绪，但**客户端半边（Web UI）本轮明确不做**。
+
+## 未验清单（跟着走）
+
+| # | 没验到的事 | 说明 |
+|---|---|---|
+| U-7 | 子会话里的成员工具面 | 成员工具**现在真的注册了**，可以验了——但要有成员会话才能派生子会话 |
+| U-14 | 打断 agent 的实测路径 | `agents.interrupt` 仍明确失败 |
+| — | 工具的失败呈现 | 用"返回值 + render"绕开了；`execute` 抛错后 runner 怎么呈现**仍未测** |
+| — | 面板客户端 | 快照有了，UI 没有 |
+| — | 队长工具的整链 | 下一段 |
