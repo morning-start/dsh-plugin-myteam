@@ -44,3 +44,50 @@
 
 把 `if (team.status !== 'active') continue` 改成 `if (false && …)` →
 `✖ a member of a dissolved team stops being a principal`（`370/1`）；恢复后 `371 pass`。
+
+## 3. 成员工具：`src/app/tools.js` + `myteam_report` / `myteam_evidence`
+
+- **Saw**：`ToolDefinition` 的形状（`cordis_inspect`）：`{ name, description, parameters, output: { schema, render }, execute }`；
+  `exec.agent.id` 就是会话 id——**和守卫用的是同一个答案**。
+- **Decided（业务失败不抛异常）**：`execute` 抛错之后 runner 怎么呈现，**我没实测过**
+  （`ToolExecutionFailure` 有 `isError`/`ToolErrorInfo`，但"抛错 → 失败"这条映射只是推测）。
+  所以一律返回 `{ ok:false, code, message }`，由 `render` 写成文本。好处不只是稳：
+  失败原因在**返回值**里，模型和面板读的是同一份。
+- **Decided**：每次执行先 `runtime.refresh()`（D9 只约束守卫，工具不是热路径）。
+  不刷新就会对着开机那一刻的旧投影判断——那是"看起来正常"的最坏形态。
+- **Did**：两个工具，参数与用例层一一对应；`refPath`/`refHash`/`contentBytes` 映射成领域层的 `ref`。
+- **Evidence**：`test/tools.test.js` 9 个用例。
+
+### 3.1 三个 bug，都是测试或真机逼出来的
+
+| 现象 | 真相 |
+|---|---|
+| 6 条用例全报 `NO_BINDING` | `runtime.js` 的 `projection` getter 闭包了**开机那一刻**的 `folded`，`refresh()` 重折了却不更新它 |
+| 上报被拒 `a command must carry something` | 工具把平面参数直传给用例层，`note` 从来没进 `payload`——**字段被丢掉，而报错看不出是丢了字段** |
+| `store.size` 是 `NaN` | 真 store 没有 `size`（那是测试替身的便利）；改用 `scanAll().length` 数事件 |
+
+第一条尤其值得记：**`refresh()` 存在但读的是旧值**，比"没有 refresh"更难发现——
+调用方以为自己在看最新的投影。
+
+### 3.2 守卫：payload 映射那条，看过它红
+
+把映射换回 `member.report(projection, actor, args)` →
+`✖ ACCEPTANCE: a member reports through the tool`（`383/1`）；恢复后 `384 pass`。
+
+## 4. 真机确认：工具真的注册上了
+
+- **Did**：临时打点（验完已删）记录 `ctx.tools.register(tool)` 之后的工具名。
+- **Evidence**：沙盒重启后读到
+  `{"stage":"tools-registered","names":["myteam_report","myteam_evidence"]}`。
+  **宿主接受了我们的定义形状**——这是"猜形状"与"验形状"的分界。
+- **一处没用上的尝试**：想在页面里查 `/api/tools` 与 `/plugins` 路由，两个都不存在（404 / 加载失败）。
+  工具是 Host 侧的，页面本来就不列它们——**结论还是得从宿主侧拿**。
+
+## 5. `src/kernel/ids.js`：id 的生成
+
+- **Saw**：门禁拒绝 `kernel` import `crypto`（`arch:layers` 的 `builtins` 白名单里没有它……虽然
+  `checks.json` 上写着有，实测是拒的——**以门禁的实测行为为准**）。
+- **Decided**：改用 `globalThis.crypto.randomUUID()`（Node 19+ 标准 Web Crypto，**不需要 import**），
+  于是 kernel 保持"零 import"。不用 `Math.random()`：那不是密码学随机，"跨进程不撞"就不能只靠计数。
+- **Evidence**：`test/ids.test.js` 4 个用例，其中一条按 `ID_PATTERN` 校验 300 个 id——
+  id 会变成文件名与存储 key，违例的后果是"写到一半被宿主拒"。

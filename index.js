@@ -24,7 +24,13 @@ export const inject = ['storageDomain', 'tools']
  * @param {unknown} config
  */
 export async function apply(ctx, config) {
-  const { createRuntime } = await import('./src/adapters/runtime.js')
+  const [{ createRuntime }, { createMemberCommands }, { createMemberTools }, { createClock, createIds }] =
+    await Promise.all([
+      import('./src/adapters/runtime.js'),
+      import('./src/app/member-commands.js'),
+      import('./src/app/tools.js'),
+      import('./src/kernel/ids.js'),
+    ])
 
   const runtime = await createRuntime({
     storageDomain: ctx.storageDomain,
@@ -45,6 +51,17 @@ export async function apply(ctx, config) {
 
   // 守卫是全局生效的（C30/D32：人类会话也会过它，靠"不是成员就放行"躲开）
   ctx.effect(() => ctx.tools.guard(guard), 'myteam/write-guard')
+
+  // 成员工具：是谁在调由会话决定（`exec.agent.id`），不信任参数里的 id
+  const memberCommands = createMemberCommands({
+    store: runtime.value.store,
+    ids: createIds(),
+    clock: createClock(),
+  })
+  const memberTools = createMemberTools({ runtime: runtime.value, member: memberCommands })
+  for (const tool of memberTools) {
+    ctx.effect(() => ctx.tools.register(tool), `myteam/${tool.name}`)
+  }
 
   // 域要跟着纤维一起关掉：宿主的域是单开的，不关会让下次启动只能只读（D4）
   ctx.effect(() => () => runtime.value.dispose(), 'myteam/event-domain')

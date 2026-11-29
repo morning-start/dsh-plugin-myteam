@@ -39,14 +39,19 @@ export async function createRuntime(deps) {
 
   const guard = createToolGuard({ projection: /** @type {any} */ (folded).value })
 
+  // **必须跟着 refresh 走**：第一版这里直接闭包了 `folded`，于是 `refresh()` 重折了投影、
+  // 重建了守卫索引，而 `runtime.projection` 永远还是开机那一刻的空投影。
+  // 表现是"工具永远说你不是成员"——不报错，只是谁都不认识。
+  let current = /** @type {any} */ (folded).value
+
   return ok({
     store,
     domain,
     removedTmp,
     guard,
-    /** 当前投影（调用方只读） */
+    /** 当前投影（调用方只读；refresh 之后才变） */
     get projection() {
-      return /** @type {any} */ (folded).value
+      return current
     },
     /**
      * 重新扫一遍事件、重折、重建守卫索引。
@@ -55,8 +60,9 @@ export async function createRuntime(deps) {
     async refresh() {
       const again = await foldFromStore(store)
       if (!again.ok) return again
-      guard.refresh(/** @type {any} */ (again).value)
-      return ok(again.value)
+      current = /** @type {any} */ (again).value
+      guard.refresh(current)
+      return ok(current)
     },
     async dispose() {
       return closeEventStore(domain)
