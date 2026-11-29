@@ -1,0 +1,143 @@
+# AGENTS.md
+
+**这是本项目的开发文档**：代码怎么分层、改动该放哪儿、什么不能碰、什么必须证明。
+
+- **想用这个插件**（怎么装、装到哪、装完怎么验）→ 看 [README.md](README.md)，那份是给用户的。
+- **想改这个仓库**（写代码、加事件、改模型、补文档）→ 就是这份。
+
+> 两份文档的分工不是风格问题：README 里出现开发流程，用户会以为要自己跑；
+> 这份里出现安装步骤，接手的人会以为要装好才能改。**改之前先想清楚这句话是写给谁的。**
+
+## 1. 本地怎么跑
+
+纯 ESM，**零依赖、无构建步骤**。不需要安装任何东西就能跑测试。
+
+### 两条门禁（判据是两个都 exit 0，不是"我改的那个文件没报错"）
+
+| 门禁 | 怎么跑 |
+|---|---|
+| 单元测试 | `npm test`（即 `node --test "test/**/*.test.js"`） |
+| 项目规则（12 条：分层、断链、locale、清单…） | DSH 里：`dsh_project_check({ path: "." })`；命令行：`node <dsh-plugin-creator>/scripts/check-project.mjs .` |
+
+只跑一条规则：`node <dsh-plugin-creator>/scripts/check-project.mjs . --only arch:layers`。
+
+### 只跑一个文件 / 边改边跑
+
+```powershell
+node --test test/projection.test.js
+node --test --watch "test/**/*.test.js"
+```
+
+### 什么时候需要真宿主
+
+只有"这个插件在 DSH 里到底活没活"这类问题需要：`index.js` 现在还是空壳（`apply` 什么都不做），
+所以**目前没有任何东西必须在宿主里才能验**。等批 7 接真会话时才需要沙盒。
+
+## 2. 内容归属：先问「这是哪一类」
+
+放错目录比写错内容更难发现。
+
+| 你手上的东西 | 放哪儿 | 判据 |
+|---|---|---|
+| **源码** | `src/`（见 §3 的分层） | 会被 `package.json` 的 `files` 打包 |
+| **测试** | `test/`；测试替身放 `test/fakes/` | 不进发布包 |
+| **模型与架构** | `docs/architecture/`（01 约束契约 / 04 领域模型 …） | 回答"东西长什么样、为什么这么定" |
+| **契约**：事件目录、错误码、设计稿差异 | `docs/contracts/` | **唯一权威**。代码与它不一致时，改代码 |
+| **场景与功能路径** | [docs/02-场景与功能路径.md](docs/02-场景与功能路径.md) | 回答"谁在什么情况下走哪条路" |
+| **一次改造的过程记录** | `docs/caption/` | 每批一份台账：看到了什么、决定了什么、怎么证明 |
+| **设计稿** | `design/`（39 屏） | 不进发布包 |
+| **临时脚本、探针** | `tmp/`（已 gitignore） | 不提交 |
+
+**`docs/contracts/` 与代码不一致时，永远是代码错。** 加事件、加错误码都必须先改那里，
+再改 `src/domain/events.js` 的类型表——顺序反了，你会得到一个"能跑但与文档两套说法"的仓库。
+
+## 3. 源码分层（`checks.json` 的 `arch:layers` 在盯着）
+
+| 目录 | 里面是什么 | 不许 import |
+|---|---|---|
+| `src/kernel/` | `types` `result` `order` `paths` —— 零依赖底座 | 任何层、任何内置模块 |
+| `src/domain/` | 纯规则与投影：`dag` `events` `task-machine` `writeset` `role` `projection/` `appointment` `clone` `task-plan` `board` `workload` `upcast` | `ports` `app` `adapters`；`fs` `path` |
+| `src/ports/` | 十一个端口的声明 | `app` `adapters` |
+| `src/app/` | 用例层：读投影 → 校验 → 写**一条**事件 | `adapters` |
+| `src/adapters/` | `atomic` + 两个存储 —— 唯一碰 IO 的地方 | —— |
+
+域的纯度不靠自觉：门禁按**第一段目录名**判层，它跑一次就知道你有没有越界。
+`domain` 允许 `node:crypto`（`role.js` 要算内容 hash，那是纯计算）。
+
+## 4. 硬约束：这些是设计，不是风格
+
+| 约束 | 具体是什么 | 破了会怎样 |
+|---|---|---|
+| **一个业务动作 = 一条事件 = 一次写**（C3） | 所有写走 `appendOne`；没有第二次写，所以没有崩点窗口 | 半截状态重新出现，而整套设计就是为了删掉它 |
+| **定义落文件、运行态落事件**（D18） | `project.json` / `roles/*.json` 是文件；Team / Member / Task / Command 全是 fold 出来的投影 | 出现双真源，改一处不同步另一处 |
+| **不猜** | 断号、坏记录、类型不认识、升级不上去 → 那个实体 `unavailable` + 写明原因 | 面板给出"看起来正常"的空集，人照它做决定 |
+| **失败形状只有一个构造点** | `src/kernel/result.js` 的 `ok()` / `fail()`（**嵌套**：`error.code`） | 有人读 `.code` 读到 `undefined`，错误码静默丢失 |
+| **转移只有一处定义** | `src/domain/task-machine.js` 的 `TRANSITIONS`；fold 只问 `canApply` | 两张表迟早不一样 |
+| **事件类型表 ≡ reducer 表** | `EVENT_TYPES`（`domain/events.js`）与 `REDUCERS`（`domain/projection/reducers.js`）必须相等 | 漏一个类型，那次 fold 直接 `UNKNOWN_EVENT`，历史读不出来 |
+| **失败在拼 payload 那一步** | 规则是纯函数：投影 + 输入 → payload 或拒绝码 | 出现"事件写了一半再校验" |
+
+## 5. 加一个新能力：顺序不能反
+
+1. **改契约**：[docs/contracts/01-事件目录.md](docs/contracts/01-事件目录.md) 加类型、payload、效果；缺码先加 [错误码](docs/contracts/02-错误码.md)。
+2. **改类型表**：`src/domain/events.js` 的 `EVENT_TYPES`。
+3. **接 reducer**：`src/domain/projection/<实体>.js`，再注册进 `reducers.js`。
+   漏了这步，守卫（§4 最后一行）会在下一次 `npm test` 上立刻红。
+4. **写规则**：`src/domain/*.js`，纯函数，不碰 IO、不碰端口。
+5. **写用例**：`src/app/*.js`，读投影 → 调规则 → `appendOne` 一条事件。
+6. **写测试**：`test/*.test.js`。**至少一条负例，并且亲眼看它红过**（§6）。
+
+## 6. 提交前
+
+两条门禁都必须是 exit 0：`npm test` 与 `dsh_project_check({ path: "." })`（跑法见 §1）。
+
+外加两条这个仓库的习惯：
+
+- **新增守卫要看过它红。** 把被保护的那行改成 `if (false && …)`，跑一次测试，确认目标用例真的失败，
+  再改回来。没红过的守卫是装饰——这个项目已经被"配好了但一条都没检查"坑过一次
+  （`import-boundary` 缺一个键，整条规则静默放过）。
+- **一次只证明一种违规。** 一个文件里同时有两种违规时，报告只给第一条。
+
+## 6.1 发布（也是开发侧的事，所以放这份里）
+
+版本号 → tag → 推送，CI 负责发；**本机不 publish**：
+
+1. `dsh_plugin_release({ action: 'version', path: '<本目录>', part: 'patch' })` 改版本号。
+2. `git tag v<version>` → `git push origin HEAD && git push origin v<version>`。
+3. `.github/workflows/release.yml` 校验 tag 与 `package.json` 一致、打包、发 npm、建 Release。
+
+凭据要么是 `NPM_TOKEN`，要么走 OIDC 可信发布（仓库没 secret 时自动换短期凭据）。
+**第一次发布必须在本地做一次**——可信发布只能在已存在的包上配置。
+`checks.json` 的 `release:pipeline` 盯着这条流水线本身：丢了 tag 触发、丢了版本对账、
+或者开始读仓库里的长期 token，都会红。
+
+## 6.2 用户侧还欠两件事
+
+这两件影响用户在 Plugin Manager 里看到什么，属于产品侧，不属于文档：
+
+- 换掉占位 `icon.svg`（没有图标时宿主画默认图）。
+- `locale/en.json` 的 `meta.description` 是用户在插件管理里读到的那句，要写清"这插件干什么、怎么触发"。
+
+## 7. 不要做
+
+| 不要 | 为什么 |
+|---|---|
+| 往 `Task` 上加 `teamId` | 模型里没有。任务属于项目，依赖图天生是项目级的；加了就会有人按团队过滤再判环 |
+| 在守卫路径上查库 | 守卫是热路径，投影在内存里（01 §3.4） |
+| 再写一套任务状态机 | 已经有 `task-machine.js`；第二套会与它分叉 |
+| 让 `NoAgents` 假实现"成功" | 它必须失败。假成功会让上层以为成员已经存在，然后在更远的地方炸 |
+| 在角色层校验 zone 能否解析 | 那会否掉"角色跨项目复用"；校验落在聘任时（R2） |
+| 显示 token 计量 | 拦不住模型花 token，一旦显示就会被当预算依据（D27） |
+| 用 PowerShell 的 `Get-Content \| Set-Content` 改含中文的文件 | 实测把 `核心队` 写成 `鏍稿績闃?`。用编辑器或 Node 显式 UTF-8 |
+
+## 8. 现在到哪了
+
+已完成：**批 1**（存储原语 / 全序 / DAG / 事件存储）、**批 2**（角色：CRUD + hash + 引用计数）、
+**投影 fold**（24 类事件 → 六类实体）、**批 3**（建队 + 聘任 + 写集校验）、**F6b**（分身 K1–K4）、
+**批 4**（任务 + 依赖 + 防环 + 看板视图）。
+
+下一步：**批 5**（分配 + 命令队列 + drain + 裁决 + 完成，F10–F14）——第一批真正改任务状态的用例。
+
+每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
+**未验清单跟着走，不会自己消失**：U-6（守卫对 fork 子会话是否继承）仍挡着批 7 的真会话。
+
+> §8 这段只在每批收口时改一次。如果你读着觉得它旧了，**以 `docs/caption/` 里最近一份台账为准**。

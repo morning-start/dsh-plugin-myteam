@@ -1,24 +1,25 @@
 # @morning-start/dsh-plugin-myteam
 
-Skeleton for the MyTeam collaboration plugin: registers config and service entry points only; tools and UI come later.
+Teams of expert agents inside DeepSeek Harness: a captain decides what gets done, members do it,
+and every change lands as an event you can audit afterwards.
 
-Generated from the `@morning-start/dsh-plugin-creator` bundle template.
+> **Status: not usable yet.** The plugin row loads, but it registers no tool and no panel —
+> installing it today gives you nothing you can click. This page will say so plainly when that
+> changes; until then treat it as a preview of the shape, not a feature.
 
 ## What it adds
 
-One Host plugin row (`myteam`) that registers nothing yet.
+One Host plugin row, `myteam`. The row is active but inert today.
 
-## Checks
+What it is being built for, in two parts:
 
-`checks.json` ships with this project so the rules it should not have to rediscover are already declared: relative documentation links resolve, the locale files carry the same keys, the entry and patch exist, and every file in the tree is inside `package.json` `files`.
+- **角色管理** — role definitions you write once and reuse across projects. A role says what an agent
+  is for, which tools it may use, and which parts of the repository it may write.
+- **任务管理** — tasks with dependencies, assigned by the captain to the member whose role covers the
+  area the task touches. Two members can never hold the same files.
 
-Run them with the `dsh_project_check` tool from `@morning-start/dsh-plugin-creator`, or with its `scripts/check-project.mjs`:
-
-```
-node <@morning-start/dsh-plugin-creator>/scripts/check-project.mjs .
-```
-
-Add your own rules as the project grows — architecture boundaries are the usual next one; the rule reference is `@morning-start/dsh-plugin-creator`'s `docs/CHECKS.md`.
+If you want to read what it is supposed to do before it does it, the scenario and function-path
+document is [docs/02-场景与功能路径.md](docs/02-场景与功能路径.md).
 
 ## Install
 
@@ -49,62 +50,11 @@ reinstalling — but a changed module needs a restart to load a fresh module gen
 ## Verify
 
 1. `dsh --profile <profile> --dump-config` shows the `myteam` row.
-2. The capability is actually there: the row is active and the plugin loads without a diagnostic (nothing is user-visible yet)
+2. The row is active and the plugin loads without a diagnostic.
+   Nothing is user-visible yet — that is the expected result right now, not a failure.
 
-## Releasing
+## Developing this plugin
 
-The flow is fixed, and the workflow that implements it ships in this project:
-
-1. **Move the version** in `package.json` — with `@morning-start/dsh-plugin-creator` installed,
-   `dsh_plugin_release { action: 'version', path: '<this directory>', part: 'patch' }`
-   bumps it and prints the rest, so the JSON shape stays npm's.
-2. **Tag it**: `git tag v<version>`.
-3. **Push**: `git push origin HEAD && git push origin v<version>`.
-4. **CI publishes**: `.github/workflows/release.yml` checks the tag against
-   `package.json`, packs, publishes to npm, and creates the GitHub Release.
-
-Nothing is published from your machine, so there is no `npm publish` to
-misremember and no local build to reproduce.
-
-**The credential is either a token or OIDC.** If the repository has an
-`NPM_TOKEN` secret the workflow uses it; with no secret it exchanges the job's
-OIDC identity for a short-lived credential (trusted publishing), so nothing
-long-lived has to live in the repository. A missing token never skips the
-publish — the step always runs and picks whichever credential exists.
-
-For the tokenless path, one-time setup: npmjs.com → this package → Settings →
-**Trusted Publisher** → GitHub Actions, workflow filename `release.yml`. Until
-that is saved, a tokenless publish **fails to authenticate** rather than
-silently succeeding.
-
-**The very first publish has to be local.** A Trusted Publisher can only be
-configured on a package that already exists, so for a brand-new name this flow
-starts one step earlier — once:
-
-```
-npm login                                            # or NODE_AUTH_TOKEN in the environment
-node <@morning-start/dsh-plugin-creator>/scripts/release.mjs check .
-node <@morning-start/dsh-plugin-creator>/scripts/release.mjs publish . --yes   # no provenance; unavoidable
-# then: npmjs.com -> Settings -> Trusted Publisher, workflow filename release.yml
-```
-
-After that, either keep the token (CI uses it every time) or delete it (CI
-switches to OIDC on its own) — both work, and neither can silently skip a
-publish.
-`npm view <name> version` answering means the package exists and you are past the
-bootstrap; a 404 means you have not bootstrapped yet.
-
-`checks.json` guards the pipeline itself (`release:pipeline`): a workflow that
-loses the tag trigger, the version reconciliation, the concurrency group, or
-that starts reading a stored registry token fails the check — so the standard
-cannot quietly erode.
-
-## Next steps
-
-- Replace the placeholder icon (`icon.svg`). Plugin Manager draws default
-  artwork when the icon is missing or does not decode.
-- Fill in `locale/en.json`'s `meta.description`: it is the text users read in
-  Plugin Manager, and it should say what the plugin does and how to trigger it.
-- Run the structural check before publishing:
-  `dsh_plugin_check` with this directory, or `node scripts/new-bundle.mjs --help`
-  from the toolkit that generated this bundle.
+Everything about building it — how to run the tests, where source and documents belong, the
+invariants that must not break, and how to add a new capability — is in [AGENTS.md](AGENTS.md).
+Publishing is covered there too; nothing is published from your machine.

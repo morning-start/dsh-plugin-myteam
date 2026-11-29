@@ -37,6 +37,7 @@
         ".gitignore",
         ".gitattributes",
         "checks.json",
+        "AGENTS.md",
         ".github/workflows/release.yml",
         "design/",
         "tmp/",
