@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { MAX_PORT_METHODS, PORT_METHODS, PORT_NAMES, fail, ok } from '../src/ports.js'
+import { errorCodeOf } from '../src/result.js'
 import { isValidId } from '../src/types.js'
 import {
   AutoApproval,
@@ -61,10 +62,17 @@ test('a port never carries more methods than B2 allows', () => {
   }
 })
 
-test('Result has exactly one shape: fail() and ok() are the only constructors', () => {
+test('Result has exactly one shape, and it is the nested one C13 declares', () => {
   assert.deepEqual(ok(7), { ok: true, value: 7 })
-  assert.deepEqual(fail('NOT_FOUND', 'gone'), { ok: false, code: 'NOT_FOUND', message: 'gone', retryable: false })
-  // B3：不许用 undefined 表示失败
+  assert.deepEqual(fail('NOT_FOUND', 'gone'), {
+    ok: false,
+    error: { code: 'NOT_FOUND', message: 'gone', retryable: false },
+  })
+  // 扁平形状是曾经的 bug（代码与 C13 不一致），这条断言把它钉住
+  assert.equal(/** @type {any} */ (fail('NOT_FOUND', 'gone')).code, undefined)
+  assert.equal(errorCodeOf(fail('NOT_FOUND', 'gone')), 'NOT_FOUND')
+  assert.equal(errorCodeOf(ok(1)), null)
+  // B3：端口必须能失败，不许拿 undefined 当失败
   for (const portName of PORT_NAMES) assert.equal(typeof FAKE_FACTORIES[portName](), 'object')
 })
 
@@ -87,7 +95,7 @@ test('NoAgents must fail: a fake that pretends to spawn would hide batch 7', asy
   const agents = new NoAgents()
   const result = await agents.spawn({ roleId: 'code-front' })
   assert.equal(result.ok, false)
-  assert.equal(result.code, 'AGENT_SPAWN_FAILED')
+  assert.equal(/** @type {any} */ (result).error.code, 'AGENT_SPAWN_FAILED')
   assert.equal(agents.attempts.length, 1)
   assert.equal(await agents.resume({ host: 'dsh', id: 's1' }), null)
   assert.equal(await agents.interrupt({ host: 'dsh', id: 's1' }, 'stuck'), false)

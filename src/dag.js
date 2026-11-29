@@ -12,6 +12,8 @@
  * 这不是偷懒，是"取消"与"完成"在语义上就该不同。
  */
 
+import { fail } from './result.js'
+
 /** @typedef {{ id: string, deps?: readonly string[] }} DepNode */
 
 /**
@@ -143,30 +145,27 @@ export function missingDependencies(nodes) {
 }
 
 /**
- * 一次把两条错都查了。调用方拿 `code` 直接回给用户，不用自己拼错误码。
+ * 一次把两条错都查了。调用方拿 `error.code` 直接回给用户，不用自己拼错误码。
+ *
+ * 失败形状与端口一致（`{ ok: false, error: { code, message, retryable } }`）——
+ * 一个项目里两种失败形状，用不了多久就会有人读错字段。
+ * 成功时**没有** `value`：校验函数不产出数据，只给结论。
+ *
+ * 环路径写进 `message`，不另开字段：contracts/02 §3 要求"message 给环路径（不然没法修）"。
  *
  * @param {readonly DepNode[]} nodes 全项目任务
- * @returns {{ ok: true } | { ok: false, code: string, message: string, detail?: unknown }}
+ * @returns {{ ok: true } | { ok: false, error: { code: string, message: string, retryable: boolean } }}
  */
 export function validateDependencies(nodes) {
   const missing = missingDependencies(nodes)
   if (missing.length > 0) {
     const first = missing[0]
-    return {
-      ok: false,
-      code: 'NOT_FOUND',
-      message: `task ${first.task} depends on a task that does not exist: ${first.dep}`,
-      detail: missing,
-    }
+    const extra = missing.length > 1 ? ` (and ${missing.length - 1} more)` : ''
+    return fail('NOT_FOUND', `task ${first.task} depends on ${first.dep}, which does not exist${extra}`)
   }
   const cycle = findCycle(nodes)
   if (cycle) {
-    return {
-      ok: false,
-      code: 'DEPENDENCY_CYCLE',
-      message: `dependency cycle: ${cycle.join(' -> ')}`,
-      detail: cycle,
-    }
+    return fail('DEPENDENCY_CYCLE', `dependency cycle: ${cycle.join(' -> ')}`)
   }
   return { ok: true }
 }

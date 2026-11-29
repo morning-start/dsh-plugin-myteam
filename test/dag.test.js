@@ -76,12 +76,14 @@ test('validateDependencies returns the catalog error codes', () => {
 
   const missing = validateDependencies([task('a', ['ghost'])])
   assert.equal(missing.ok, false)
-  assert.equal(/** @type {any} */ (missing).code, 'NOT_FOUND')
+  assert.equal(/** @type {any} */ (missing).error.code, 'NOT_FOUND')
+  assert.match(/** @type {any} */ (missing).error.message, /ghost/)
 
   const cyclic = validateDependencies([task('a', ['b']), task('b', ['a'])])
   assert.equal(cyclic.ok, false)
-  assert.equal(/** @type {any} */ (cyclic).code, 'DEPENDENCY_CYCLE')
-  assert.match(/** @type {any} */ (cyclic).message, /a -> b -> a/)
+  assert.equal(/** @type {any} */ (cyclic).error.code, 'DEPENDENCY_CYCLE')
+  // 契约 02 §3：message 必须带环路径，否则用户没法修
+  assert.match(/** @type {any} */ (cyclic).error.message, /a -> b -> a/)
 })
 
 test('ready is derived: planned + every dependency done', () => {

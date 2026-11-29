@@ -7,13 +7,9 @@
  *  B3 端口必须能失败：用结果类型表达，不许 undefined 当失败
  *  B4 端口不含业务规则
  *
- * 失败统一形状：{ ok: true, value } | { ok: false, code, message, retryable }
+ * 失败统一形状：`{ ok: true, value }` | `{ ok: false, error: { code, message, retryable } }`
+ * —— 定义在 [result.js](result.js)，与 C13 及 [contracts/02 §0](../docs/contracts/02-错误码.md) 一致。
  * 对应 contracts/02 的错误码（适配器负责把宿主异常翻成 code）。
- */
-
-/**
- * @typedef {{ ok: true, value: T } | { ok: false, code: string, message: string, retryable: boolean }} Result
- * @template T
  */
 
 /**
@@ -128,21 +124,7 @@ export const PORT_NAMES = Object.freeze(Object.keys(PORT_METHODS))
 export const MAX_PORT_METHODS = 5
 
 /**
- * 失败结果的唯一构造点 —— 别在适配器里手拼对象，少一个字段就少一条纪律。
- * @param {string} code       contracts/02 里的错误码
- * @param {string} message
- * @param {boolean} [retryable]
- * @returns {{ ok: false, code: string, message: string, retryable: boolean }}
+ * 失败结果的唯一构造点现在在 result.js —— 这里只做转出，方便适配器一处 import。
+ * 域层直接 import result.js，不 import 本文件（端口不该被域依赖）。
  */
-export function fail(code, message, retryable = false) {
-  return { ok: false, code, message, retryable }
-}
-
-/**
- * @template T
- * @param {T} value
- * @returns {{ ok: true, value: T }}
- */
-export function ok(value) {
-  return { ok: true, value }
-}
+export { fail, ok } from './result.js'
