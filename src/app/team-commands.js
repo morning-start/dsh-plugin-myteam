@@ -103,7 +103,7 @@ export function createTeamCommands(deps) {
       const team = requireActiveTeam(projection, input.teamId)
       if (!team.ok) return team
 
-      const loaded = await deps.roles.read(input.roleId)
+      const loaded = await (input.roles ?? deps.roles).read(input.roleId)
       if (!loaded.ok) {
         // 目录把"引用的角色不存在"定为 ROLE_UNRESOLVED；MANIFEST_INVALID 之类的照原样上抛
         if (/** @type {any} */ (loaded).error.code === 'NOT_FOUND') {

@@ -35,7 +35,7 @@ async function setup() {
 
   // project.json：zone 映射是"谁能改哪片文件"的翻译表。
   // `zones.revision` 是 manifest 的必填字段（validateProject 会查），漏了就是 MANIFEST_INVALID
-  await rt.definitions.write('project.json', {
+  await rt.definitionsFor(root).write('project.json', {
     projectId: 'demo',
     schemaVersion: 1,
     name: '演示项目',
@@ -43,7 +43,7 @@ async function setup() {
   })
 
   // 一个角色：只能改 frontend
-  const created = await rt.roles.create({
+  const created = await rt.rolesFor(root).create({
     id: 'code-front',
     scope: 'project',
     profile: { name: '前端专家', purpose: '把界面做到可用', instructions: '你负责 Web 前端。' },
@@ -67,7 +67,7 @@ async function setup() {
     },
   }
   const captainTools = Object.fromEntries(
-    createCaptainTools({ runtime: rt, teams, tasks, seqOf, agents, ids }).map((tool) => [tool.name, tool]),
+    createCaptainTools({ runtime: rt, teams, tasks, seqOf, rootOf: async () => root, agents, ids }).map((tool) => [tool.name, tool]),
   )
   const memberTools = Object.fromEntries(createMemberTools({ runtime: rt, member }).map((tool) => [tool.name, tool]))
 
@@ -216,7 +216,7 @@ test('without a project root the zone map is missing, and the tools say so inste
 test('every captain tool states its required parameters, so the model cannot call one blind', async () => {
   const s = await setup()
   try {
-    const tools = createCaptainTools({ runtime: s.rt, teams: s.teams, tasks: s.tasks, seqOf: async () => 0 })
+    const tools = createCaptainTools({ runtime: s.rt, teams: s.teams, tasks: s.tasks, seqOf: async () => 0, rootOf: async () => s.root })
     assert.deepEqual(
       tools.map((tool) => tool.name),
       ['myteam_create_team', 'myteam_appoint', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete'],

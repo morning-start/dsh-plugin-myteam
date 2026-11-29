@@ -35,6 +35,8 @@ export async function apply(ctx, config) {
     { createAgents },
     { createChangeLog },
     { createSessions },
+    { CAPTAIN_TOOL_NAMES },
+    { createMemberSetup },
     { createClock, createIds },
   ] = await Promise.all([
     import('./src/adapters/runtime.js'),
@@ -45,6 +47,8 @@ export async function apply(ctx, config) {
     import('./src/adapters/agents.js'),
     import('./src/adapters/change-log.js'),
     import('./src/adapters/sessions.js'),
+    import('./src/app/tools.js'),
+    import('./src/app/member-setup.js'),
     import('./src/kernel/ids.js'),
   ])
 
@@ -84,12 +88,18 @@ export async function apply(ctx, config) {
     },
   })
   const changeLog = createChangeLog({ service: ctx.workspaceChanges })
+
+  const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? String(warning), warning)
+  // 成员的作用域要**看不到队长工具**（U-7 的修法）。名字来自单一来源，见 tools.js。
+  const memberSetup = createMemberSetup({ captainToolNames: CAPTAIN_TOOL_NAMES, onWarn: warn })
   const agents = createAgents({
     service: ctx.agents,
     sessions: ctx.sessions,
     // U-14 的落点：宿主的打断入口在 subagents 上，不在 agents 上
     subagents: ctx.subagents,
     cwd: root ?? '',
+    // 每个成员 agent 起来时收紧它自己的工具面
+    setup: memberSetup,
   })
 
   const teams = createTeamCommands({ store: rt.store, roles: rt.roles, ids, clock })
@@ -98,10 +108,26 @@ export async function apply(ctx, config) {
 
   const seqOf = async (sessionId) => sessions.currentSeq({ host: 'dsh', id: sessionId })
 
+  /**
+   * 会话的项目根。**不能**用 `workingDirectory.defaultDirectory`：那是部署级兜底
+   * （真机里是 `…\.dsh\profiles\desktop`），不是任何人的工作区。
+   * 正确的读法是拿活会话对象问 `get(session)`。
+   */
+  const rootOf = async (sessionId) => {
+    try {
+      const live = ctx.sessions?.get?.(sessionId)
+      if (!live) return null
+      const dir = ctx.workingDirectory?.get?.(live)
+      return typeof dir === 'string' && dir !== '' ? dir : null
+    } catch {
+      return null
+    }
+  }
+
   for (const tool of createMemberTools({ runtime: rt, member })) {
     ctx.effect(() => ctx.tools.register(tool), `myteam/${tool.name}`)
   }
-  for (const tool of createCaptainTools({ runtime: rt, teams, tasks, seqOf, agents, ids })) {
+  for (const tool of createCaptainTools({ runtime: rt, teams, tasks, seqOf, rootOf, agents, ids })) {
     ctx.effect(() => ctx.tools.register(tool), `myteam/${tool.name}`)
   }
 

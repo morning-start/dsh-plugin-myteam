@@ -43,10 +43,27 @@ export async function createRuntime(deps) {
 
   const guard = createToolGuard({ projection: /** @type {any} */ (folded).value })
 
-  // 定义存储：角色、团队定义、project.json 都住在文件里（D18）。
-  // 没有 root 就没有定义层——**成员侧工具仍然可用**（它只碰事件），队长侧会明确报错。
-  const definitions = typeof deps.root === 'string' && deps.root !== '' ? createDefinitionStore(deps.root) : null
-  const roles = definitions ? createRoleRepository(definitions) : null
+  // 定义存储是**按项目根**的：角色、团队定义、project.json 都住在那个根下的文件里（D18）。
+  // 一个进程里可能有多个会话、各自不同的根，所以这里按根缓存，而不是开机时绑死一个。
+  /** @type {Map<string, any>} */
+  const definitionsByRoot = new Map()
+  /** @type {Map<string, any>} */
+  const rolesByRoot = new Map()
+
+  /** @param {string} root */
+  function definitionsFor(root) {
+    if (typeof root !== 'string' || root === '') return null
+    if (!definitionsByRoot.has(root)) definitionsByRoot.set(root, createDefinitionStore(root))
+    return definitionsByRoot.get(root)
+  }
+
+  /** @param {string} root */
+  function rolesFor(root) {
+    const definitions = definitionsFor(root)
+    if (!definitions) return null
+    if (!rolesByRoot.has(root)) rolesByRoot.set(root, createRoleRepository(definitions))
+    return rolesByRoot.get(root)
+  }
 
   // **必须跟着 refresh 走**：第一版这里直接闭包了 `folded`，于是 `refresh()` 重折了投影、
   // 重建了守卫索引，而 `runtime.projection` 永远还是开机那一刻的空投影。
@@ -58,16 +75,23 @@ export async function createRuntime(deps) {
     domain,
     removedTmp,
     guard,
-    definitions,
-    roles,
+    definitionsFor,
+    rolesFor,
     /**
-     * 读 `project.json` 拿 zone 映射（D15）。**每次现读**，因为它是文件、可能被人改过；
-     * 缓存住就等于让 zone 映射与人手里的文件漂移。
+     * 读某个项目根下的 `project.json` 拿 zone 映射（D15）。**每次现读**，因为它是文件、
+     * 可能被人改过；缓存住就等于让 zone 映射与人手里的文件漂移。
+     *
+     * 根由**调用方按会话**给出（`workingDirectory.get(session)`）。第一版在 `apply` 时用
+     * `workingDirectory.defaultDirectory` 绑死了一个根，而那在真机里是
+     * `C:\Users\Hanes\.dsh\profiles\desktop`——部署级兜底，不是任何人的工作区。
+     *
+     * @param {string} root
      * @returns {Promise<{ ok: true, value: { zones: Record<string, readonly string[]> } } | { ok: false, error: object }>}
      */
-    async zoneMap() {
+    async zoneMap(root = /** @type {any} */ (deps).root) {
+      const definitions = definitionsFor(root)
       if (!definitions) {
-        return fail('PROJECT_NOT_INITIALIZED', 'no project root is wired, so project.json cannot be read')
+        return fail('PROJECT_NOT_INITIALIZED', 'no project root is known for this session, so project.json cannot be read')
       }
       let raw
       try {
@@ -75,7 +99,7 @@ export async function createRuntime(deps) {
       } catch (cause) {
         return fail(
           'PROJECT_NOT_INITIALIZED',
-          `project.json could not be read at the project root: ${cause instanceof Error ? cause.message : String(cause)}`,
+          `project.json could not be read under ${root}: ${cause instanceof Error ? cause.message : String(cause)}`,
         )
       }
       const checked = validateProject(raw)

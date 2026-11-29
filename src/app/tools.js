@@ -171,6 +171,24 @@ export function createMemberTools(deps) {
 }
 
 /**
+ * 队长工具的名字，**单一来源**。
+ *
+ * 为什么单独列出来：成员的 `setup` 要在自己的作用域里 `deny` 掉这批名字，
+ * 而那时队长工具可能还没构造出来（构造它需要 `agents`，而 `agents` 需要 `setup`——循环）。
+ * 所以名字放在这里，`createCaptainTools` 里的每个定义也必须在表里出现，
+ * 测试会钉住"两边完全一致"，防止有人加了第八个工具却忘了加进清单。
+ */
+export const CAPTAIN_TOOL_NAMES = Object.freeze([
+  'myteam_create_team',
+  'myteam_appoint',
+  'myteam_task_create',
+  'myteam_task_assign',
+  'myteam_drain',
+  'myteam_review',
+  'myteam_complete',
+])
+
+/**
  * 队长工具（F2–F14 的入口）。
  *
  * 与成员工具同构：刷新投影 → 解析主体 → 断言是队长 → 调用例 → 返回结构化结果。
@@ -185,10 +203,11 @@ export function createMemberTools(deps) {
  * 完成需要越界核对，而核对的结论不能由调用方声明。
  *
  * @param {{
- *   runtime: { refresh: () => Promise<any>, projection: any, zoneMap: () => Promise<any> },
+ *   runtime: { refresh: () => Promise<any>, projection: any, zoneMap: (root: string) => Promise<any>, rolesFor: (root: string) => any },
  *   teams: { createTeam: Function, appointMember: Function, releaseMember: Function, cloneMember: Function },
  *   tasks: { createTask: Function, addDependency: Function, assignTask: Function, drain: Function, review: Function, completeTask: Function },
  *   seqOf: (sessionId: string) => Promise<number>,
+ *   rootOf: (sessionId: string) => Promise<string | null>,
  *   agents?: { spawn: (spec: object) => Promise<any>, release: Function },
  *   ids?: { next: (kind: string) => string },
  * }} deps
@@ -242,10 +261,11 @@ export function createCaptainTools(deps) {
         },
       },
       async execute(args, exec) {
-        const ready = await prepare(/** @type {any} */ (exec)?.agent?.id, spec.options)
+        const sessionId = /** @type {any} */ (exec)?.agent?.id
+        const ready = await prepare(sessionId, spec.options)
         if (ready.error) return ready.error
         try {
-          const result = await spec.run(/** @type {any} */ (args) ?? {}, ready.actor)
+          const result = await spec.run(/** @type {any} */ (args) ?? {}, ready.actor, sessionId)
           if (result?.ok === false) return failure(result.code, result.message)
           return result
         } catch (cause) {
@@ -273,7 +293,7 @@ export function createCaptainTools(deps) {
         },
         required: ['name', 'goal'],
       },
-      async run(args, actor) {
+      async run(args, actor, sessionId) {
         const result = await deps.teams.createTeam(deps.runtime.projection, actor, {
           teamId: args.teamId,
           name: args.name,
@@ -302,8 +322,12 @@ export function createCaptainTools(deps) {
         },
         required: ['teamId', 'roleId'],
       },
-      async run(args, actor) {
-        const zones = await deps.runtime.zoneMap()
+      async run(args, actor, sessionId) {
+        const root = await deps.rootOf(sessionId)
+        if (!root) {
+          return { ok: false, code: 'PROJECT_NOT_INITIALIZED', message: 'this session has no working directory, so project.json cannot be located' }
+        }
+        const zones = await deps.runtime.zoneMap(root)
         if (!zones.ok) return { ok: false, code: zones.error.code, message: zones.error.message }
 
         // 聘任要带上**真会话**，否则这个成员没法接活（分配时会被"没有会话"拦住）。
@@ -322,6 +346,8 @@ export function createCaptainTools(deps) {
           instanceName: args.instanceName,
           memberId: args.memberId,
           zoneMap: zones.value,
+          // 角色库也是**按根**的：同一个进程里不同会话可能在不同项目
+          roles: deps.runtime.rolesFor(root),
           sessionRef,
         })
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
@@ -352,8 +378,12 @@ export function createCaptainTools(deps) {
         },
         required: ['title', 'acceptance'],
       },
-      async run(args, actor) {
-        const zones = await deps.runtime.zoneMap()
+      async run(args, actor, sessionId) {
+        const root = await deps.rootOf(sessionId)
+        if (!root) {
+          return { ok: false, code: 'PROJECT_NOT_INITIALIZED', message: 'this session has no working directory, so project.json cannot be located' }
+        }
+        const zones = await deps.runtime.zoneMap(root)
         if (!zones.ok) return { ok: false, code: zones.error.code, message: zones.error.message }
         const result = await deps.tasks.createTask(deps.runtime.projection, actor, { ...args, zoneMap: zones.value })
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
@@ -370,19 +400,23 @@ export function createCaptainTools(deps) {
         properties: { taskId: { type: 'string' }, memberId: { type: 'string' } },
         required: ['taskId', 'memberId'],
       },
-      async run(args, actor) {
-        const zones = await deps.runtime.zoneMap()
+      async run(args, actor, sessionId) {
+        const root = await deps.rootOf(sessionId)
+        if (!root) {
+          return { ok: false, code: 'PROJECT_NOT_INITIALIZED', message: 'this session has no working directory, so project.json cannot be located' }
+        }
+        const zones = await deps.runtime.zoneMap(root)
         if (!zones.ok) return { ok: false, code: zones.error.code, message: zones.error.message }
 
         const member = deps.runtime.projection.entities.get(`member__${args.memberId}`)
         if (!member || member.state !== 'ok') {
           return { ok: false, code: 'NOT_FOUND', message: `member "${args.memberId}" does not exist` }
         }
-        const sessionId = member.data?.sessionRef?.id
-        if (typeof sessionId !== 'string') {
+        const memberSessionId = member.data?.sessionRef?.id
+        if (typeof memberSessionId !== 'string') {
           return { ok: false, code: 'NOT_FOUND', message: `member "${args.memberId}" has no session, so there is nothing to run the task in` }
         }
-        const fromSeq = await deps.seqOf(sessionId)
+        const fromSeq = await deps.seqOf(memberSessionId)
 
         const result = await deps.tasks.assignTask(deps.runtime.projection, actor, {
           taskId: args.taskId,
@@ -401,7 +435,7 @@ export function createCaptainTools(deps) {
         'Consume the member command queue before your next action. One command becomes one event; ' +
         'a submit turns into task.submitted, the others become applied or rejected.',
       parameters: { type: 'object', properties: {} },
-      async run(_args, actor) {
+      async run(_args, actor, sessionId) {
         // `drain` 的 `toSeqOf` 是**同步**的（它在逐条决策里被调用），而读会话 seq 是异步的。
         // 所以先把要提交的那几条命令涉及的会话 seq 一次性查出来，再交给 drain。
         const seqs = new Map()
@@ -440,7 +474,7 @@ export function createCaptainTools(deps) {
         },
         required: ['taskId', 'attemptId', 'outcome', 'note'],
       },
-      async run(args, actor) {
+      async run(args, actor, sessionId) {
         const result = await deps.tasks.review(deps.runtime.projection, actor, args)
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
         return { ok: true, message: `已裁决：${args.outcome}` }
@@ -456,7 +490,7 @@ export function createCaptainTools(deps) {
         properties: { taskId: { type: 'string' }, attemptId: { type: 'string' } },
         required: ['taskId', 'attemptId'],
       },
-      async run(args, actor) {
+      async run(args, actor, sessionId) {
         const result = await deps.tasks.completeTask(deps.runtime.projection, actor, args)
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
         return { ok: true, message: '任务已完成' }
