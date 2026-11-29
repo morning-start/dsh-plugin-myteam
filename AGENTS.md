@@ -146,19 +146,23 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 **批 6**（写文件守卫 + 越界事后核）、**批 7**（真会话：`Sessions` / `ChangeLog` / `Agents` 三个适配器、
 守卫挂上 `tools.guard`、`index.js` 首次真接线，沙盒里确认过 `apply` 走到挂守卫）。
 
-进行中：**批 8 收尾**（面板客户端还没做）。
+进行中：**批 8 收尾**（面板已通，视觉与剩余 26 屏未做）。
 
 已完成：主体解析 `resolvePrincipal`、**九个工具**（两个成员 + 七个队长，沙盒里确认过全部注册上）、
-面板数据 `buildPanelSnapshot`（一次给全 + `rev`）、`inject` 扩到七个服务；
+面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；
 **U-7 修法**（`src/app/member-setup.js`：用 `deny` 在成员作用域里去掉队长工具）、
-**U-14 落点**（`subagents.interruptByUser`）。
+**U-14 落点**（`subagents.interrupt` + `{ kind: 'user' }`）、
+**Web 面板**（`client.js`：左侧栏入口 + `main` 面板 + 会话顶栏「团队」按钮，经会话命令取数）。
+
+**客户端的三个坑**（都在 `docs/caption/panel-client.md` §6–§7 里）：
+客户端 ctx 是严格代理，`inject` 要写 `'remote'` **和** `'remote.commands'`；
+`execute` 第一个位置参数在 wire 上是 **`agentId` 字符串**；命令要声明 `input` 才能带参数；
+`remote.*` 返回的是 `{ok, value}`。**注入键写错会让整个客户端模块不 apply**（侧栏入口消失，无报错）。
 
 **项目根是按会话的**：`workingDirectory.get(sessions.get(id))`。
-别用 `workingDirectory.defaultDirectory`——那是**部署兜底**（真机里是 `.dsh/profiles/desktop`），
-批 8 用它当项目根，结果 `project.json` 找不到。
+别用 `workingDirectory.defaultDirectory`——那是**部署兜底**（真机里是 `.dsh/profiles/desktop`）。
 
-下一步：**Web UI 面板**；或者先给"给成员会话发一条消息"做入口——
-没有它，`restrict` 是否真的生效就永远验不了（见 `docs/caption/member-tool-surface.md`）。
+下一步：照 `design/p-*.html` 把面板视觉对齐，或继续 `startActivation`（成员会话投递）那条线。
 
 每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
 **未验清单跟着走，不会自己消失**：U-7 的**修法**已落地，但"`restrict` 是否真的生效"仍没验到；
