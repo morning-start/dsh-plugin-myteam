@@ -1,0 +1,154 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { createAgents } from '../src/adapters/agents.js'
+
+/** 假宿主：只实现适配器真正用到的两个方法，并记下收到的参数 */
+class FakeAgentsService {
+  created = []
+  resumed = []
+  disposed = 0
+  failWith = null
+
+  async create(options) {
+    if (this.failWith) throw new Error(this.failWith)
+    this.created.push(options)
+    return { agent: { id: options.sessionId }, dispose: async () => { this.disposed += 1 } }
+  }
+
+  async resume(options) {
+    this.resumed.push(options)
+    return { agent: { id: options.resumeSessionId }, dispose: async () => { this.disposed += 1 } }
+  }
+}
+
+/** 假会话：只提供 snapshotEvents 与 seq（形状照 Session 的实测签名） */
+class FakeSession {
+  constructor(id, events) {
+    this.id = id
+    this.seq = events.length
+    this.#events = events
+  }
+
+  #events
+
+  snapshotEvents(from = 0, toExclusive = this.seq) {
+    return this.#events.slice(from, toExclusive)
+  }
+}
+
+const cwd = 'E:\\work'
+
+test('spawn creates an agent through the host factory and reports no inherited context', async () => {
+  const service = new FakeAgentsService()
+  const agents = createAgents({ service, cwd })
+
+  const result = await agents.spawn({ sessionId: 'session-m1' })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.value.session, { host: 'dsh', id: 'session-m1' })
+  assert.equal(result.value.inheritedContext, false)
+  assert.equal(result.value.presetApplied, false)
+
+  const [options] = service.created
+  assert.equal(options.sessionId, 'session-m1')
+  assert.equal(options.meta.cwd, cwd)
+  assert.equal(options.seed, undefined, 'a plain member starts with its own history')
+  assert.equal(options.meta.parentSession, undefined)
+})
+
+test('a clone spawns with the body history as its seed, and is marked as inheriting (K1)', async () => {
+  const service = new FakeAgentsService()
+  const source = new FakeSession('session-m1', [{ type: 'turn/start' }, { type: 'user/message' }, { type: 'tool/call' }])
+  const agents = createAgents({ service, sessions: { get: (id) => (id === 'session-m1' ? source : undefined) }, cwd })
+
+  const result = await agents.spawn({ sessionId: 'session-m1-c1', inheritFrom: 'session-m1' })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.value.inheritedContext, true, 'the clone carries the body context')
+
+  const [options] = service.created
+  assert.equal(options.meta.parentSession, 'session-m1')
+  assert.equal(options.seed.length, 3)
+  assert.equal(options.inheritedEventCount, 3)
+  assert.equal(options.sessionId, 'session-m1-c1')
+})
+
+test('inheriting from a session that is not live is NOT_FOUND, not an empty seed', async () => {
+  const service = new FakeAgentsService()
+  const agents = createAgents({ service, sessions: { get: () => undefined }, cwd })
+
+  const result = await agents.spawn({ sessionId: 'session-x', inheritFrom: 'session-gone' })
+
+  assert.equal(result.error.code, 'NOT_FOUND')
+  assert.match(result.error.message, /not live/)
+  assert.equal(service.created.length, 0, 'do not create an agent we cannot give context to')
+})
+
+test('a preset is passed as agentPreset, and resolving create means the factory accepted it', async () => {
+  const service = new FakeAgentsService()
+  const agents = createAgents({ service, cwd })
+
+  const result = await agents.spawn({ sessionId: 'session-m1', preset: 'myteam-member' })
+  assert.equal(result.value.presetApplied, true)
+  assert.equal(service.created[0].meta.agentPreset, 'myteam-member')
+})
+
+test('the setup callback is handed to the factory: that is where member tools and guards go', async () => {
+  const service = new FakeAgentsService()
+  const setup = () => undefined
+  const agents = createAgents({ service, cwd, setup })
+
+  await agents.spawn({ sessionId: 'session-m1' })
+  assert.equal(service.created[0].setup, setup)
+})
+
+test('a host that refuses to create is INTERNAL, because the contract has no better code', async () => {
+  const service = new FakeAgentsService()
+  service.failWith = 'preset "nope" is not registered'
+  const agents = createAgents({ service, cwd })
+
+  const result = await agents.spawn({ sessionId: 'session-m1', preset: 'nope' })
+  assert.equal(result.error.code, 'INTERNAL')
+  assert.match(result.error.message, /nope/)
+})
+
+test('release disposes the handle once and stays idempotent', async () => {
+  const service = new FakeAgentsService()
+  const agents = createAgents({ service, cwd })
+  await agents.spawn({ sessionId: 'session-m1' })
+
+  assert.equal((await agents.release({ host: 'dsh', id: 'session-m1' })).ok, true)
+  assert.equal(service.disposed, 1)
+
+  // 第二次释放：不抛错，也不再动宿主
+  assert.equal((await agents.release({ host: 'dsh', id: 'session-m1' })).ok, true)
+  assert.equal(service.disposed, 1)
+})
+
+test('resume goes through the host resume path', async () => {
+  const service = new FakeAgentsService()
+  const agents = createAgents({ service, cwd })
+
+  const result = await agents.resume({ host: 'dsh', id: 'session-old' })
+  assert.equal(result.ok, true)
+  assert.equal(service.resumed[0].resumeSessionId, 'session-old')
+})
+
+test('interrupt refuses instead of pretending the agent stopped (U-14)', async () => {
+  const agents = createAgents({ service: new FakeAgentsService(), cwd })
+  const result = await agents.interrupt({ host: 'dsh', id: 'session-m1' }, '队长撤了任务')
+
+  assert.equal(result.ok, false)
+  assert.equal(result.error.code, 'INTERNAL')
+  assert.match(result.error.message, /U-14/)
+  assert.match(result.error.message, /refusing rather than pretending/)
+})
+
+test('spawn without a sessionId is a payload error, so a caller cannot create an unrecordable agent', async () => {
+  const service = new FakeAgentsService()
+  const agents = createAgents({ service, cwd })
+  const result = await agents.spawn({})
+  assert.equal(result.error.code, 'INVALID_PAYLOAD')
+  assert.equal(service.created.length, 0)
+})

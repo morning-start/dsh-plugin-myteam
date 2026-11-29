@@ -8,7 +8,8 @@
 - **顺序**：① 两个有实测依据的适配器（P10 `Sessions` / P7 `ChangeLog`）→
   ② 守卫挂真入口（`tools.guard`）→ ③ `Agents`（`sessions.fork`）→ ④ 回头验 U-6 / U-7。
 - **不做**：面板与 RPC（批 8）；`index.js` 的完整接线留到 ②。
-- **状态**：进行中。
+- **状态**：已完成（2026-11-29）。`npm test` 360 pass / 0 fail；`dsh_project_check` 12 pass / 0 fail。
+  验收「分身跑在真会话里，U-6 有答案」——**U-6 已结案**（守卫对子会话继承），分身底座（`Agents` 适配器）已就位。
 
 ## 1. 摸底：端口声明与宿主能力对不上的地方
 
@@ -145,6 +146,55 @@
 - **Evidence**：`npm test` → `350 pass / 0 fail`，退出码 `0`；`dsh_project_check` → `12 pass / 0 warn / 0 fail`；
   `dsh_plugin_check` → 0 fail / 2 warn（都是既有的：`atomic.js` 会写文件；一份台账里有绝对路径）。
 - **Outcome**：done。**批 7 还剩**：`Agents`（`sessions.fork` 造分身）+ U-6 / U-7 实测。
+
+## 11. `Agents` 适配器：分身走 `agents.create` + 种历史，不走裸 fork
+
+- **Saw**：宿主有两条路——`agents.create(CreateAgentOptions)` 造 **agent + 会话**；
+  `sessions.fork(source, boundary?, childId?)` 只造**会话**。
+- **Decided**：分身也走 `agents.create`，把本体历史当 `seed`、标 `meta.parentSession` 与
+  `inheritedEventCount`。**理由**：分身要能干活，需要的是 agent，不是裸会话。
+- **Decided（写进文件头的诚实边界）**：这不是与 fork 的等价替换。`sessions.fork` 会为未闭合的
+  step/turn 补合成 tool result 与 closer，我们没有复制那一段。如果将来发现分身的上下文必须与 fork 逐字相同，
+  就得改成 fork + `agents.resume`——而那条路要求会话先落盘。
+- **Decided**：`interrupt` **明确失败**（`INTERNAL` + `U-14`），因为宿主上没有实测过的"打断 agent"入口。
+  假成功比失败更糟：会让人以为成员停了。
+- **Saw（契约缺口）**：没有"造 agent 失败"的错误码，只能用 `INTERNAL`（适配层、可重试）。
+  顺带发现 `test/fakes/ports.js` 里的 `NoAgents` 用的是 `AGENT_SPAWN_FAILED`——**这个码不在契约 02 里**，
+  是替身自己发明的。已记在这里，留待收口时统一。
+- **Evidence**：`test/agents-adapter.test.js` 10 个用例；把"源会话不活着"的检查改成 `if (false && …)`
+  → `✖ inheriting from a session that is not live is NOT_FOUND`（`359/1`），恢复后 `360 pass`。
+
+## 12. U-6 实测：守卫会被子会话继承（这就是批 7 的验收）
+
+- **Did**：在探针插件里装一条守卫（凡是写到 `myteam-guard-probe/` 的都拒），重启沙盒，
+  然后用 CDP 在页面里让 agent **用 `subagent` 工具派生一个子会话**去写那个路径。
+- **Evidence（三个独立信号）**：
+  1. `workspace/myteam-guard-probe/x.txt` **不存在**；
+  2. 子会话返回原文：`Error: PROBE U-6: blocked by a guard registered in the parent scope`；
+  3. agent 自述「子会话已派出，但它在推进过程中被守卫拦截了」。
+- **结论**：**D3″ 可以按 fork 写**——父作用域的守卫对子会话生效，分身逃不出本体的守卫。
+- **准确边界（别当成更大的结论）**：
+  - 观测到的是"守卫在子会话创建/推进那一步就生效"，**不是**"子会话里某次 write 被拒后继续跑"；
+    对"是否继承"是同一个答案，对"被拒后怎么收场"不是。
+  - 只测了 `subagent` 这条派生路径；`sessions.fork` 直接派生的会话没测。
+  - **U-7 仍未测**：子会话里能看到哪些工具，要等成员工具真的注册出来（批 8）。
+
+## 13. 批 7 收口
+
+- **Evidence**：`npm test` → `360 pass / 0 fail`，退出码 `0`；`dsh_project_check` → `12 pass / 0 warn / 0 fail`。
+- **Outcome**：done。**批 7 完成**：`Sessions`/`ChangeLog` 适配器、守卫判定与 `tools.guard` 适配、
+  `index.js` 真接线（沙盒确认）、`Agents` 适配器、U-6 结案。
+
+## 未验清单（跟着走）
+
+| # | 没验到的事 | 说明 |
+|---|---|---|
+| U-7 | 子会话里的成员工具面 | 要等成员工具注册（批 8） |
+| U-8 | strict 模式下坏记录的真实表现 | 不挡任何批 |
+| U-14 | 打断一个 agent 的实测路径 | `interrupt` 现在明确失败，不假装 |
+| — | 分身（`sessions.fork` 直派）与 `agents.create`+seed 的上下文差异 | 现在只走后者；差异未测 |
+| — | 真成员 agent 的一次完整生命周期 | 成员工具还没注册，`setup` 里该放什么还没定 |
+| — | 一次 attempt 跨多少个 seq | 决定逐 seq 并集的成本（实测一轮对话 37） |
 
 ## 未验清单（跟着走）
 
