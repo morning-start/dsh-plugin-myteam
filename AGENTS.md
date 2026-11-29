@@ -145,12 +145,13 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 **批 6**（写文件守卫 + 越界事后核）、**批 7**（真会话：`Sessions` / `ChangeLog` / `Agents` 三个适配器、
 守卫挂上 `tools.guard`、`index.js` 首次真接线，沙盒里确认过 `apply` 走到挂守卫）。
 
-进行中：**批 8**（面板 / RPC / 工具）。已完成：主体解析 `resolvePrincipal`、
-两个**成员工具**（`myteam_report` / `myteam_evidence`，沙盒里确认过真注册上）、
-面板数据 `buildPanelSnapshot`（一次给全 + `rev`）。未完成：队长工具、面板客户端。
+进行中：**批 8**（面板 / RPC / 工具）。
 
-下一步：**队长工具**（建队 / 聘任 / 建任务 / 分配 / drain / 裁决 / 完成）。
-注意它们需要 `createRoleRepository`，而它要一个定义存储端口——接线时要给 runtime 补上根目录。
+已完成：主体解析 `resolvePrincipal`、**九个工具**（两个成员 + 七个队长，沙盒里确认过全部注册上）、
+面板数据 `buildPanelSnapshot`（一次给全 + `rev`）、`inject` 扩到六个服务。
+未完成：面板客户端（Web UI）。
+
+下一步：**Web UI 面板**（客户端半边），或先补 U-7（子会话里的成员工具面）。
 
 每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
 **未验清单跟着走，不会自己消失**：U-7（子会话里的成员工具面）与 U-14（打断 agent 的实测路径）
