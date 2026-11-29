@@ -29,6 +29,16 @@ window.__ModuleLoader__.load({
 
     let clientCtx = null
     const PANEL_ID = 'myteam'
+    /**
+     * 面板要拿一个**会话**才能问 Host 要数据（`commands.execute(agent, …)` 的第一个参数就是会话）。
+     * 而 `main` 是 root 作用域，自己没有会话；宿主给的那套 `props.useSessions` 在本版本里调不通
+     * （抛 `Cannot read properties of undefined (reading 'useSessions')`，见台账）。
+     *
+     * 所以走一条确定能拿到会话的路：在**会话顶栏**放一个按钮（会话作用域，props 里一定有 `session`），
+     * 点它时把会话 id 记在这里，再打开面板。**这是设计选择，不是最优解**：从侧栏直接进面板时
+     * 还没有会话，面板会明说"先在一个会话里点团队视图"。
+     */
+    let activeSessionId = null
     const POLL_MS = 5000
 
     const NAV = [
@@ -155,19 +165,35 @@ window.__ModuleLoader__.load({
           return
         }
         if (typeof sessionId !== 'string' || sessionId === '') {
-          setState({ status: 'error', snapshot: null, error: '这个面板没有拿到会话 id（props.session 为空）' })
+          setState({
+            status: 'error',
+            snapshot: null,
+            error: '还没有绑定会话。先在任意会话的顶栏点一下「团队」，再回到这里（面板需要一个会话才能向宿主取数据）。',
+          })
           return
         }
         try {
-          const execution = await remote.execute(
-            { id: sessionId },
-            `/myteam_panel ${JSON.stringify({ op: 'snapshot' })}`,
-            [],
-            new AbortController().signal,
-          )
-          const result = execution?.result
+          // 调用形状（真机验过，别再改）：
+          // 1. `remote.X` 的返回值是 **RemoteResult** `{ ok, value }` / `{ ok:false, error }`；
+          // 2. `execute` 的第一个位置参数在 wire 上叫 **`agentId`（字符串）**，
+          //    传 `{ id }` 会被边界校验挡下（"wire field \"agentId\" failed boundary validation"）；
+          // 3. 命令要在 Host 侧声明 `input` 才能带参数，否则"命令未解析"，返回 undefined。
+          const signal = new AbortController().signal
+          const line = `/myteam_panel ${JSON.stringify({ op: 'snapshot' })}`
+          const execution = await remote.execute(sessionId, line, [], signal)
+
+          if (execution && typeof execution === 'object' && 'ok' in execution && execution.ok === false) {
+            setState({ status: 'error', snapshot: null, error: `命令失败：${execution.error?.message ?? '没有说明'}` })
+            return
+          }
+          const unwrapped = execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
+          const result = unwrapped?.result
           if (!result) {
-            setState({ status: 'error', snapshot: null, error: '宿主没有返回执行结果（命令未解析？）' })
+            setState({
+              status: 'error',
+              snapshot: null,
+              error: `宿主没有返回执行结果（命令未解析）。返回的键：${unwrapped && typeof unwrapped === 'object' ? Object.keys(unwrapped).join('/') : String(unwrapped)}`,
+            })
             return
           }
           if (result.kind === 'error') {
@@ -321,7 +347,7 @@ window.__ModuleLoader__.load({
       // "Cannot read properties of undefined (reading 'useSessions')"；而 hook 抛在渲染中途，
       // 下一次渲染就会出现 React #311 "更多 hook"，整个面板直接空白）。所以 ctx 用模块级变量。
       const ctx = clientCtx
-      const sessionId = props.session?.id ?? props.sessionId ?? props.session?.header?.id ?? null
+      const sessionId = props.session?.id ?? props.sessionId ?? props.session?.header?.id ?? activeSessionId ?? null
       const [view, setView] = useState('overview')
       const { status, snapshot, error, refresh } = useSnapshot(ctx, sessionId)
 
@@ -381,6 +407,51 @@ window.__ModuleLoader__.load({
       )
     }
 
+    /**
+     * 会话顶栏的「团队」按钮。
+     *
+     * 它存在的唯一理由：**它是唯一确定能拿到会话 id 的地方**（会话作用域的槽位，props 里带 `session`）。
+     * 点它 → 记住会话 → 打开面板。面板随后就能用这个会话向 Host 要数据。
+     */
+    function SessionTeamButton(props) {
+      // 实测：会话作用域的槽位 props 里是 **`sessionId`（字符串）**，不是 `session` 对象。
+      // （`session` 类型那次探到的是 undefined；`sessionId` 是 string。）
+      const sessionId = typeof props.sessionId === 'string' ? props.sessionId : props.session?.id ?? null
+      const click = () => {
+        if (typeof sessionId === 'string') activeSessionId = sessionId
+        try {
+          clientCtx?.layout?.selectPanel?.(PANEL_ID)
+        } catch {
+          /* selectPanel 对未注册 key 会抛；注册过就不会走到这里 */
+        }
+      }
+      return h(
+        'button',
+        {
+          type: 'button',
+          onClick: click,
+          title: '团队视图',
+          'aria-label': '团队视图',
+          style: {
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            height: 28,
+            padding: '0 10px',
+            font: 'inherit',
+            fontSize: 13,
+            color: 'inherit',
+            background: 'transparent',
+            border: '1px solid var(--dsh-color-line, #e5e7eb)',
+            borderRadius: 6,
+            cursor: 'pointer',
+          },
+        },
+        h(MyTeamIcon),
+        h('span', null, '团队'),
+      )
+    }
+
     /** 左侧栏入口的图标 */
     function MyTeamIcon() {
       return h(
@@ -405,6 +476,13 @@ window.__ModuleLoader__.load({
         // 左侧栏入口
         ctx.slots.inject('sidebar.panellist', () =>
           ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 20, label: 'MyTeam' }, MyTeamIcon),
+        )
+        // 会话顶栏的「团队」按钮：**拿会话 id 的唯一确定入口**（见 activeSessionId 的注释）
+        ctx.slots.inject('conversation.session.header.actions', () =>
+          ctx.slots.register(
+            { name: 'conversation.session.header.actions', id: 'myteam-open', order: 30, label: '团队' },
+            SessionTeamButton,
+          ),
         )
       },
     }

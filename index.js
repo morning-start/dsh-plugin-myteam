@@ -142,6 +142,9 @@ export async function apply(ctx, config) {
       ctx.commands.register({
         name: 'myteam_panel',
         description: 'Read one MyTeam panel snapshot as JSON（{"op":"snapshot"}）',
+        // 不声明 `input` 的话，`/myteam_panel {...}` 这种"带参数"的写法会被当成
+        // **无法解析**（宿主返回 undefined），面板只会看到"没有执行结果"。
+        input: { hint: '{"op":"snapshot"}' },
         handler: async (invocation) => {
           // 先重折再出快照：命令是**用户主动刷新**的时刻，值得一次现读
           const refreshed = await rt.refresh()

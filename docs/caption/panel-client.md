@@ -5,8 +5,8 @@
 - **已批准**：用户 2026-11-29（"先改做UI"）。
 - **门禁**：`npm test` 全绿 **且** `dsh_project_check` 12 条全绿。
 - **验收**：左侧栏出现 MyTeam 入口；点开后在中央面板看到团队 / 看板 / 名册，数据来自 Host。
-- **状态**：**一半**。入口出现、面板挂载并渲染、Host 侧 RPC（会话命令）就绪且有单测；
-  ② 收窄到"全局面板没有会话"这一条。
+- **状态**：**已完成**（2026-11-29 深夜）。①② 都解决：
+  面板在 `main` 里可见、经会话顶栏拿到会话、用会话命令取到真数据；看板六个桶都能渲染。
 
 ## 6. 第二轮：① 解决，② 收窄（2026-11-29 晚）
 
@@ -41,16 +41,46 @@
 | `{...props}` 再传给子组件 | 把槽位 props 里的 hook 弄坏（同上）。ctx 必须走模块级变量 |
 | `ctx.sessions.search('', signal)` | 返回 `{ok:false}`（空查询被拒），拿不到会话列表 |
 
-### 6.4 下一步（三条，按可能性排序）
+### 7. 第三轮：② 解决——面板读到真数据
 
-1. **弄清宿主为什么给 hook 却不给会话**：`props` 里有一整套 `useSessions / useSessionAccess /
-   useSessionStatus`，说明设计意图就是"面板自己取会话"。要查的是它们的调用契约
-   （也许要配合 `props.renderFactorySlot`，或需要参数），而不是自己造。
-2. **换成会话作用域的界面**：在 `conversation.session.header.actions` 放一个「团队」按钮
-   （会话作用域，`props.session` 一定有），点开一个覆盖层面板。代价是改交互形态。
-3. **让会话命令不依赖会话**：做不到——`commands.execute` 的签名就是 `(agent, line, …)`。
+### 7.1 会话 id 从哪来：会话顶栏的按钮
 
-**在②解决之前，面板仍然是"看得见、读不到"**。这句话要一直写到它能读到数据为止。
+- **Saw（关键）**：`conversation.session.header.actions` 的 props 里是 **`sessionId`（字符串）**，
+  **不是** `session` 对象。（`session` 探到的是 `undefined`。）
+- **Did**：在会话顶栏注册一个「团队」按钮；点它时把 `props.sessionId` 记进模块级 `activeSessionId`，
+  再 `ctx.layout.selectPanel('myteam')`。面板随后用这个会话 id 问 Host 要数据。
+- **Decided**：这是**设计取舍**，不是最优解。从侧栏直接进面板时还没有会话，
+  面板会明说"先在任意会话的顶栏点一下「团队」"。想彻底消掉这一步，要么让宿主的
+  `props.useSessions` 能调通（本版本调不通，见 §6.3），要么把面板改成会话内的抽屉。
+
+### 7.2 三个 wire 细节，每一个都让"读不到"一次
+
+| # | 现象 | 真相 |
+|---|---|---|
+| 1 | `commands.execute({id}, line, [], signal)` → `wire field "agentId" failed boundary validation` | 第一个位置参数在 **wire 上叫 `agentId`（字符串）**，不是 `{ id }` 对象 |
+| 2 | 命令返回 `undefined`（"命令未解析"） | 会话命令要声明 **`input`** 才能带参数：`input: { hint: '{"op":"snapshot"}' }` |
+| 3 | 拿到了 execution 但读不到 `result` | `remote.*` 返回的是 **`RemoteResult`** `{ ok, value }` / `{ ok:false, error }`，不是宿主里的裸对象 |
+
+### 7.3 证据
+
+- **截图**：`tmp/ui/panel-22.png`（概览：`rev 15 · 4 名成员 · 3 个任务`，团队卡 5 张）、
+  `tmp/ui/panel-23.png`（同上）。
+- **程序化断言**：`loaded: true`；看板六个桶全部渲染（可开工 / 等依赖 / 进行中 / 待裁决 / 已完成 / 已取消）。
+- **宿主侧独立证据**：会话流里出现了五条命令回执 ——
+  `> myteam_panel · {"rev":15,"degraded":false,"unavailable":[],"teams":[…]}`。
+  这说明**每一次面板取数都是真的一次会话命令**，不是前端凭空画的。
+
+### 7.4 收口
+
+- **Evidence**：`npm test` → 417 pass / 0 fail；`dsh_project_check` → 12 pass / 0 fail。
+- **Outcome**：**done**。① ② 都解决：面板在 `main` 里可见、用会话命令取到真数据、三个视图可切。
+- **还剩（不阻塞本目标）**：
+  | # | 事项 |
+  |---|---|
+  | 1 | 侧栏直接进面板时没有会话，需要先点顶栏「团队」——交互上还绕 |
+  | 2 | 界面文字是硬编码中文，还没走 Client locale 服务 |
+  | 3 | 视觉还没照 `design/p-overview.html` 对齐（现在是能跑通数据的最小实现） |
+  | 4 | 只做了概览 / 看板 / 名册三块，`design/` 里还有 26 屏项目侧界面 |
 
 ## 1. 摸底：宿主给了哪些位置与通道
 
