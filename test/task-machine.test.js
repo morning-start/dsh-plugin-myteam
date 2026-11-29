@@ -6,6 +6,7 @@ import {
   FINAL_STATUSES,
   TASK_STATUSES,
   TRANSITIONS,
+  VERDICT_OUTCOMES,
   applyAction,
   canApply,
   checkStateInvariants,
@@ -23,8 +24,10 @@ test('the stored states are exactly the five from D1-prime, and ready is not one
   assert.deepEqual([...FINAL_STATUSES], ['done', 'cancelled'])
 })
 
-test('every action has a source and a target, and the table is closed', () => {
-  assert.deepEqual([...ACTIONS], ['assign', 'submit', 'pass', 'fail', 'revoke', 'cancel'])
+test('every action maps to exactly one event from the catalog', () => {
+  assert.deepEqual([...ACTIONS], ['assign', 'submit', 'verdict', 'complete', 'revoke', 'cancel'])
+  // 动作名不是随手起的动词：这六个各对应一条 task.* 事件
+  assert.deepEqual([...VERDICT_OUTCOMES], ['pass', 'fail', 'blocked'])
   for (const action of ACTIONS) {
     const rule = TRANSITIONS[action]
     assert.ok(rule.from.length > 0, `${action} must be reachable from somewhere`)
@@ -37,13 +40,12 @@ test('every action has a source and a target, and the table is closed', () => {
   }
 })
 
-test('only the nine edges in the table are legal', () => {
+test('only the eight legal edges exist', () => {
   const legal = [
     ['planned', 'assign'],
-    ['running', 'assign'],
     ['running', 'submit'],
-    ['gate', 'pass'],
-    ['gate', 'fail'],
+    ['gate', 'verdict'],
+    ['gate', 'complete'],
     ['running', 'revoke'],
     ['planned', 'cancel'],
     ['running', 'cancel'],
@@ -59,6 +61,12 @@ test('only the nine edges in the table are legal', () => {
   }
 })
 
+test('assign is allowed from planned only - the running shortcut was removed', () => {
+  // 目录 #14 的前置是「任务 planned」；`fail` 之后回到 planned，所以不需要那条捷径
+  assert.equal(canApply('running', 'assign'), false)
+  assert.equal(canApply('placed', 'assign'), false)
+})
+
 test('an illegal edge is INVALID_TRANSITION, not a silent no-op', () => {
   const result = applyAction(state('done'), 'assign', { depsReady: true, assignee: 'm2' })
   assert.equal(result.ok, false)
@@ -69,7 +77,7 @@ test('an illegal edge is INVALID_TRANSITION, not a silent no-op', () => {
 test('an unknown action is a payload error, and the message lists the real ones', () => {
   const result = applyAction(state('planned'), 'finish')
   assert.equal(/** @type {any} */ (result).error.code, 'INVALID_PAYLOAD')
-  assert.match(/** @type {any} */ (result).error.message, /assign, submit, pass, fail, revoke, cancel/)
+  assert.match(/** @type {any} */ (result).error.message, /assign, submit, verdict, complete, revoke, cancel/)
 })
 
 test('assign refuses while dependencies are unfinished (T6)', () => {
@@ -83,17 +91,14 @@ test('assign without a member is INVALID_PAYLOAD: running must have an assignee 
   assert.equal(/** @type {any} */ (result).error.code, 'INVALID_PAYLOAD')
 })
 
-test('assign works from planned, and re-assign works from running only without a live attempt', () => {
-  const first = applyAction(state('planned'), 'assign', { depsReady: true, assignee: 'm1' })
-  assert.deepEqual(first, { ok: true, value: { status: 'running', assignee: 'm1' } })
+test('a second live attempt on one task is ATTEMPT_STALE (T5)', () => {
+  const live = applyAction(state('planned'), 'assign', { depsReady: true, assignee: 'm1', hasActiveAttempt: true })
+  assert.equal(/** @type {any} */ (live).error.code, 'ATTEMPT_STALE')
+})
 
-  // 换人接手：旧 attempt 已结束
-  const handover = applyAction(state('running', 'm1'), 'assign', { depsReady: true, assignee: 'm2', hasActiveAttempt: false })
-  assert.deepEqual(handover, { ok: true, value: { status: 'running', assignee: 'm2' } })
-
-  // 同一任务两个活跃 Attempt = T5
-  const second = applyAction(state('running', 'm1'), 'assign', { depsReady: true, assignee: 'm2', hasActiveAttempt: true })
-  assert.equal(/** @type {any} */ (second).error.code, 'ATTEMPT_STALE')
+test('assign from planned reaches running with the member attached', () => {
+  const result = applyAction(state('planned'), 'assign', { depsReady: true, assignee: 'm1' })
+  assert.deepEqual(result, { ok: true, value: { status: 'running', assignee: 'm1' } })
 })
 
 test('submit needs a live attempt, otherwise the generation is stale', () => {
@@ -102,23 +107,50 @@ test('submit needs a live attempt, otherwise the generation is stale', () => {
   assert.equal(/** @type {any} */ (stale).error.code, 'ATTEMPT_STALE')
 })
 
-test('pass without evidence is TASK_NOT_READY: done is never a claim (EV4)', () => {
+test('a verdict keeps the task in gate - it is not the same event as completion', () => {
+  // 目录 #17：pass 保持 gate 等完成；blocked 也留在 gate
+  for (const outcome of ['pass', 'blocked']) {
+    const result = applyAction(state('gate', 'm1'), 'verdict', { outcome })
+    assert.deepEqual(result, { ok: true, value: { status: 'gate', assignee: 'm1' } }, outcome)
+  }
+})
+
+test('a failed verdict sends the task back to the pool with no assignee (catalog #17)', () => {
+  const result = applyAction(state('gate', 'm1'), 'verdict', { outcome: 'fail' })
+  assert.deepEqual(result, { ok: true, value: { status: 'planned', assignee: null } })
+  // 回到 planned 就是回池子：下一次派活是一次新的 assign
+  assert.equal(canApply('planned', 'assign'), true)
+})
+
+test('a verdict outcome that is not in the catalog is refused', () => {
+  const result = applyAction(state('gate'), 'verdict', { outcome: 'maybe' })
+  assert.equal(/** @type {any} */ (result).error.code, 'INVALID_PAYLOAD')
+  assert.match(/** @type {any} */ (result).error.message, /pass, fail, blocked/)
+})
+
+test('completion needs a passing verdict first (T4)', () => {
+  const result = applyAction(state('gate', 'm1'), 'complete', { hasPassVerdict: false, evidence: 3, scopeOk: true })
+  assert.equal(/** @type {any} */ (result).error.code, 'TASK_NOT_READY')
+  assert.match(/** @type {any} */ (result).error.message, /passing verdict/)
+})
+
+test('completion without evidence is TASK_NOT_READY: done is never a claim (EV4)', () => {
   for (const evidence of [undefined, 0]) {
-    const result = applyAction(state('gate'), 'pass', { evidence, scopeOk: true })
+    const result = applyAction(state('gate', 'm1'), 'complete', { hasPassVerdict: true, evidence, scopeOk: true })
     assert.equal(/** @type {any} */ (result).error.code, 'TASK_NOT_READY', `evidence=${evidence}`)
     assert.equal(/** @type {any} */ (result).error.retryable, true)
   }
 })
 
-test('pass without a passing scope check is OUT_OF_SCOPE_WRITE, not "probably fine" (T4)', () => {
+test('completion without a passing scope check is OUT_OF_SCOPE_WRITE, not "probably fine" (T4)', () => {
   for (const scopeOk of [false, undefined]) {
-    const result = applyAction(state('gate'), 'pass', { evidence: 2, scopeOk })
+    const result = applyAction(state('gate', 'm1'), 'complete', { hasPassVerdict: true, evidence: 2, scopeOk })
     assert.equal(/** @type {any} */ (result).error.code, 'OUT_OF_SCOPE_WRITE', `scopeOk=${scopeOk}`)
   }
 })
 
-test('a fully satisfied pass reaches done', () => {
-  const result = applyAction(state('gate', 'm1'), 'pass', { evidence: 1, scopeOk: true })
+test('a fully satisfied completion reaches done', () => {
+  const result = applyAction(state('gate', 'm1'), 'complete', { hasPassVerdict: true, evidence: 1, scopeOk: true })
   assert.deepEqual(result, { ok: true, value: { status: 'done', assignee: 'm1' } })
 })
 
@@ -134,14 +166,6 @@ test('cancel reaches a sink from every non-final state and keeps the assignee as
     assert.equal(/** @type {any} */ (result).value.status, 'cancelled')
     assert.equal(isFinal('cancelled'), true)
   }
-})
-
-test('fail returns to running with the assignee intact, waiting for a new attempt', () => {
-  const result = applyAction(state('gate', 'm1'), 'fail')
-  assert.deepEqual(result, { ok: true, value: { status: 'running', assignee: 'm1' } })
-  // 状态机自己不会重新开 attempt —— 那是 assign 的事，且必须先没有活跃 attempt
-  const again = applyAction(state('running', 'm1'), 'assign', { depsReady: true, assignee: 'm1', hasActiveAttempt: true })
-  assert.equal(again.ok, false)
 })
 
 test('state invariants catch a projection that the machine could never have produced', () => {

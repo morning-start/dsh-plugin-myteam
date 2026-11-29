@@ -1,25 +1,35 @@
 /**
- * 任务状态机（04 §3.6，T2/T3/T4/T5/T6）。
+ * 任务状态机（04 §3.6，T2/T3/T4/T5/T6）—— 对齐 [contracts/01](../docs/contracts/01-事件目录.md)。
  *
  * 纯函数：(状态, 动作, 事实) → 新状态 | 拒绝码。不知道存储、不知道时间、不知道谁在调。
  *
- * ## 三件容易做错的事，这里都不做
+ * ## 动作与事件一一对应（这是本文件最要紧的一条）
  *
- * 1. **`ready` 不是状态。** 它不是存储态，是"依赖是否全部 done"派生出来的视图列（D1′）。
- *    存下来就要同步，同步就会漂移。
- * 2. **`cancelled` 不解除下游。** 任务被取消 ≠ 目标达成。只有 `done` 能解锁下游（T6）。
- * 3. **`done` 不是"队长觉得行"。** 必须有证据（EV4）且越界核对通过（T4）——
- *    缺证据就给 `TASK_NOT_READY`，不是"下次再说"。
+ * 状态机的动作**不是**我发明的动词，而是事件目录里的那几条 `task.*`：
  *
- * ## 一处对文档的澄清（04 §3.6 转移表没写全）
+ * | 动作 | 事件 | 状态效果 |
+ * |---|---|---|
+ * | `assign` | `task.assigned` | `planned → running` |
+ * | `submit` | `task.submitted` | `running → gate` |
+ * | `verdict` | `task.verdict` | `gate → gate`（pass/blocked）或 `gate → planned`（fail） |
+ * | `complete` | `task.completed` | `gate → done` |
+ * | `revoke` | `task.revoked` | `running → planned` |
+ * | `cancel` | `task.cancelled` | 任意非终态 → `cancelled` |
  *
- * 表里 `assign` 只列了 `planned → running`，但 `gate --fail--> running` 的结果写的是
- * "旧 attempt 结束，等新分配"。如果 assign 只能从 planned 发起，那句话就无路可走。
- * 所以这里把 **`assign` 也允许从 `running` 发起，前提是没有活跃 Attempt**：
- *  - 同一成员重做 → 新的一次 attempt（generation+1）；
- *  - 换人接手 → assignee 换成新成员。
- * 仍有活跃 Attempt 时再 assign 就是 T5（同一任务只能有一个活跃 Attempt）→ `ATTEMPT_STALE`。
- * 这条已经写回 04 §3.6，不是代码里的私货。
+ * 第一版把 `verdict` 和 `complete` 揉成一个 `pass`（gate → done），
+ * 结果是"裁决即完成"：目录里明明是两条事件，一次业务动作只能写一条（C3），
+ * 于是要么丢裁决、要么丢完成。写投影时必然撞出来，所以在这里先拆开。
+ *
+ * ## 一处曾经定错、现在改回来的边
+ *
+ * 早先我让 `assign` 也能从 `running` 发起，理由是 04 表里 `gate --fail--> running`
+ * 写着"等新分配"。这条路有两个问题：
+ *
+ *  - 目录 #17 明写 `fail → status='planned'`，而它是事件的唯一权威；
+ *  - 更根本：`fail` 后若留在 `running`，就出现「有 assignee、无活跃 attempt」的状态——
+ *    T3 允许它，但**没有任何一条边能描述它**，是个游魂。
+ *
+ * 现在 `fail` 回 `planned` 并清空 assignee（任务回池子），下一次 `assign` 开新 attempt。
  */
 
 import { fail, ok } from './result.js'
@@ -30,15 +40,18 @@ export const TASK_STATUSES = Object.freeze(['planned', 'running', 'gate', 'done'
 /** 终态：进去就出不来。 */
 export const FINAL_STATUSES = Object.freeze(['done', 'cancelled'])
 
+/** `task.verdict` 的三种结局（目录 #17）。`fail` 会改变状态，另两种不会。 */
+export const VERDICT_OUTCOMES = Object.freeze(['pass', 'fail', 'blocked'])
+
 /**
  * 动作 → 允许的来源状态 / 目标状态。
  * 这是 T2 的唯一实现：表里没有的边一律 `INVALID_TRANSITION`。
  */
 export const TRANSITIONS = Object.freeze({
-  assign: Object.freeze({ from: Object.freeze(['planned', 'running']), to: 'running' }),
+  assign: Object.freeze({ from: Object.freeze(['planned']), to: 'running' }),
   submit: Object.freeze({ from: Object.freeze(['running']), to: 'gate' }),
-  pass: Object.freeze({ from: Object.freeze(['gate']), to: 'done' }),
-  fail: Object.freeze({ from: Object.freeze(['gate']), to: 'running' }),
+  verdict: Object.freeze({ from: Object.freeze(['gate']), to: 'gate' }),
+  complete: Object.freeze({ from: Object.freeze(['gate']), to: 'done' }),
   revoke: Object.freeze({ from: Object.freeze(['running']), to: 'planned' }),
   cancel: Object.freeze({ from: Object.freeze(['planned', 'running', 'gate']), to: 'cancelled' }),
 })
@@ -66,10 +79,10 @@ export function canApply(status, action) {
  *
  * @param {{ status: string, assignee?: string | null }} state 当前投影
  * @param {string} action
- * @param {{ depsReady?: boolean, assignee?: string, hasActiveAttempt?: boolean, evidence?: number, scopeOk?: boolean }} [facts]
+ * @param {{ depsReady?: boolean, assignee?: string, hasActiveAttempt?: boolean, outcome?: string, hasPassVerdict?: boolean, evidence?: number, scopeOk?: boolean }} [facts]
  *   调度方（用例层）负责去查这些事实并传进来。状态机自己**不查库**，
  *   所以它能在守卫热路径上被调用，也能 100% 单测。
- * @returns {{ ok: true, status: string, assignee: string | null } | { ok: false, error: { code: string, message: string, retryable: boolean } }}
+ * @returns {{ ok: true, value: { status: string, assignee: string | null } } | { ok: false, error: { code: string, message: string, retryable: boolean } }}
  */
 export function applyAction(state, action, facts = {}) {
   const rule = TRANSITIONS[action]
@@ -86,43 +99,51 @@ export function applyAction(state, action, facts = {}) {
   switch (action) {
     case 'assign': {
       if (facts.depsReady !== true) {
-        // T6：只有 done 能解锁。message 指向真问题，不说"不能这么做"
+        // T6：只有 done 能解锁
         return fail('TASK_NOT_READY', 'dependencies are not all done yet; finish them first (see blockedTasks for who)', true)
       }
       if (!facts.assignee) {
-        // T3：running 必须有 assignee，没有指派对象就不能进入 running
+        // T3：running 必须有 assignee
         return fail('INVALID_PAYLOAD', 'assign requires a memberId; a running task must have an assignee')
       }
-      if (state.status === 'running' && facts.hasActiveAttempt === true) {
+      if (facts.hasActiveAttempt === true) {
         // T5：同一任务只能有一个活跃 Attempt
-        return fail('ATTEMPT_STALE', 'this task already has a live attempt; revoke it first or report through the queue')
+        return fail('ATTEMPT_STALE', 'this task already has a live attempt; revoke it before assigning again')
       }
       return ok({ status: 'running', assignee: facts.assignee })
     }
 
     case 'submit': {
       if (facts.hasActiveAttempt !== true) {
-        // 没有活跃 attempt 的 submit 是陈旧世代（T5）
         return fail('ATTEMPT_STALE', 'no live attempt for this task; it was probably revoked - ask the captain to reassign')
       }
       return ok({ status: 'gate', assignee: state.assignee ?? null })
     }
 
-    case 'pass': {
-      // EV4 是硬规则：没有证据的 done 一律不算完成
+    case 'verdict': {
+      if (!VERDICT_OUTCOMES.includes(/** @type {string} */ (facts.outcome))) {
+        return fail('INVALID_PAYLOAD', `verdict outcome must be one of: ${VERDICT_OUTCOMES.join(', ')}`)
+      }
+      // 目录 #17：只有 fail 改变状态；pass / blocked 留在 gate 等后续动作
+      if (facts.outcome === 'fail') {
+        return ok({ status: 'planned', assignee: null })
+      }
+      return ok({ status: 'gate', assignee: state.assignee ?? null })
+    }
+
+    case 'complete': {
+      // T4 / EV4：完成不是"队长觉得行"，是"有裁决、有证据、核对过"
+      if (facts.hasPassVerdict !== true) {
+        return fail('TASK_NOT_READY', 'a task cannot be completed without a passing verdict; write one first', true)
+      }
       if ((facts.evidence ?? 0) < 1) {
         return fail('TASK_NOT_READY', 'a task cannot be done without evidence; record it first (myteam_report)', true)
       }
       if (facts.scopeOk !== true) {
-        // T4 / C24：核对没过就是越界，不给"没查也算过"的余地
         return fail('OUT_OF_SCOPE_WRITE', 'the out-of-scope check did not pass; resolve it with the LCA owner before closing')
       }
       return ok({ status: 'done', assignee: state.assignee ?? null })
     }
-
-    case 'fail':
-      // 旧 attempt 结束，任务留在 running（T3 要求 running 有 assignee，所以不清空）
-      return ok({ status: 'running', assignee: state.assignee ?? null })
 
     case 'revoke':
       // 退回 planned 就必须清 assignee（T3：planned 必须没有）
@@ -133,7 +154,6 @@ export function applyAction(state, action, facts = {}) {
       return ok({ status: 'cancelled', assignee: state.assignee ?? null })
 
     default:
-      // 表里加过但 switch 忘了加分支 —— 这是代码 bug，不是业务错误
       throw new Error(`transition table has "${action}" but applyAction does not handle it`)
   }
 }
@@ -152,7 +172,7 @@ export function checkStateInvariants(state) {
     return fail('ENTITY_UNAVAILABLE', `a "${state.status}" task has no assignee; that state is not reachable through the machine`)
   }
   if (state.status === 'planned' && state.assignee) {
-    return fail('ENTITY_UNAVAILABLE', 'a "planned" task has an assignee; revoke should have cleared it')
+    return fail('ENTITY_UNAVAILABLE', 'a "planned" task has an assignee; revoke or a failed verdict should have cleared it')
   }
   return { ok: true }
 }
