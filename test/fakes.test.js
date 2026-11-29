@@ -85,8 +85,10 @@ test('MemoryEventStore is idempotent by key: replaying an event does not double-
 
   await store.appendMany([ev('task', 't1', 2), ev('member', 'm1', 1)])
   assert.equal(store.size, 3)
+  const scanned = await store.scanAll()
+  assert.equal(scanned.ok, true)
   assert.deepEqual(
-    [...(await store.scanAll())].map((event) => event.key),
+    /** @type {any} */ (scanned).value.map((event) => event.key),
     ['member__m1__1', 'task__t1__1', 'task__t1__2'],
   )
 })
@@ -97,8 +99,8 @@ test('NoAgents must fail: a fake that pretends to spawn would hide batch 7', asy
   assert.equal(result.ok, false)
   assert.equal(/** @type {any} */ (result).error.code, 'AGENT_SPAWN_FAILED')
   assert.equal(agents.attempts.length, 1)
-  assert.equal(await agents.resume({ host: 'dsh', id: 's1' }), null)
-  assert.equal(await agents.interrupt({ host: 'dsh', id: 's1' }, 'stuck'), false)
+  assert.deepEqual(await agents.resume({ host: 'dsh', id: 's1' }), { ok: true, value: null })
+  assert.deepEqual(await agents.interrupt({ host: 'dsh', id: 's1' }, 'stuck'), { ok: true, value: false })
 })
 
 test('SeqIds produces ids the storage layer accepts', () => {

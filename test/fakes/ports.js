@@ -14,7 +14,7 @@ import { createHash } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { fail } from '../../src/ports.js'
+import { fail, ok } from '../../src/ports.js'
 import { sortEvents } from '../../src/order.js'
 
 /**
@@ -37,16 +37,18 @@ export class MemoryEventStore {
   async append(event) {
     this.appends += 1
     this.#byKey.set(event.key, event)
+    return ok(undefined)
   }
 
   /** @param {readonly import('../../src/types.js').EventRecord[]} events */
   async appendMany(events) {
     this.appends += 1
     for (const event of events) this.#byKey.set(event.key, event)
+    return ok(undefined)
   }
 
   async scanAll() {
-    return sortEvents(this.#byKey.values())
+    return ok(sortEvents(this.#byKey.values()))
   }
 
   get size() {
@@ -182,16 +184,18 @@ export class NoAgents {
   }
 
   /** @param {import('../../src/types.js').SessionRef} _session */
-  async release(_session) {}
+  async release(_session) {
+    return ok(undefined)
+  }
 
   /** @param {import('../../src/types.js').SessionRef} _session */
   async resume(_session) {
-    return null
+    return ok(null)
   }
 
   /** @param {import('../../src/types.js').SessionRef} _session @param {string} _reason */
   async interrupt(_session, _reason) {
-    return false
+    return ok(false)
   }
 }
 

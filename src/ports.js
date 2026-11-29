@@ -14,10 +14,14 @@
 
 /**
  * P1 运行态存储。一次业务动作 = 一次 append（C3）。
+ *
+ * 三个方法都返回 `Result`，不返回裸值也不抛：写入会失败（`STORE_WRITE_FAILED`），
+ * 读取会失败（`STORE_READ_FAILED`），按 B3 必须能用结果表达失败。
+ *
  * @typedef {object} EventStore
- * @property {(event: import('./types.js').EventRecord) => Promise<void>} append
- * @property {(events: readonly import('./types.js').EventRecord[]) => Promise<void>} appendMany  不是事务；失败即整域作废（01 §3.3.1）
- * @property {() => Promise<Iterable<import('./types.js').EventRecord>>} scanAll                必须忽略 .{uuid}.tmp（01 §3.6 规则 6）
+ * @property {(event: import('./types.js').EventRecord) => Promise<import('./result.js').Result<void>>} append
+ * @property {(events: readonly import('./types.js').EventRecord[]) => Promise<import('./result.js').Result<void>>} appendMany  不是事务；失败即整域作废（01 §3.3.1）
+ * @property {() => Promise<import('./result.js').Result<import('./types.js').EventRecord[]>>} scanAll  已按 orderKey 排好；必须忽略 .{uuid}.tmp（01 §3.6 规则 6）
  */
 
 /**
@@ -51,12 +55,16 @@
  * P6 Agents —— 两种主体，两个机制（D34）：
  *   成员（角色聘任）= createAgent + setup：独立人格/工具面，上下文可控
  *   分身（同角色并行）= fork：继承本体人格与工具，这正是想要的；写集靠 guard 切片
- * 适配器必须回报 presetApplied / inheritedContext，让上层不依赖假设。
+ *
+ * 适配器必须回报 `presetApplied` / `inheritedContext`，让上层**不依赖假设**——
+ * 内置 fork provider 的 `capabilities.agentPreset` 是 false，如果上层假装它有，
+ * 等到批 7 才发现成员人格根本没生效。
+ *
  * @typedef {object} Agents
- * @property {(spec: object) => Promise<{ ok: boolean, session?: import('./types.js').SessionRef, presetApplied?: boolean, inheritedContext?: boolean, code?: string }>} spawn
- * @property {(session: import('./types.js').SessionRef) => Promise<void>} release
- * @property {(session: import('./types.js').SessionRef) => Promise<import('./types.js').SessionRef | null>} resume
- * @property {(session: import('./types.js').SessionRef, reason: string) => Promise<boolean>} interrupt   只用于打断/撤销（06 §2.1），不是常规协调
+ * @property {(spec: object) => Promise<import('./result.js').Result<{ session: import('./types.js').SessionRef, presetApplied: boolean, inheritedContext: boolean }>>} spawn
+ * @property {(session: import('./types.js').SessionRef) => Promise<import('./result.js').Result<void>>} release
+ * @property {(session: import('./types.js').SessionRef) => Promise<import('./result.js').Result<import('./types.js').SessionRef | null>>} resume
+ * @property {(session: import('./types.js').SessionRef, reason: string) => Promise<import('./result.js').Result<boolean>>} interrupt   只用于打断/撤销（06 §2.1），不是常规协调
  */
 
 /**
