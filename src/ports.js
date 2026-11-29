@@ -60,6 +60,7 @@
  * @property {(spec: object) => Promise<{ ok: boolean, session?: import('./types.js').SessionRef, presetApplied?: boolean, inheritedContext?: boolean, code?: string }>} spawn
  * @property {(session: import('./types.js').SessionRef) => Promise<void>} release
  * @property {(session: import('./types.js').SessionRef) => Promise<import('./types.js').SessionRef | null>} resume
+ * @property {(session: import('./types.js').SessionRef, reason: string) => Promise<boolean>} interrupt   只用于打断/撤销（06 §2.1），不是常规协调
  */
 
 /**
