@@ -11,6 +11,7 @@
 
 import { fail } from '../../kernel/result.js'
 import { canApply, TRANSITIONS } from '../task-machine.js'
+import { hasLiveAttempt } from '../workload.js'
 import { ENTITY_STATE } from './core.js'
 
 /** @typedef {{ entities: Map<string, import('./core.js').EntityRecord> }} Ctx */
@@ -39,22 +40,6 @@ export function transition(data, action) {
 export const attemptIsLive = (attempt) => attempt && attempt.outcome === undefined
 
 /**
- * 成员身上还有没有可执行的 attempt（M4/K4 的 fold 侧核对）。
- * 判据用任务状态：`running` ⟺ 有一个还没收敛的 attempt。
- * @param {Ctx} ctx
- * @param {string} memberId
- */
-export function hasLiveAttempt(ctx, memberId) {
-  for (const record of ctx.entities.values()) {
-    if (record.kind !== 'task' || record.state !== ENTITY_STATE.OK) continue
-    const data = record.data
-    if (data?.status !== 'running') continue
-    if (data.assignee?.memberId === memberId) return true
-  }
-  return false
-}
-
-/**
  * 某个任务有几条证据（EV4 的 fold 侧核对）。
  * @param {Ctx} ctx
  * @param {string} taskId
@@ -67,3 +52,5 @@ export function evidenceCountOf(ctx, taskId) {
   }
   return count
 }
+
+export { hasLiveAttempt }

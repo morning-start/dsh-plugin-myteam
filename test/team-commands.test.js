@@ -1,0 +1,273 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { createTeamCommands } from '../src/app/team-commands.js'
+import { createRoleRepository } from '../src/app/role-store.js'
+import { foldEvents } from '../src/domain/projection/index.js'
+import { createRole } from '../src/domain/role.js'
+import { FrozenClock, MemoryDefinitionStore, MemoryEventStore, SeqIds } from './fakes/ports.js'
+import { captainActor, makeEvent, memberActor } from './fakes/events.js'
+
+const zoneMap = { zones: { frontend: ['src/web/**'], backend: ['src/server/**'], docs: ['docs/**'] } }
+
+function setup() {
+  const store = new MemoryEventStore()
+  const definitions = new MemoryDefinitionStore()
+  const roles = createRoleRepository(definitions)
+  const ids = new SeqIds()
+  const clock = new FrozenClock(10_000)
+  const commands = createTeamCommands({ store, roles, ids, clock })
+  return { store, definitions, roles, ids, clock, commands }
+}
+
+/** 每次都从存储重建投影：顺便证明"写进去的事件确实折得出来" */
+async function projectionOf(store) {
+  const scanned = await store.scanAll()
+  assert.equal(scanned.ok, true)
+  const folded = foldEvents(/** @type {any} */ (scanned).value)
+  assert.equal(folded.ok, true, `fold failed: ${JSON.stringify(folded)}`)
+  return /** @type {any} */ (folded).value
+}
+
+/** @param {Record<string, unknown>} [overrides] */
+function seedRole(roles, overrides = {}) {
+  return roles.create({
+    id: 'code-front',
+    scope: 'project',
+    profile: { name: '前端专家', purpose: '把界面做到能交付', instructions: '你负责 Web 前端。' },
+    capability: { toolPolicy: { allow: [], deny: [] }, writeZones: ['frontend'] },
+    at: 1_000,
+    ...overrides,
+  })
+}
+
+const captain = captainActor('core')
+
+test('createTeam writes exactly one event and the team folds back out of it', async () => {
+  const { store, commands } = setup()
+  const result = await commands.createTeam(await projectionOf(store), captain, {
+    name: '核心队',
+    goal: '把东西做出来',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+
+  assert.equal(result.ok, true)
+  assert.equal(/** @type {any} */ (result).value.teamId, 'team-1')
+  assert.equal(store.size, 1, 'one action, one event (C3)')
+
+  const projection = await projectionOf(store)
+  const team = /** @type {any} */ (projection).entities.get('team__team-1')
+  assert.equal(team.data.status, 'active')
+  assert.equal(team.data.captain.generation, 1)
+})
+
+test('creating the same team id twice is ALREADY_EXISTS and writes nothing', async () => {
+  const { store, commands } = setup()
+  const input = { teamId: 'core', name: '核心队', goal: 'x', captainSession: { host: 'dsh', id: 's-cap' } }
+  assert.equal((await commands.createTeam(await projectionOf(store), captain, input)).ok, true)
+  const before = store.size
+
+  const again = await commands.createTeam(await projectionOf(store), captain, input)
+  assert.equal(/** @type {any} */ (again).error.code, 'ALREADY_EXISTS')
+  assert.equal(store.size, before, 'a rejected action must not write')
+})
+
+test('appointment snapshots the write set and needs no session yet', async () => {
+  const { store, roles, commands } = setup()
+  await seedRole(roles)
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core',
+    name: '核心队',
+    goal: 'x',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+
+  const result = await commands.appointMember(await projectionOf(store), captain, {
+    teamId: 'core',
+    roleId: 'code-front',
+    zoneMap,
+  })
+  assert.equal(result.ok, true)
+  assert.equal(store.size, 2)
+
+  const projection = await projectionOf(store)
+  const member = /** @type {any} */ (projection).entities.get('member__member-1')
+  assert.equal(member.data.teamId, 'core')
+  assert.equal(member.data.status, 'active')
+  assert.deepEqual(member.data.writeSet.patterns, ['src/web/**'])
+  assert.equal(member.data.sessionRef, null, 'batch 7 attaches the real session')
+})
+
+test('an unknown role is ROLE_UNRESOLVED and writes nothing', async () => {
+  const { store, commands } = setup()
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core',
+    name: '核心队',
+    goal: 'x',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  const before = store.size
+
+  const result = await commands.appointMember(await projectionOf(store), captain, {
+    teamId: 'core',
+    roleId: 'ghost',
+    zoneMap,
+  })
+  assert.equal(/** @type {any} */ (result).error.code, 'ROLE_UNRESOLVED')
+  assert.equal(store.size, before)
+})
+
+test('ACCEPTANCE: the second overlapping appointment is refused and nothing is written', async () => {
+  const { store, roles, commands } = setup()
+  await seedRole(roles)
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core',
+    name: '核心队',
+    goal: 'x',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  assert.equal((await commands.appointMember(await projectionOf(store), captain, { teamId: 'core', roleId: 'code-front', zoneMap })).ok, true)
+
+  const membersBefore = (await projectionOf(store)).entities.size
+  const conflict = await commands.appointMember(await projectionOf(store), captain, { teamId: 'core', roleId: 'code-front', zoneMap, memberId: 'm-second' })
+
+  assert.equal(conflict.ok, false)
+  assert.equal(/** @type {any} */ (conflict).error.code, 'WRITE_SET_CONFLICT')
+  assert.match(/** @type {any} */ (conflict).error.message, /member-1/)
+  assert.equal(store.size, 2, 'still one team + one member')
+  assert.equal((await projectionOf(store)).entities.size, membersBefore)
+})
+
+test('only the captain can change the roster', async () => {
+  const { store, roles, commands } = setup()
+  await seedRole(roles)
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core',
+    name: '核心队',
+    goal: 'x',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  const before = store.size
+
+  const asMember = await commands.appointMember(await projectionOf(store), memberActor('m1'), {
+    teamId: 'core',
+    roleId: 'code-front',
+    zoneMap,
+  })
+  assert.equal(/** @type {any} */ (asMember).error.code, 'FORBIDDEN')
+  assert.equal(store.size, before)
+})
+
+test('release moves the member to released, appending one event', async () => {
+  const { store, roles, commands } = setup()
+  await seedRole(roles)
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core',
+    name: '核心队',
+    goal: 'x',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  await commands.appointMember(await projectionOf(store), captain, { teamId: 'core', roleId: 'code-front', zoneMap, memberId: 'm1' })
+  const before = store.size
+
+  const released = await commands.releaseMember(await projectionOf(store), captain, { teamId: 'core', memberId: 'm1' })
+  assert.equal(released.ok, true)
+  assert.equal(store.size, before + 1)
+
+  const projection = await projectionOf(store)
+  assert.equal(/** @type {any} */ (projection).entities.get('member__m1').data.status, 'released')
+
+  const twice = await commands.releaseMember(await projectionOf(store), captain, { teamId: 'core', memberId: 'm1' })
+  assert.equal(/** @type {any} */ (twice).error.code, 'MEMBER_NOT_ACTIVE')
+})
+
+test('a member holding a live attempt cannot be released (M4)', async () => {
+  const { store, roles, clock, commands } = setup()
+  await seedRole(roles)
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core',
+    name: '核心队',
+    goal: 'x',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  await commands.appointMember(await projectionOf(store), captain, { teamId: 'core', roleId: 'code-front', zoneMap, memberId: 'm1' })
+
+  clock.advance(100)
+  await store.append(
+    makeEvent({
+      type: 'task.created',
+      kind: 'task',
+      id: 't1',
+      revision: 1,
+      at: clock.now(),
+      payload: { title: '改首页', acceptance: ['能跑'], priority: 1 },
+    }),
+  )
+  clock.advance(100)
+  await store.append(
+    makeEvent({
+      type: 'task.assigned',
+      kind: 'task',
+      id: 't1',
+      revision: 2,
+      at: clock.now(),
+      payload: { memberId: 'm1', attemptId: 't1#1', fromSeq: 1 },
+    }),
+  )
+
+  const result = await commands.releaseMember(await projectionOf(store), captain, { teamId: 'core', memberId: 'm1' })
+  assert.equal(/** @type {any} */ (result).error.code, 'MEMBER_BUSY')
+  assert.match(/** @type {any} */ (result).error.message, /live attempt/)
+})
+
+test('a body with live clones cannot be released before the clones are gone (K4)', async () => {
+  const { store, roles, clock, commands } = setup()
+  await seedRole(roles)
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core',
+    name: '核心队',
+    goal: 'x',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  await commands.appointMember(await projectionOf(store), captain, { teamId: 'core', roleId: 'code-front', zoneMap, memberId: 'm1' })
+
+  // 直接写一条 member.cloned：F6b 的用例还没写，但 K4 的判据现在就得对
+  clock.advance(100)
+  await store.append(
+    makeEvent({
+      type: 'member.cloned',
+      kind: 'member',
+      id: 'm1-clone',
+      revision: 1,
+      at: clock.now(),
+      payload: {
+        teamId: 'core',
+        parentId: 'm1',
+        roleId: 'code-front',
+        roleHash: 'sha256:aaaa',
+        instanceName: '前端-分身',
+        writeSet: { patterns: ['src/web/a/**'], hash: 'h2' },
+        sessionRef: null,
+      },
+    }),
+  )
+
+  const result = await commands.releaseMember(await projectionOf(store), captain, { teamId: 'core', memberId: 'm1' })
+  assert.equal(/** @type {any} */ (result).error.code, 'MEMBER_BUSY')
+  assert.match(/** @type {any} */ (result).error.message, /m1-clone/)
+})
+
+test('releasing a member of another team is NOT_FOUND, not a silent no-op', async () => {
+  const { store, roles, commands } = setup()
+  await seedRole(roles)
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core',
+    name: '核心队',
+    goal: 'x',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  await commands.appointMember(await projectionOf(store), captain, { teamId: 'core', roleId: 'code-front', zoneMap, memberId: 'm1' })
+
+  const result = await commands.releaseMember(await projectionOf(store), captain, { teamId: 'other', memberId: 'm1' })
+  assert.equal(/** @type {any} */ (result).error.code, 'NOT_FOUND')
+})

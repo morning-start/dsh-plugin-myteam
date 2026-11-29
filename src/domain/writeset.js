@@ -16,6 +16,8 @@
  * 方向不一致是有意的：**守卫不能冤枉人，授权校验不能大方**。
  */
 
+import { createHash } from 'node:crypto'
+
 import { fail, ok } from '../kernel/result.js'
 
 /** 一段里含通配符？ */
@@ -282,6 +284,21 @@ export function isStrictSlice(child, parent) {
  */
 export function isWithin(child, parent) {
   return child.patterns.every((cp) => parent.patterns.some((pp) => patternContains(pp, cp)))
+}
+
+/**
+ * 写集的指纹（`EffectiveWriteSet.hash`，04 §3.2）。
+ *
+ * 聘任时把写集的 hash 一起记进事件，是为了**事后能证明"这名成员当时拿到的边界是什么"**。
+ * 模式先排序再算 —— 否则同一组 pattern 换个书写顺序就得到两个 hash，
+ * 而"边界没变"这件事应该是可以逐字节比对的。
+ *
+ * @param {WriteSet} writeSet
+ * @returns {string}
+ */
+export function hashWriteSet(writeSet) {
+  const canonical = [...writeSet.patterns].sort().join('\n')
+  return `sha256:${createHash('sha256').update(canonical, 'utf8').digest('hex')}`
 }
 
 /**

@@ -1,0 +1,185 @@
+/**
+ * 队伍与成员的用例层（F5 / F6 / F7）。
+ *
+ * 这一层只做三件事：**读**（投影、角色定义）、**校验**（交给 `domain/appointment.js`）、
+ * **写一条事件**。它自己不藏任何规则——因为规则一旦住进用例层，就再也没法单测了。
+ *
+ * ## 三条约定
+ *
+ * 1. **一次动作一条事件**（C3）：所有"写"都走 `appendOne`，它顺便把新投影算出来还回去。
+ *    调用方因此不需要再 fold 一次，也不会出现"事件写了、内存没更新"的半截状态。
+ * 2. **授权在这一层只做最粗的一刀**：这三条动作的触发者在目录里都写的是"队长"，
+ *    所以这里断言 actor 是队长。**哪个队伍的队长、第几代**（C7/CP2）属于工具层，
+ *    它有会话上下文，能拿 generation 比对；这里拿不到。
+ * 3. **没有会话也能聘任**（批 3）：`sessionRef` 先写成 null，真会话在批 7 接 `Agents` 时补。
+ *    M1/M7 这些规则跟"有没有会话"无关，所以现在就能全测。
+ */
+
+import { fail, ok } from '../kernel/result.js'
+import { planAppointment, planTeamCreation, requireActiveTeam } from '../domain/appointment.js'
+import { createEvent } from '../domain/events.js'
+import { applyEvent, ENTITY_STATE } from '../domain/projection/index.js'
+import { hasLiveAttempt, liveClonesOf } from '../domain/workload.js'
+
+/**
+ * @typedef {object} CommandDeps
+ * @property {import('../ports/ports.js').EventStore} store
+ * @property {{ next: (prefix: string) => string }} ids
+ * @property {{ now: () => number }} clock
+ * @property {ReturnType<typeof import('./role-store.js').createRoleRepository>} roles
+ */
+
+/**
+ * @param {CommandDeps} deps
+ */
+export function createTeamCommands(deps) {
+  /** @param {any} actor */
+  function requireCaptain(actor) {
+    if (actor?.kind !== 'captain') {
+      // 目录里 team.created / member.appointed / member.released 的触发者都是队长
+      return fail('FORBIDDEN', 'only the captain can create a team or change its roster')
+    }
+    return ok(undefined)
+  }
+
+  /**
+   * 写一条事件并返回新投影。**唯一的写入口。**
+   * @param {import('../domain/projection/core.js').Projection} projection
+   * @param {import('../kernel/types.js').EventRecord} event
+   */
+  async function appendOne(projection, event) {
+    const written = await deps.store.append(event)
+    if (!written.ok) return written
+    const next = applyEvent(projection, event)
+    if (!next.ok) {
+      // 自己刚造的事件折不動 = 造事件的代码有 bug，不是用户的问题
+      return fail('INTERNAL', `the event just written cannot be folded: ${next.error.message}`)
+    }
+    return ok({ event, projection: next.value })
+  }
+
+  return {
+    /**
+     * F5 建队。队长的会话在建立时就绑上了（唯一内建结构：队长 → 成员）。
+     * @param {import('../domain/projection/core.js').Projection} projection
+     * @param {any} actor
+     * @param {{ teamId?: string, name: string, goal: string, captainSession: unknown, fromTeamDef?: string | null }} input
+     */
+    async createTeam(projection, actor, input) {
+      const authorized = requireCaptain(actor)
+      if (!authorized.ok) return authorized
+
+      const teamId = input.teamId ?? deps.ids.next('team')
+      const planned = planTeamCreation(projection, { ...input, teamId })
+      if (!planned.ok) return planned
+
+      const event = createEvent({
+        type: 'team.created',
+        actor,
+        at: deps.clock.now(),
+        entity: { kind: 'team', id: teamId },
+        revision: 1,
+        payload: /** @type {any} */ (planned).value,
+      })
+      const written = await appendOne(projection, event)
+      if (!written.ok) return written
+      return ok({ teamId, .../** @type {any} */ (written).value })
+    },
+
+    /**
+     * F6 聘任（本体）。写集在聘任时**固化**（M5），之后项目改 zone 映射也不回溯。
+     * @param {import('../domain/projection/core.js').Projection} projection
+     * @param {any} actor
+     * @param {{ teamId: string, roleId: string, zoneSubset?: readonly string[], instanceName?: string, zoneMap: { zones: Record<string, readonly string[]> }, memberId?: string }} input
+     */
+    async appointMember(projection, actor, input) {
+      const authorized = requireCaptain(actor)
+      if (!authorized.ok) return authorized
+
+      const team = requireActiveTeam(projection, input.teamId)
+      if (!team.ok) return team
+
+      const loaded = await deps.roles.read(input.roleId)
+      if (!loaded.ok) {
+        // 目录把"引用的角色不存在"定为 ROLE_UNRESOLVED；MANIFEST_INVALID 之类的照原样上抛
+        if (/** @type {any} */ (loaded).error.code === 'NOT_FOUND') {
+          return fail('ROLE_UNRESOLVED', `role "${input.roleId}" is not in this project's role library; create it first (F2)`)
+        }
+        return loaded
+      }
+
+      const memberId = input.memberId ?? deps.ids.next('member')
+      const planned = planAppointment(projection, {
+        teamId: input.teamId,
+        memberId,
+        role: /** @type {any} */ (loaded).value,
+        zoneSubset: input.zoneSubset,
+        instanceName: input.instanceName,
+        zoneMap: input.zoneMap,
+        sessionRef: null, // 批 7 接真会话时补
+      })
+      if (!planned.ok) return planned
+
+      const event = createEvent({
+        type: 'member.appointed',
+        actor,
+        at: deps.clock.now(),
+        entity: { kind: 'member', id: memberId },
+        revision: 1,
+        payload: /** @type {any} */ (planned).value,
+      })
+      const written = await appendOne(projection, event)
+      if (!written.ok) return written
+      return ok({ memberId, .../** @type {any} */ (written).value })
+    },
+
+    /**
+     * F7 释放成员（M4：无活跃 attempt；K4：没有活跃分身）。
+     * @param {import('../domain/projection/core.js').Projection} projection
+     * @param {any} actor
+     * @param {{ teamId: string, memberId: string }} input
+     */
+    async releaseMember(projection, actor, input) {
+      const authorized = requireCaptain(actor)
+      if (!authorized.ok) return authorized
+
+      const record = projection.entities.get(`member__${input.memberId}`)
+      if (!record || record.state !== ENTITY_STATE.OK) {
+        return fail('NOT_FOUND', `member "${input.memberId}" does not exist or is unreadable`)
+      }
+      const member = record.data
+      if (member.teamId !== input.teamId) {
+        return fail('NOT_FOUND', `member "${input.memberId}" does not belong to team "${input.teamId}"`)
+      }
+      if (member.status === 'released' || member.status === 'archived') {
+        return fail('MEMBER_NOT_ACTIVE', `member "${input.memberId}" is already ${member.status}`)
+      }
+
+      const busy = hasLiveAttempt(projection, input.memberId)
+      if (busy) {
+        // M4：释放前必须先收敛 attempt，否则那个任务的证据链会断在半空
+        return fail('MEMBER_BUSY', `member "${input.memberId}" still holds a live attempt; revoke or finish it first`)
+      }
+      const clones = liveClonesOf(projection, input.memberId)
+      if (clones.length > 0) {
+        // K4：本体走之前先把分身收掉，否则切片就没了归属
+        return fail(
+          'MEMBER_BUSY',
+          `member "${input.memberId}" still has ${clones.length} live clone(s): ${clones.map((clone) => clone.id).join(', ')}`,
+        )
+      }
+
+      const event = createEvent({
+        type: 'member.released',
+        actor,
+        at: deps.clock.now(),
+        entity: { kind: 'member', id: input.memberId },
+        revision: record.revision + 1,
+        payload: {},
+      })
+      const written = await appendOne(projection, event)
+      if (!written.ok) return written
+      return ok({ memberId: input.memberId, .../** @type {any} */ (written).value })
+    },
+  }
+}
