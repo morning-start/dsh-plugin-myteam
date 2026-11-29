@@ -27,6 +27,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const { useCallback, useEffect, useState } = React
 
+    let clientCtx = null
     const PANEL_ID = 'myteam'
     const POLL_MS = 5000
 
@@ -315,7 +316,11 @@ window.__ModuleLoader__.load({
     // ---- 面板本体 -------------------------------------------------------------
 
     function MyTeamPanel(props) {
-      const ctx = props.ctx ?? props.context ?? props.pluginContext
+      // **不要**从 props 取 ctx，也不要 `{...props}` 再传给组件：槽位 props 里的 `useXxx`
+      // 是绑定好的 hook，展开/复制会把它们弄坏（实测 `props.useSessions()` 报
+      // "Cannot read properties of undefined (reading 'useSessions')"；而 hook 抛在渲染中途，
+      // 下一次渲染就会出现 React #311 "更多 hook"，整个面板直接空白）。所以 ctx 用模块级变量。
+      const ctx = clientCtx
       const sessionId = props.session?.id ?? props.sessionId ?? props.session?.header?.id ?? null
       const [view, setView] = useState('overview')
       const { status, snapshot, error, refresh } = useSnapshot(ctx, sessionId)
@@ -388,13 +393,14 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots'],
+      // 客户端的 ctx 也是**严格代理**：没声明的服务一访问就抛。
+      // 而且 `remote.X` 要按**命名空间**声明（`remote.commands`），只写 `remote` 不够——
+      // 实测 "cannot get property \"remote.commands\" without inject"。
+      // 第一次就是因为这个，取数 Promise 静默 reject，面板永远停在"正在读取"上。
+      inject: ['slots', 'layout', 'sessions', 'remote', 'remote.commands'],
       apply(ctx) {
-        // 中央面板：key 就是左侧栏那一项的 id。
-        // keyed 槽位的注册参数只有 `key`——多传别的字段会被拒，而拒了页面只是"什么都不显示"。
-        // 槽位组件的 props 里**没有** ctx（实测拿到 undefined，面板因此报"没有拿到 ctx.remote.commands"），
-        // 所以在 apply 的闭包里把它捕获住再传进去。
-        const Panel = (props) => h(MyTeamPanel, { ...props, ctx })
+        clientCtx = ctx
+        const Panel = (props) => h(MyTeamPanel, props)
         ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, Panel))
         // 左侧栏入口
         ctx.slots.inject('sidebar.panellist', () =>

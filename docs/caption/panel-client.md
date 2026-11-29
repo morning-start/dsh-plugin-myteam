@@ -6,7 +6,51 @@
 - **门禁**：`npm test` 全绿 **且** `dsh_project_check` 12 条全绿。
 - **验收**：左侧栏出现 MyTeam 入口；点开后在中央面板看到团队 / 看板 / 名册，数据来自 Host。
 - **状态**：**一半**。入口出现、面板挂载并渲染、Host 侧 RPC（会话命令）就绪且有单测；
-  但**面板在壳里没有布局盒（看不见）**，且**取数调用挂住不返回**。两条都还没解决。
+  ② 收窄到"全局面板没有会话"这一条。
+
+## 6. 第二轮：① 解决，② 收窄（2026-11-29 晚）
+
+### 6.1 ① 其实已经好了——是我读错了截图
+
+`ctx.layout.selectPanel('myteam')` 有效；**keyed `main` 注册有效**。连着采样 8 次（每 700ms）面板都在。
+之前几张"看不见"的截图，是点侧栏那一行**没有**触发选择（行是宿主画的，点它不等于 `selectPanel`）。
+
+- **Saw**：宿主自己的 `layout` 实现里
+  `retainMainPanels()` 用的是 `ctx.slots.entries('main')` 里每个 entry 的 `options.key`，
+  并在 `slots.subscribe('main', …)` 上重算——**只要 key 注册在 `main` 里就不会被清掉**。
+  另外 `selectPanel` 对未注册的 key 会 throw，没 throw 就说明注册是成的。
+- **Evidence**：截图 `tmp/ui/panel-10.png`（标题 / 三个标签 / 刷新按钮都在）、`panel-12/14.png`。
+
+### 6.2 ② 的根因一层层剥开
+
+| 层 | 现象 | 真相 |
+|---|---|---|
+| 1 | 面板一直"正在读取" | 客户端 ctx 是**严格代理**；`ctx.remote` 没在 `inject` 里 → 访问即抛。而这次抛在 `try` 之外，**异步函数静默 reject** |
+| 2 | `inject: ['remote']` 后 `ctx.remote.commands` 仍抛 | `remote.X` 要按**命名空间**声明：`'remote.commands'`，只写 `'remote'` 不够 |
+| 3 | 两个都声明后 `execute` 是可调用的函数 ✓ | 但面板报"没有拿到会话 id（props.session 为空）" |
+
+**第 3 条是现在的墙**：`main` 是 **root 作用域**的全局面板，**没有会话**；
+而 `commands.execute(agent, …)` 的第一个参数必须是一个 Agent（会话）。
+
+### 6.3 试过但不该再试的
+
+| 试过 | 结果 |
+|---|---|
+| `inject: ['remote.sessions']` | **整个客户端模块不再 apply**——侧栏入口直接消失。注入键写错不会报错，只会让插件"看起来没装" |
+| 在组件里 `props.useSessions()` 探一下 | 抛 `Cannot read properties of undefined (reading 'useSessions')`；而 hook 在渲染中途抛出会让下一次渲染报 React **#311**（"更多 hook"），**面板变全白** |
+| `{...props}` 再传给子组件 | 把槽位 props 里的 hook 弄坏（同上）。ctx 必须走模块级变量 |
+| `ctx.sessions.search('', signal)` | 返回 `{ok:false}`（空查询被拒），拿不到会话列表 |
+
+### 6.4 下一步（三条，按可能性排序）
+
+1. **弄清宿主为什么给 hook 却不给会话**：`props` 里有一整套 `useSessions / useSessionAccess /
+   useSessionStatus`，说明设计意图就是"面板自己取会话"。要查的是它们的调用契约
+   （也许要配合 `props.renderFactorySlot`，或需要参数），而不是自己造。
+2. **换成会话作用域的界面**：在 `conversation.session.header.actions` 放一个「团队」按钮
+   （会话作用域，`props.session` 一定有），点开一个覆盖层面板。代价是改交互形态。
+3. **让会话命令不依赖会话**：做不到——`commands.execute` 的签名就是 `(agent, line, …)`。
+
+**在②解决之前，面板仍然是"看得见、读不到"**。这句话要一直写到它能读到数据为止。
 
 ## 1. 摸底：宿主给了哪些位置与通道
 
