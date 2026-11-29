@@ -23,7 +23,17 @@ export const teamReducers = {
       goal: payload.goal.trim(),
       status: 'active',
       fromTeamDef: payload.fromTeamDef ?? null,
-      captain: { sessionId: payload.captainSession, generation: 1, since: event.at, status: 'active' },
+      captain: {
+        // 字段叫 sessionId 就**存字符串**。第一版存的是整个 `{host,id}` 对象，
+        // 于是任何 `team.captain.sessionId === sessionId` 的比较永远为假，
+        // 而且不报错——只是"这个会话是谁"永远答"不是谁"。
+        // 与 `task-attempt.js` 的 `sessionId` 一个口径；裸字符串（老事件）也认。
+        sessionId: typeof payload.captainSession === 'string' ? payload.captainSession : (payload.captainSession.id ?? null),
+        host: typeof payload.captainSession === 'string' ? 'dsh' : (payload.captainSession.host ?? 'dsh'),
+        generation: 1,
+        since: event.at,
+        status: 'active',
+      },
       createdAt: event.at,
       updatedAt: event.at,
     })

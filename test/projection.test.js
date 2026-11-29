@@ -94,7 +94,9 @@ test('a team folds with its captain at generation 1 - the only built-in structur
   assert.equal(team?.state, ENTITY_STATE.OK)
   assert.equal(team?.data.status, 'active')
   assert.deepEqual(team?.data.captain, {
-    sessionId: { host: 'dsh', id: 's-cap' },
+    // sessionId 是**字符串**：字段名这么叫，比较才可能命中（批 8 修的口径）
+    sessionId: 's-cap',
+    host: 'dsh',
     generation: 1,
     since: team?.data.createdAt,
     status: 'active',
