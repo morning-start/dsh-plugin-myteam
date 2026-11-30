@@ -162,7 +162,10 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 **项目根是按会话的**：`workingDirectory.get(sessions.get(id))`。
 别用 `workingDirectory.defaultDirectory`——那是**部署兜底**（真机里是 `.dsh/profiles/desktop`）。
 
-下一步：照 `design/p-*.html` 把面板视觉对齐，或继续 `startActivation`（成员会话投递）那条线。
+下一步：面板视觉已照设计稿重做（见 `docs/caption/panel-client.md` §8），但**那一轮没能进真宿主观测**
+（`dsh_sandbox` / `dsh_plugin_ui` / `dsh_project_check` 三个工具在那个会话里都不在）——
+工具回来后第一件事：在 `dev` 沙盒点一次顶栏「团队」，再跑一次第二条门禁。
+之后可以继续 `startActivation`（成员会话投递）那条线。
 
 每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
 **未验清单跟着走，不会自己消失**：U-7 的**修法**已落地，但"`restrict` 是否真的生效"仍没验到；
