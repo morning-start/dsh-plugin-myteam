@@ -152,7 +152,9 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；
 **U-7 修法**（`src/app/member-setup.js`：用 `deny` 在成员作用域里去掉队长工具）、
 **U-14 落点**（`subagents.interrupt` + `{ kind: 'user' }`）、
-**Web 面板**（`client.js`：左侧栏入口 + `main` 面板 + 会话顶栏「团队」按钮，经会话命令取数）。
+**Web 面板**（`client.js`：左侧栏入口 + `main` 面板 + 会话顶栏「团队」按钮，经会话命令取数）；
+**成员卡**（整卡可点进详情：职责两行、工具 / Skill / 写集各两枚加 `…`、gen / 子成员 / hash 页脚；
+角色字段从定义文件读，读不到就写「未读到」，**不拿示例内容填空**）。
 
 **客户端的三个坑**（都在 `docs/caption/panel-client.md` §6–§7 里）：
 客户端 ctx 是严格代理，`inject` 要写 `'remote'` **和** `'remote.commands'`；
