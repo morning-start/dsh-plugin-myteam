@@ -64,10 +64,10 @@
   <div class="hd-l">
     <h2>林<span class="scope"><b>团队视图</b> · 角色详情</span></h2>
     <p class="sub">
-      <span class="l">实现者 · 深度 1</span><i class="sep"></i>
+      <span class="l">实现者 · 深度 1 · 快照 v5</span><i class="sep"></i>
       <span class="l">结算页模块化</span><i class="sep"></i>
       <span class="l">1 个在跑 · Attempt #2</span>
-      <span class="tr">这是成员实例：改名、能力、会话只影响它自己；角色定义在全局库另算</span>
+      <span class="tr">成员实例：roleHash 是聘任快照；定义后来改，不影响这个实例</span>
     </p>
   </div>
   <div class="hd-r">
@@ -81,7 +81,7 @@
   <span class="st-chip">member mem_59d8</span>
   <span class="st-chip">generation 2</span>
   <span class="st-chip">深度 1 / 2</span>
-  <span class="st-chip">0 个子成员</span>
+  <span class="st-chip">roleHash 9f3c…</span>
   <span class="grow"></span>
   <span class="muted" style="font-size:12px">最近活动 4 分钟前</span>
 </div>
@@ -104,24 +104,25 @@
       <div class="sec">
         <div class="sec-h">最近事件<span class="n">最近 4 条</span><span class="r"><a class="link" href="p-audit.html">打开审计</a></span></div>
         <div class="box" style="padding:2px 14px">
-          <div class="ev"><span class="tm">1,284</span><div class="tx"><b>gate.result</b><span class="m"> · t4 · 命令验证通过（exit 0）· 林</span></div></div>
-          <div class="ev"><span class="tm">1,283</span><div class="tx"><b>attempt.progress</b><span class="m"> · t7 · 迁移 6/14 个文件 · 林</span></div></div>
-          <div class="ev"><span class="tm">1,282</span><div class="tx"><b>task.submitted</b><span class="m"> · t6 · 等审查者 · 周</span></div></div>
-          <div class="ev" style="border-bottom:0"><span class="tm">1,281</span><div class="tx"><b>effect.completed</b><span class="m"> · spawn 陈 · 会话已就绪</span></div></div>
+          <div class="ev"><span class="tm">14:36</span><div class="tx"><b>task.verdict</b><span class="m"> · t4 · pass · 队长</span></div></div>
+          <div class="ev"><span class="tm">14:35</span><div class="tx"><b>command.reported</b><span class="m"> · t7 · progress 迁移 6/14 · 林</span></div></div>
+          <div class="ev"><span class="tm">14:33</span><div class="tx"><b>task.submitted</b><span class="m"> · t6 · attempt #1 · 周</span></div></div>
+          <div class="ev" style="border-bottom:0"><span class="tm">14:32</span><div class="tx"><b>member.appointed</b><span class="m"> · 陈 · 审查者 · 快照 v3 · 队长</span></div></div>
         </div>
       </div>
 
       <div class="sec">
-        <div class="sec-h">能力<span class="n">从角色定义收窄，不能放宽</span></div>
+        <div class="sec-h">能力<span class="n">来自聘任快照</span><span class="r">写集只能收窄，工具与 Skill 不可增减</span></div>
         <div class="box" style="padding:10px 12px">
           <div class="meta-grid">
-            <span class="k">工具</span><span class="v"><span class="kws"><span class="kw">read</span><span class="kw">write</span><span class="kw">edit</span><span class="kw">pwsh</span><span class="kw">grep</span></span></span>
-            <span class="k">MCP</span><span class="v"><span class="kws"><span class="kw">filesystem</span><span class="kw">git</span></span></span>
-            <span class="k">SkillRef</span><span class="v"><span class="kws"><span class="kw">结算改造 v3</span><span class="kw">TypeScript 规范 v1</span></span></span>
-            <span class="k">相对定义</span><span class="v">工具 +pwsh（成员级覆盖）· 其余与定义一致</span>
+            <span class="k">工具</span><span class="v"><span class="kws"><span class="kw mono">read</span><span class="kw mono">write</span><span class="kw mono">edit</span><span class="kw mono">pwsh</span><span class="kw mono">grep</span></span> <span class="cap-note">5 个 · 与定义一致</span></span>
+            <span class="k">Skill</span><span class="v"><span class="kws"><span class="kw">结算改造 v3</span><span class="kw">TypeScript 规范 v1</span><span class="kw">证据提交规范 v1</span></span> <span class="cap-note">3 个 · 与定义一致</span></span>
+            <span class="k">写集</span><span class="v"><span class="kws"><span class="kw mono">billing/**</span></span> <span class="cap-note">1 条 · 从定义 3 个 zone 收窄</span></span>
+            <span class="k">roleHash</span><span class="v mono-sm">9f3c1a…8b2e · v5</span>
           </div>
+          <div class="kv" style="margin-top:2px"><span class="k">模型</span><span class="v">由会话 preset 决定；不随角色定义保存</span></div>
         </div>
-        <p class="note">收窄只发生在召唤时；定义后来加的能力不会自动下发到这个成员。</p>
+        <p class="note">成员与分身只能收窄写集；工具与 Skill 在聘任时从 roleHash 快照继承，实例上不能增减。定义后来加的能力不会自动下发（C20 / M3 / M5）。</p>
       </div>
 
       <div class="sec">
@@ -132,7 +133,7 @@
             <p>遇到口径不清先问队长，不自行扩大改动面；改完把「改了哪些文件、怎么验的」写进交付说明。</p>
           </div>
         </div>
-        <div class="kws" style="margin-top:8px"><span class="kw">结算</span><span class="kw">TypeScript</span><span class="kw">证据</span><span class="kw">冒烟</span></div>
+        <p class="note">摘自 RoleProfile.instructions；实例只读，改设定要回全局定义并发布。</p>
       </div>
     </div>
 
@@ -140,10 +141,10 @@
       <div class="sec">
         <div class="sec-h">组织</div>
         <div class="box" style="padding:8px 12px">
-          <div class="kv"><span class="k">上级</span><span class="v">何 · 队长 d0</span></div>
+          <div class="kv"><span class="k">上级</span><span class="v">队长位置 · 何（d0）</span></div>
           <div class="kv"><span class="k">深度</span><span class="v">d1 <span class="dchip">可派生</span></span></div>
-          <div class="kv"><span class="k">子成员</span><span class="v">0 · 上限 2</span></div>
-          <div class="kv"><span class="k">进入</span><span class="v">队长召唤 · 09-18</span></div>
+          <div class="kv"><span class="k">子成员</span><span class="v">0 · 分身只有一层（K3）</span></div>
+          <div class="kv"><span class="k">进入</span><span class="v">队长聘任 · 09-18</span></div>
         </div>
         <p class="note">子成员的能力必须是父亲工具集的子集；深度到 2 就不能再派生。</p>
       </div>
@@ -182,6 +183,8 @@
         <div class="box" style="padding:10px 12px">
           <div class="kv"><span class="k">定义</span><span class="v">实现者 <span class="st-chip">v5</span></span></div>
           <div class="kv"><span class="k">来源</span><span class="v"><span class="tag line">全局</span> <span class="mono-sm">global:impl</span></span></div>
+          <div class="kv"><span class="k">roleHash</span><span class="v mono-sm">9f3c1a…8b2e</span></div>
+          <div class="kv"><span class="k">对齐</span><span class="v">与定义 v5 一致；定义更新不追溯</span></div>
           <a class="link" href="g-role.html" style="display:inline-block;margin-top:6px">查看全局定义 →</a>
         </div>
       </div>

@@ -58,7 +58,7 @@
               <p class="sub">
                 <span class="l">17 个任务</span><i class="sep"></i>
                 <span class="l">3 个在跑</span><i class="sep"></i>
-                <span class="l">3 个待裁决</span><i class="sep"></i>
+                <span class="l">3 个 gate 状态任务</span><i class="sep"></i>
                 <span class="l"><span class="tm on" style="margin-right:4px">结</span>结算页模块化 12</span>
                 <span class="l"><span class="tm" style="margin-right:4px">上</span>上线检查清单 5</span>
               </p>
@@ -106,7 +106,7 @@
               </section>
 
               <section class="col">
-                <div class="col-h"><span class="dot"></span><span class="nm">就绪</span><span class="n">3</span><span class="add"><svg class="ic s" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></div>
+                <div class="col-h"><span class="dot"></span><span class="nm">就绪</span><span class="n">3</span><span class="tag line" title="派生列：依赖全 done 才就绪；否则同列显示等上游" style="height:16px;padding:0 5px">派生</span><span class="add"><svg class="ic s" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span></div>
                 <div class="col-b">
                   <a class="card" href="p-task.html">
                     <div class="top"><span>t5</span><span class="pri">P1</span><span class="sp"></span><span class="tm on" title="结算页模块化">结</span></div>
@@ -135,20 +135,20 @@
                     <div class="top"><span>t7</span><span class="pri p0">P0</span><span class="sp"></span><span class="tm on" title="结算页模块化">结</span></div>
                     <div class="t">抽结算服务边界<br>与接口草案</div>
                     <div class="meta"><span class="role">实现者</span><span class="av sm">林</span></div>
-                    <div class="foot"><span class="gates"><i class="gd p"></i><i class="gd p"></i><i class="gd"></i></span><span class="lbl">门禁 2/3</span><span class="tok">128k</span></div>
+                    <div class="foot"><span class="gates"><i class="gd p"></i><i class="gd p"></i><i class="gd"></i></span><span class="lbl">门禁 2/3</span></div>
                     <div class="dep"><span>结算改造 Run 1 · 解锁 t6</span></div>
                   </a>
                   <a class="card" href="p-task.html">
                     <div class="top"><span>t6</span><span class="pri">P1</span><span class="sp"></span><span class="tm on" title="结算页模块化">结</span></div>
                     <div class="t">结算页 UI 迁移到模块包</div>
                     <div class="meta"><span class="role">实现者</span><span class="av sm">周</span></div>
-                    <div class="foot"><span class="gates"><i class="gd p"></i><i class="gd"></i><i class="gd"></i></span><span class="lbl">门禁 1/3</span><span class="tok">96k</span></div>
+                    <div class="foot"><span class="gates"><i class="gd p"></i><i class="gd"></i><i class="gd"></i></span><span class="lbl">门禁 1/3</span></div>
                   </a>
                   <a class="card" href="p-task.html">
                     <div class="top"><span>c4</span><span class="pri">P2</span><span class="sp"></span><span class="tm" title="上线检查清单">上</span></div>
                     <div class="t">监控大盘核对</div>
                     <div class="meta"><span class="role">检查员</span><span class="av sm">方</span></div>
-                    <div class="foot"><span class="gates"><i class="gd p"></i><i class="gd"></i></span><span class="lbl">门禁 1/2</span><span class="tok">18k</span></div>
+                    <div class="foot"><span class="gates"><i class="gd p"></i><i class="gd"></i></span><span class="lbl">门禁 1/2</span></div>
                   </a>
                 </div>
               </section>
@@ -160,19 +160,19 @@
                     <div class="top"><span>t4</span><span class="pri">P1</span><span class="sp"></span><span class="tm on" title="结算页模块化">结</span></div>
                     <div class="t">替换调用点跑通冒烟</div>
                     <div class="meta"><span class="role">审查者</span><span class="av sm">陈</span></div>
-                    <div class="act"><span class="dot gate"></span><span class="lbl">待你裁决</span><span class="pill">看证据</span></div>
+                    <div class="act"><span class="dot gate"></span><span class="lbl">待队长裁决</span><span class="pill">看证据</span></div>
                   </a>
                   <a class="card" href="p-task.html">
                     <div class="top"><span>t3</span><span class="pri">P2</span><span class="sp"></span><span class="tm on" title="结算页模块化">结</span></div>
                     <div class="t">移除旧结算组件目录</div>
                     <div class="meta"><span class="role">需求验证</span><span class="av sm">苏</span></div>
-                    <div class="act"><span class="dot gate"></span><span class="lbl">待你裁决</span><span class="pill">影响面</span></div>
+                    <div class="act"><span class="dot gate"></span><span class="lbl">待队长裁决</span><span class="pill">影响面</span></div>
                   </a>
                   <a class="card" href="p-task.html">
                     <div class="top"><span>c5</span><span class="pri">P1</span><span class="sp"></span><span class="tm" title="上线检查清单">上</span></div>
                     <div class="t">发版检查报告</div>
                     <div class="meta"><span class="role">审查者</span><span class="av sm">方</span></div>
-                    <div class="act"><span class="dot gate"></span><span class="lbl">待你裁决</span><span class="pill">12 文件</span></div>
+                    <div class="act"><span class="dot gate"></span><span class="lbl">待队长裁决</span><span class="pill">12 文件</span></div>
                   </a>
                 </div>
               </section>

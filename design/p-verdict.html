@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=1280">
 <meta name="dsh-design" content="dshplugin 1280x800">
-<title>提交裁决 · myteam</title>
+<title>队长裁决 · myteam</title>
 <link rel="stylesheet" href="dsh-shell.css">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="myteam.css">
@@ -62,13 +62,13 @@
 
 <div class="hd">
   <div class="hd-l">
-    <h2>提交裁决<span class="scope"><b>团队视图</b> · 门禁</span></h2>
+    <h2>队长裁决<span class="scope"><b>团队视图</b> · 门禁</span></h2>
     <p class="sub">
       <span class="l">t7 · Attempt #2</span><i class="sep"></i>
       <span class="l">4 条 AC · 2 条已验</span><i class="sep"></i>
       <span class="l">证据 3 条</span><i class="sep"></i>
-      <span class="l">等你裁决</span>
-      <span class="tr">人类专属：成员只能提交证据，判通过或驳回由你来定</span>
+      <span class="l">待队长裁决</span>
+      <span class="tr">成员只能提交证据；通过或驳回由队长定，人类不代行日常裁决</span>
     </p>
   </div>
   <div class="hd-r">
@@ -78,7 +78,7 @@
 </div>
 
 <div class="bar">
-  <span class="st-chip upd"><span class="dot gate"></span>待你裁决</span>
+  <span class="st-chip upd"><span class="dot gate"></span>待队长裁决</span>
   <span class="st-chip">task hash 4c1a…9e</span>
   <span class="st-chip">门禁 命令验证 + 文档审查</span>
   <span class="grow"></span>
@@ -129,28 +129,28 @@
             <span class="radio"></span>
             <div>
               <div class="t">要求补证据</div>
-              <div class="d">任务留在「待评审」，成员补一条命令或文件证据再提交；不改任务内容。</div>
+              <div class="d">写 <span class="mono-sm">task.verdict(outcome=blocked)</span>，任务留在「门禁」；成员补一条命令或文件证据再提交，不改任务内容。</div>
             </div>
           </div>
           <div class="pick on">
             <span class="radio"></span>
             <div>
-              <div class="t">通过并完成</div>
-              <div class="d">写 <span class="mono-sm">gate.verdict(result=pass)</span>，任务进「已完成」，有下游任务时一起解锁。</div>
+              <div class="t">通过</div>
+              <div class="d">写 <span class="mono-sm">task.verdict(outcome=pass)</span>；任务留在「门禁」，等完成动作写 <span class="mono-sm">task.completed</span>。裁决不等于完成。</div>
             </div>
           </div>
           <div class="pick">
             <span class="radio"></span>
             <div>
               <div class="t">驳回</div>
-              <div class="d">任务退回「进行中」，Attempt 记为失败；必须写清哪一条不过、为什么。</div>
+              <div class="d">任务退回「待规划」，清空 assignee；成员补证据后重新认领，下一次 assign 开新 Attempt。</div>
             </div>
           </div>
         </div>
       </div>
 
       <div class="sec">
-        <div class="sec-h">裁决说明<span class="n">驳回时必填</span></div>
+        <div class="sec-h">裁决说明<span class="n">必填</span></div>
         <textarea class="textarea" placeholder="例：第 3 条没有证据；补一条 rm -rf 后的目录校验再提交"></textarea>
         <p class="note">这条会写进事件，成员下次执行时按它改；写得越具体，返工越少。</p>
       </div>
@@ -161,17 +161,17 @@
         <div class="sec-h">会发生什么</div>
         <div class="act-card">
           <ul class="imp">
-            <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>写 <span class="mono-sm">gate.verdict</span>，绑定任务 hash 与你</li>
-            <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>通过 → 进已完成；驳回 → 退回进行中</li>
-            <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>下游 t8 的依赖边随判定解冻或继续冻结</li>
+            <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>写 <span class="mono-sm">task.verdict</span>，绑定任务 hash 与队长</li>
+            <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>通过 → 留在「门禁」，等 <span class="mono-sm">task.completed</span>；驳回 → 退回「待规划」</li>
+            <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>下游 t8 只在完成事件后解锁；驳回继续冻结</li>
             <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>不会结束成员会话，也不动记忆 bank</li>
           </ul>
         </div>
       </div>
 
       <div class="sec">
-        <div class="sec-h">为什么人类专属</div>
-        <p class="note">门禁结论是「任务算不算完成」的最终依据，模型不能自己给自己判过。判定绑定按下时的任务 hash：之后谁改了标题、AC 或依赖，这次判定就作废，需要重看。</p>
+        <div class="sec-h">为什么归队长</div>
+        <p class="note">门禁结论是「任务算不算完成」的最终依据，成员不能自己给自己判过，所以裁决归队长；人类保留解散、发布、接管、修复四类（C29），不含日常裁决。判定绑定按下时的任务 hash：之后谁改了标题、AC 或依赖，这次判定就作废，需要重看。</p>
       </div>
 
       <div class="sec">

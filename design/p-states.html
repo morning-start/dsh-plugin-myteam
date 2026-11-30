@@ -64,6 +64,7 @@
     <h2>状态与空态<span class="scope"><b>团队视图</b> · 对照屏</span></h2>
     <p class="sub">
       <span class="l">4 种传输状态</span><i class="sep"></i>
+      <span class="l">4 种运行态</span><i class="sep"></i>
       <span class="l">2 种空态</span><i class="sep"></i>
       <span class="l">2 种写入失败</span>
       <span class="tr">不是某一栏，是每一栏都要处理的样子</span>
@@ -123,13 +124,13 @@
     <div class="act-card">
       <div class="act-h">
         <svg class="ic" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg>
-        未接入 · Unavailable
+        实体不可用 · unavailable
       </div>
       <div class="box" style="padding:10px 12px;margin-top:8px">
-        <div class="rc-h"><span class="dot gate"></span><span class="nm">这一栏还没有端点</span><span class="tag">通道未接入</span></div>
-        <p class="muted" style="margin:8px 0 0;font-size:12px">面板契约里没有这个方法；先把服务层做出来再接屏。</p>
+        <div class="rc-h"><span class="dot gate"></span><span class="nm">t7 不可用</span><span class="tag">revision 10 缺失</span></div>
+        <p class="muted" style="margin:8px 0 0;font-size:12px">只把这个实体标 unavailable；其余实体照常读，项目是 degraded。视图显示原因，不显示「最新状态」，也不当空状态。</p>
       </div>
-      <p class="note">不画假数据、不把空态伪装成有内容。</p>
+      <p class="note">P4：断号、坏记录、升级不上去都走这一种形状；不猜内容。</p>
     </div>
 
     <div class="act-card">
@@ -178,6 +179,23 @@
         <p class="muted" style="margin:8px 0 0;font-size:12px">确认令牌一次性；重复提交返回第一次的结果，不会写第二条事件。</p>
       </div>
       <p class="note">结果里带原来的 operationId，回执据此去重。</p>
+    </div>
+  </div>
+
+  <div class="layer"><b>项目运行态</b><span>ProjectRuntime.state · 四种</span><i class="rule"></i></div>
+  <div class="grid c2">
+    <div class="box">
+      <div class="kv"><span class="st-chip">opening</span><span class="v">正在 open + fold；什么都不做，显示进度</span></div>
+      <div class="kv"><span class="st-chip ok">ready</span><span class="v">全部实体可用；读 + 写</span></div>
+      <div class="kv"><span class="st-chip upd">degraded</span><span class="v">至少一个实体 unavailable；其余实体照常读写</span></div>
+      <div class="kv"><span class="st-chip div">blocked</span><span class="v">域打不开或迁移失败；只读或全拒，不假装正常</span></div>
+    </div>
+    <div class="box">
+      <div class="side-h">实体级 unavailable 的原因</div>
+      <div class="kv"><span class="st-chip">revision-gap</span><span class="v">缺 10：该实体不显示最新状态</span></div>
+      <div class="kv"><span class="st-chip">invalid-record</span><span class="v">坏记录 key 原样露出</span></div>
+      <div class="kv"><span class="st-chip">upcast-failed</span><span class="v">旧事件升不上去，不猜默认值</span></div>
+      <div class="confirm-note" style="margin-top:6px">degraded 与 blocked 必须分开：前者能干活，后者不能。不要用一个「出错了」盖住。</div>
     </div>
   </div>
 

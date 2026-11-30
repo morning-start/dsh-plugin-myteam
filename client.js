@@ -72,10 +72,10 @@ window.__ModuleLoader__.load({
 .mt-hd{display:flex;align-items:flex-start;gap:12px;padding:18px 22px 12px}
 .mt-hd h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:baseline;gap:8px}
 .mt-scope{font-size:12px;font-weight:400;color:var(--dsw-alias-label-tertiary,var(--dsh-muted,#5c6167))}
-.mt-sub{margin:4px 0 0;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-sub{margin:4px 0 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap;white-space:nowrap;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
 .mt-sub i{width:1px;height:11px;background:var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb))}
 .mt-hd-r{margin-left:auto;display:flex;gap:6px}
-.mt-ibtn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;font:inherit;font-size:12px;color:inherit;background:none;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:6px;cursor:pointer}
+.mt-ibtn{display:inline-flex;align-items:center;gap:5px;height:28px;white-space:nowrap;padding:0 10px;font:inherit;font-size:12px;color:inherit;background:none;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:6px;cursor:pointer}
 .mt-ibtn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.04))}
 .mt-ibtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mt-bar{display:flex;align-items:center;gap:8px;padding:0 22px 12px;flex-wrap:wrap}
@@ -96,7 +96,7 @@ window.__ModuleLoader__.load({
 .mt-layer i{flex:1;height:1px;background:var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb))}
 .mt-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:9px}
 .mt-row+.mt-row{margin-top:8px}
-.mt-nm{font-weight:500}
+.mt-nm{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
 .mt-dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;background:var(--dsw-alias-label-tertiary,#9aa0a6)}
 .mt-dot.run{background:var(--mt-run,var(--dsw-alias-state-ok-primary,#15803d))}
 .mt-dot.gate{background:var(--mt-gate,var(--dsw-alias-state-warning-primary,#b45309))}
@@ -114,6 +114,42 @@ window.__ModuleLoader__.load({
 .mt-task .mt-mono{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mt-empty{padding:14px 0;font-size:13px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
 .mt-err{padding:14px;border-radius:10px;border:1px solid var(--dsw-alias-state-error-primary,#b91c1c);font-size:13px;white-space:pre-wrap}
+.mt-captain{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 10px;padding:10px 12px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:10px}
+.mt-captain b{font-weight:600}
+.mt-captain .mt-mono{opacity:.8}
+.mt-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:1120px){.mt-cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.mt-mcard{display:flex;flex-direction:column;gap:7px;text-align:left;width:100%;padding:12px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:10px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent));color:inherit;font:inherit;cursor:pointer}
+.mt-mcard:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.03))}
+.mt-mcard-h{display:flex;align-items:center;gap:8px;min-width:0}
+.mt-av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;color:#fff;background:var(--dsw-alias-brand-primary,#2f5fd0);flex:0 0 auto}
+.mt-dchip{font-size:12px;padding:0 5px;border-radius:5px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-doing{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));min-width:0}
+.mt-doing .mt-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt-purpose{margin:0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:3em}
+.mt-cap{display:flex;flex-direction:column;gap:4px}
+.mt-cap-row{display:flex;gap:6px;align-items:baseline;min-width:0}
+.mt-cap-k{flex:0 0 32px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-cap-v{display:flex;gap:4px;flex-wrap:wrap;align-items:center;min-width:0}
+.mt-cap-more{font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));cursor:help}
+.mt-foot{display:flex;gap:8px;align-items:center;margin-top:2px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font-family:var(--dsh-font-code,ui-monospace,monospace)}
+.mt-foot .mt-go{margin-left:auto;font-family:var(--dsh-font,inherit)}
+.mt-back{display:inline-flex;align-items:center;gap:4px;margin-bottom:10px;padding:4px 8px;min-height:24px;border:0;background:none;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font:inherit;font-size:12px;cursor:pointer}
+.mt-dl{display:grid;grid-template-columns:96px 1fr;gap:6px 12px;font-size:13px}
+.mt-dl dt{color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font-size:12px}
+.mt-dl dd{margin:0;min-width:0}
+/* 面板是**桌面窗格**：设计稿按 1280 画。窄到手机宽度时只做"不塌"的兜底，不追求好看 */
+@media (max-width:900px){
+  .mt-c4{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mt-cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .mt-cards{grid-template-columns:1fr}
+  .mt-hd{flex-wrap:wrap}
+}
+@media (max-width:560px){
+  .mt-c2{grid-template-columns:1fr}
+  .mt-cols{grid-template-columns:1fr}
+  .mt-rail{flex:0 0 52px}
+}
 `
 
     function ensureStyle() {
@@ -374,7 +410,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Team({ snapshot }) {
+    function Team({ snapshot, onOpen }) {
       const teams = snapshot.teams ?? []
       const members = snapshot.members ?? []
       if (teams.length === 0) return h('div', { className: 'mt-empty' }, '还没有团队。')
@@ -386,48 +422,157 @@ window.__ModuleLoader__.load({
           const roster = members.filter((member) => member.teamId === team.id)
           return h(
             'div',
-            { key: team.id, style: { marginTop: 14 } },
+            { key: team.id },
+            // 队长**不是成员**，所以是"位置"而不是一张卡（与设计稿一致）
             h(
               'div',
-              { className: 'mt-layer' },
-              h('span', { className: statusDot(team.status) }),
-              h('b', null, team.name || team.id),
-              h('span', null, `${roster.length} 人`),
-              h('i'),
-              h('span', { className: 'mt-mono' }, team.id),
+              { className: 'mt-captain' },
+              h('b', null, `${team.name || team.id} · 队长位置`),
+              h('span', { className: 'mt-mono' }, `会话 ${shortId(team.captain?.sessionId)} · gen ${team.captain?.generation ?? '—'}`),
+              h('span', { className: 'mt-tag' }, STATUS_ZH[team.captain?.status] ?? team.captain?.status ?? '未知'),
+              h('span', { className: 'mt-grow' }),
+              h('span', { className: 'mt-mono', style: { opacity: 0.7 } }, `${roster.length} 名成员 · ${team.id}`),
             ),
-            h(
-              'div',
-              { className: 'mt-grid mt-c2' },
-              roster.map((member) =>
-                h(
+            roster.length === 0
+              ? h('div', { className: 'mt-empty' }, '这个团队还没有成员。让队长任命（myteam_appoint）。')
+              : h(
                   'div',
-                  { key: member.id, className: 'mt-card' },
-                  h(
-                    'div',
-                    { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-                    h('span', { className: statusDot(member.status) }),
-                    h('span', { className: 'mt-nm' }, member.instanceName || member.roleId),
-                    h('span', { className: 'mt-tag' }, STATUS_ZH[member.status] ?? member.status),
-                    h('span', { className: 'mt-grow' }),
-                    member.readOnly ? h('span', { className: 'mt-tag' }, '只读') : null,
-                    member.hasSession ? null : h('span', { className: 'mt-tag' }, '无会话'),
-                  ),
-                  h('div', { className: 'mt-mono', style: { marginTop: 3, opacity: 0.7 } }, `${member.roleId} · ${member.id}`),
-                  (member.patterns ?? []).length === 0
-                    ? null
-                    : h(
-                        'div',
-                        { className: 'mt-kws' },
-                        member.patterns.slice(0, 4).map((pattern) =>
-                          h('span', { key: pattern, className: 'mt-kw' }, pattern),
-                        ),
-                      ),
+                  { className: 'mt-cards' },
+                  roster.map((member) => h(MemberCard, { key: member.id, member, onOpen })),
                 ),
-              ),
-            ),
           )
         }),
+      )
+    }
+
+    /** 两行 + `…`：超出部分在 title 里给全，详情页也给全。 */
+    function ChipRow({ k, items, mono }) {
+      const shown = items.slice(0, 2)
+      const rest = items.slice(2)
+      return h(
+        'div',
+        { className: 'mt-cap-row' },
+        h('span', { className: 'mt-cap-k' }, k),
+        h(
+          'span',
+          { className: 'mt-cap-v' },
+          shown.length === 0
+            ? h('span', { className: 'mt-cap-more' }, '未声明')
+            : shown.map((item) => h('span', { key: item, className: `mt-kw${mono ? ' mt-mono' : ''}` }, item)),
+          rest.length > 0
+            ? h('span', { className: 'mt-cap-more', title: `另有 ${rest.length} 个：${rest.join('、')}` }, `…${rest.length}`)
+            : null,
+        ),
+      )
+    }
+
+    const shortId = (id) => (typeof id === 'string' && id !== '' ? id.slice(-6) : '—')
+
+    function MemberCard({ member, onOpen }) {
+      const role = member.role
+      const name = member.instanceName || member.roleId
+      return h(
+        'button',
+        {
+          type: 'button',
+          className: 'mt-mcard',
+          onClick: () => onOpen(member.id),
+          'aria-label': `${name} · ${role?.name ?? member.roleId}`,
+        },
+        h(
+          'div',
+          { className: 'mt-mcard-h' },
+          h('span', { className: 'mt-av' }, name.slice(0, 1)),
+          h('span', { className: 'mt-nm' }, name),
+          h('span', { className: 'mt-dchip' }, `d${member.depth}`),
+          h('span', { className: 'mt-grow' }),
+          h('span', { className: 'mt-tag' }, STATUS_ZH[member.status] ?? member.status),
+        ),
+        h(
+          'div',
+          { className: 'mt-doing' },
+          h('span', { className: statusDot(member.doing?.status ?? member.status) }),
+          h(
+            'span',
+            { className: 'mt-t' },
+            member.doing ? `${member.doing.id} · ${member.doing.title}` : '空闲 · 没有在手任务',
+          ),
+        ),
+        h('p', { className: 'mt-purpose' }, role?.purpose || '（角色定义未读到，职责未知）'),
+        h(
+          'div',
+          { className: 'mt-cap' },
+          h(ChipRow, { k: '工具', items: role?.allow ?? [], mono: true }),
+          h(ChipRow, { k: 'Skill', items: role?.skills ?? [] }),
+          h(
+            'div',
+            { className: 'mt-cap-row' },
+            h('span', { className: 'mt-cap-k' }, '写集'),
+            h(
+              'span',
+              { className: 'mt-cap-v' },
+              member.patterns.length === 0
+                ? h('span', { className: 'mt-cap-more' }, '只读（写集为空）')
+                : member.patterns
+                    .slice(0, 2)
+                    .map((pattern) => h('span', { key: pattern, className: 'mt-kw mt-mono' }, pattern)),
+              member.patterns.length > 2
+                ? h(
+                    'span',
+                    { className: 'mt-cap-more', title: member.patterns.join('、') },
+                    `…${member.patterns.length - 2}`,
+                  )
+                : null,
+            ),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'mt-foot' },
+          h('span', null, `gen ${member.generation ?? '—'} · ${member.children} 子成员`),
+          member.roleHash ? h('span', null, `hash ${String(member.roleHash).slice(0, 4)}…`) : null,
+          h('span', { className: 'mt-go' }, '查看 ›'),
+        ),
+      )
+    }
+
+    /** 成员详情：卡片上被 `…` 收起来的，这里全给。 */
+    function MemberDetail({ member, teamName, onBack }) {
+      const role = member.role
+      const row = (label, value) =>
+        [h('dt', { key: `${label}-k` }, label), h('dd', { key: `${label}-v` }, value)]
+      const list = (items) => (items.length === 0 ? '未声明' : items.join('、'))
+      return h(
+        'div',
+        null,
+        h('button', { type: 'button', className: 'mt-back', onClick: onBack }, '‹ 返回名册'),
+        h(
+          'div',
+          { className: 'mt-mcard-h', style: { marginBottom: 10 } },
+          h('span', { className: 'mt-av' }, (member.instanceName || member.roleId).slice(0, 1)),
+          h('span', { className: 'mt-nm', style: { fontSize: 15 } }, member.instanceName || member.roleId),
+          h('span', { className: 'mt-dchip' }, `d${member.depth}`),
+          h('span', { className: 'mt-tag' }, STATUS_ZH[member.status] ?? member.status),
+          h('span', { className: 'mt-grow' }),
+          h('span', { className: 'mt-mono', style: { opacity: 0.7 } }, member.id),
+        ),
+        h(
+          'dl',
+          { className: 'mt-dl' },
+          row('团队', teamName ?? member.teamId),
+          row('角色', `${role?.name ?? member.roleId}（${member.roleId}）`),
+          row('职责', role?.purpose || '（角色定义未读到）'),
+          row('在做什么', member.doing ? `${member.doing.id} · ${member.doing.title}` : '空闲'),
+          row('工具 allow', list(role?.allow ?? [])),
+          row('工具 deny', list(role?.deny ?? [])),
+          row('Skill', list(role?.skills ?? [])),
+          row('写集', member.patterns.length === 0 ? '只读（写集为空）' : member.patterns.join('、')),
+          row('深度 / 子成员', `d${member.depth} · ${member.children} 个子成员`),
+          row('世代', String(member.generation ?? '—')),
+          row('快照 hash', member.roleHash ?? '—'),
+          row('会话', member.hasSession ? '已绑定' : '未绑定'),
+          row('违规计数', `${member.violations}（提示，判据是完成时的事后核）`),
+        ),
       )
     }
 
@@ -437,10 +582,14 @@ window.__ModuleLoader__.load({
       // 槽位 props 里的 `useXxx` 是绑定好的 hook，**不能复制/展开**（会崩）；ctx 走模块级变量。
       const ctx = clientCtx
       const [view, setView] = useState('overview')
+      // 点开的是**成员 id**，不是成员对象：轮询拿回新快照后详情要跟着刷新
+      const [openMemberId, setOpenMemberId] = useState(null)
       const { status, snapshot, error, refresh } = useSnapshot(ctx, activeSessionId)
 
       const counts = snapshot?.totals ?? null
       const go = (id) => setView(id)
+      const openMember = snapshot?.members?.find((member) => member.id === openMemberId) ?? null
+      const openTeam = openMember ? snapshot?.teams?.find((team) => team.id === openMember.teamId) ?? null : null
 
       const body = (() => {
         if (status === 'loading') return h('div', { className: 'mt-empty' }, '正在读取…')
@@ -448,7 +597,16 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'mt-err' }, error)
         }
         if (view === 'tasks') return h(Tasks, { snapshot })
-        if (view === 'team') return h(Team, { snapshot })
+        if (view === 'team') {
+          if (openMember) {
+            return h(MemberDetail, {
+              member: openMember,
+              teamName: openTeam?.name ?? openTeam?.id ?? null,
+              onBack: () => setOpenMemberId(null),
+            })
+          }
+          return h(Team, { snapshot, onOpen: setOpenMemberId })
+        }
         return h(Overview, { snapshot, go })
       })()
 

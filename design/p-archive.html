@@ -92,7 +92,7 @@
               <div class="box">
                 <div class="frow"><div class="k">为什么结束</div><div class="v">支付页整体并入结算域，原团队目标失效<span class="hint">由你手动归档，不是因为失败</span></div></div>
                 <div class="frow"><div class="k">影响面</div><div class="v">4 名成员释放（先排空）· 7 个未完成任务转 blocked<span class="hint">blocked 不是失败，恢复团队后可重新开跑</span></div></div>
-                <div class="frow" style="border-bottom:0"><div class="k">花费</div><div class="v">1.79M token（估算）· 642 次调用 · 命中率 74.4%</div></div>
+                <div class="frow" style="border-bottom:0"><div class="k">记录</div><div class="v">642 条事件 · 9 个产物 · 归档后仍可检索</div></div>
               </div>
             </div>
 
@@ -115,39 +115,39 @@
               <div class="list">
                 <div class="item">
                   <div class="l"><div class="t">许 · 实现者</div><div class="s"><span>完成 3 · blocked 0</span><span>最后一个任务 t9 · 08-13</span></div></div>
-                  <div class="r">248k</div>
+                  <div class="r">3 任务</div>
                 </div>
                 <div class="item">
                   <div class="l"><div class="t">方 · 审查者</div><div class="s"><span>完成 2 · blocked 1</span><span>blocked：缺命令证据，归档时仍未补</span></div></div>
-                  <div class="r">176k</div>
+                  <div class="r">3 任务</div>
                 </div>
                 <div class="item">
                   <div class="l"><div class="t">魏 · 需求验证</div><div class="s"><span>完成 0 · blocked 2</span><span>两个任务都卡在上游未交付</span></div></div>
-                  <div class="r">92k</div>
+                  <div class="r">2 任务</div>
                 </div>
                 <div class="item">
                   <div class="l"><div class="t">何 · 队长</div><div class="s"><span>只做协调 · 不接任务</span></div></div>
-                  <div class="r">31k</div>
+                  <div class="r">协调位</div>
                 </div>
               </div>
             </div>
 
             <div class="sec">
-              <div class="sec-h">token 五项<span class="n">按天桶</span><span class="r">全部为估算</span></div>
-              <div class="box" style="padding:6px 10px">
-                <table class="table">
-                  <thead>
-                    <tr><th class="t">日期</th><th class="num">未命中</th><th class="num">命中</th><th class="num">写缓存</th><th class="num">输出</th><th class="num">调用</th><th class="num">命中率</th></tr>
-                  </thead>
-                  <tbody>
-                    <tr><td>08-12</td><td class="num">128k</td><td class="num">412k</td><td class="num">96k</td><td class="num">48k</td><td class="num">214</td><td class="num">76.3%</td></tr>
-                    <tr><td>08-13</td><td class="num">164k</td><td class="num">468k</td><td class="num">112k</td><td class="num">62k</td><td class="num">268</td><td class="num">74.1%</td></tr>
-                    <tr><td>08-14</td><td class="num">94k</td><td class="num">240k</td><td class="num">60k</td><td class="num">42k</td><td class="num">160</td><td class="num">71.9%</td></tr>
-                  </tbody>
-                  <tfoot>
-                    <tr><td class="t">合计</td><td class="num">386k</td><td class="num">1.12M</td><td class="num">268k</td><td class="num">152k</td><td class="num">642</td><td class="num">74.4%</td></tr>
-                  </tfoot>
-                </table>
+              <div class="sec-h">Run / 知识 / 记忆 / 回执<span class="n">归档后的终态</span></div>
+              <div class="grid c2">
+                <div class="box">
+                  <div class="kv"><span class="k">Run</span><span class="v">1 个 · cancelled · completionRevision 2</span></div>
+                  <div class="kv"><span class="k">知识</span><span class="v">21 条已采纳 · 3 条可能过期（派生）</span></div>
+                  <div class="kv"><span class="k">记忆</span><span class="v">3 个 bank · 188 条 · SQLite 独立备份</span></div>
+                  <div class="kv"><span class="k">Effect</span><span class="v">12 条回执 · 0 条未完成 · 0 条失败</span></div>
+                </div>
+                <div class="box">
+                  <div class="side-h">落位</div>
+                  <div class="kv"><span class="st-chip">Run</span><span class="v">项目事件投影</span></div>
+                  <div class="kv"><span class="st-chip">Knowledge</span><span class="v">项目事件投影</span></div>
+                  <div class="kv"><span class="st-chip">Memory</span><span class="v">项目 SQLite，独立备份</span></div>
+                  <div class="kv"><span class="st-chip">Effect</span><span class="v">回执表，不是事件</span></div>
+                </div>
               </div>
             </div>
 
@@ -157,7 +157,9 @@
                 <div class="item"><div class="l"><div class="t mono-sm">events/project.jsonl</div><div class="s"><span>该团队相关事件 642 条，随项目一起检索</span></div></div><div class="r">只追加</div></div>
                 <div class="item"><div class="l"><div class="t mono-sm">config/team.json</div><div class="s"><span>名册、看板列、门禁链的最终配置（生成视图）</span></div></div><div class="r">6 KB</div></div>
                 <div class="item"><div class="l"><div class="t mono-sm">artifacts/</div><div class="s"><span>9 个交付物与产物清单，正文仍在项目工作区</span></div></div><div class="r">9 个文件</div></div>
-                <div class="item"><div class="l"><div class="t mono-sm">history/</div><div class="s"><span>归档输出与 token 明细，不反哺运行时</span></div></div><div class="r">可直接导出</div></div>
+                <div class="item"><div class="l"><div class="t mono-sm">history/</div><div class="s"><span>归档输出与产物索引，不反哺运行时</span></div></div><div class="r">可直接导出</div></div>
+                <div class="item"><div class="l"><div class="t mono-sm">memory.sqlite</div><div class="s"><span>3 个 bank · 188 条；SQLite 独立备份</span></div></div><div class="r">非事件</div></div>
+                <div class="item"><div class="l"><div class="t mono-sm">effects.sqlite</div><div class="s"><span>12 条回执；requestKey 幂等，不是事件</span></div></div><div class="r">非事件</div></div>
               </div>
             </div>
           </div>

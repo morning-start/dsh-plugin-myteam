@@ -59,7 +59,7 @@
                 <span class="l">3 个 bank</span><i class="sep"></i>
                 <span class="l">团队 1 · 成员 2</span><i class="sep"></i>
                 <span class="l">188 条</span>
-                <span class="tr">记忆只存在项目 SQLite；不进全局，也不进知识库；每个 bank 有独立所有权</span>
+                <span class="tr">记忆只存在项目 SQLite；事件流不复制正文；每个 bank 有独立所有权</span>
               </p>
             </div>
             <div class="hd-r">
@@ -81,7 +81,7 @@
           <div class="body pad">
             <div class="banner info" style="margin:0 0 4px">
               <svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.5"/></svg>
-              <div class="b-t"><b>记忆不属于知识</b><span>团队长期记忆与成员私有记忆都在项目 SQLite 里；会话释放不会丢，成员也不能凭 entry id 删别人的 bank。</span></div>
+              <div class="b-t"><b>记忆不属于知识</b><span>团队长期记忆与成员私有记忆都在项目 SQLite 里；SQLite 是权威，项目事件流只记团队 / 成员生命周期，不复制记忆正文。会话释放不会丢，成员也不能凭 entry id 删别人的 bank。</span></div>
             </div>
 
             <div class="bank">
@@ -92,8 +92,7 @@
                 <div class="row"><span class="tx">回滚顺序：先关灰度，再回退模块包</span><span style="margin-left:auto">周 · 昨天</span></div>
               </div>
               <div class="muted" style="font-size:12px;display:flex;gap:10px">
-                <span>写入 128 次 · 最近 2 分钟前</span><span class="grow"></span>
-                <a class="link" href="p-audit.html">看写入事件</a><button class="btn">导出</button>
+                <span>写入 128 次 · 最近 2 分钟前</span><span class="grow"></span><button class="btn">导出</button>
               </div>
             </div>
 
@@ -120,7 +119,7 @@
             <div class="box">
               <div class="kv"><span class="v">团队 bank</span><span class="muted" style="margin-left:auto;font-size:12px">队长读写 · 成员可写入授权子集</span></div>
               <div class="kv"><span class="v">成员 bank</span><span class="muted" style="margin-left:auto;font-size:12px">本人读写 · 队长只读 · 其他人不可见</span></div>
-              <div class="confirm-note" style="margin-top:6px">归档与删除都校验 bank 归属；跨 bank 的删除一律拒绝，不靠“知道 entry id”获得权限。</div>
+              <div class="confirm-note" style="margin-top:6px">归档与删除都校验 bank 归属；跨 bank 的删除一律拒绝，不靠“知道 entry id”获得权限。bank 随团队 / 成员生命周期创建，归档不删 bank；记忆正文不进事件表。</div>
             </div>
           </div>
         </div>

@@ -40,7 +40,7 @@
           <div class="modal-b">
             移除只结束这个成员实例：记忆 bank 与已提交证据都留在项目里。但这些会立刻发生：
             <ul class="imp">
-              <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>2 条待裁决转回队长，不丢；裁决人变成队长</li>
+              <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>2 条待队长裁决的任务保留，证据不丢；裁决人仍是队长</li>
               <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>0 个子成员，可以直接移除（周有 1 个子成员，要先释放周-辅）</li>
               <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>会话结束；同名重建成员后，旧 attemptId 的写入一律拒绝</li>
               <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>名册名额 -1（6 / 8）；任务不回滚，已交付的照旧</li>
@@ -107,8 +107,8 @@
               <div class="tree">
                 <div class="tr-wrap">
                   <div class="tr">
-                    <a class="av sm" href="p-role.html" title="何 · 队长">何</a><a class="nm" href="p-role.html">队长</a><span class="dchip">d0</span>
-                    <span class="meta">generation 1 · 在线 · 6 名成员</span>
+                    <span class="av sm" title="何 · 队长位置">何</span><a class="nm" href="p-teams.html">队长位置</a><span class="dchip">d0</span>
+                    <span class="meta">位置，不是角色或成员 · generation 1 · 在线 · 6 名成员</span>
                   </div>
                 </div>
 
@@ -137,7 +137,7 @@
                 <div class="tr-wrap">
                   <div class="tr d1" style="background:var(--dsh-hover);margin:0 -14px;padding-left:34px;padding-right:14px">
                     <a class="av sm" href="p-role.html" title="陈 · 审查者">陈</a><a class="nm" href="p-role.html">审查者</a><span class="dchip">d1</span>
-                    <span class="meta">2 条待裁决 · 0 个子成员</span>
+                    <span class="meta">2 条待队长裁决 · 0 个子成员</span>
                   </div>
                   <div class="menu" role="menu" aria-label="成员管理" style="top:40px;right:8px">
                     <div class="mh">陈 · 审查者 · 深度 1</div>
@@ -146,7 +146,7 @@
                     <div class="mi"><svg class="ic s" viewBox="0 0 24 24"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg>归档 <span class="muted" style="margin-left:auto;font-size:12px">先排空</span></div>
                     <div class="msep"></div>
                     <div class="mi danger"><svg class="ic s" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>移除成员</div>
-                    <div class="mh">影响面：2 条待裁决转回队长；0 个子成员；移除后不保留上下文</div>
+                    <div class="mh">影响面：2 条待队长裁决的任务保留；0 个子成员；移除后不保留上下文</div>
                   </div>
                 </div>
 
@@ -166,19 +166,19 @@
               </div>
             </div>
 
-            <div class="layer"><b>委派授权</b><span>只收窄，不放宽</span><i class="rule"></i></div>
+            <div class="layer"><b>委派授权</b><span>工具与 Skill 继承，只有写集能收窄</span><i class="rule"></i></div>
             <div class="box">
               <div class="meta-grid">
-                <span class="k">可派生</span><span class="v">是 · 仅深度 1 成员可派生</span>
-                <span class="k">允许角色</span><span class="v">实现者、审查者</span>
-                <span class="k">深度上限</span><span class="v">2 <span class="tag line">平台硬上限 2</span></span>
-                <span class="k">子成员上限</span><span class="v">每人 2 个</span>
+                <span class="k">分身</span><span class="v">同角色同版本（K1）· 只切写集（K2）· 只有一层（K3）</span>
+                <span class="k">收窄</span><span class="v">聘任与分身只能收窄写集；工具与 Skill 从定义继承</span>
+                <span class="k">深度上限</span><span class="v">2 <span class="tag line">平台硬上限</span></span>
+                <span class="k">回收</span><span class="v">本体暂停 / 归档前先回收分身（K4）</span>
               </div>
             </div>
 
             <div class="layer"><b>释放影响面</b><span>有的能直接释放，有的要先处理子成员</span><i class="rule"></i></div>
             <div class="box">
-              <div class="kv"><span class="v">陈 · 0 个子成员</span><span class="muted" style="margin-left:auto;font-size:12px">可直接归档或移除；2 条待裁决转回队长</span></div>
+              <div class="kv"><span class="v">陈 · 0 个子成员</span><span class="muted" style="margin-left:auto;font-size:12px">可直接归档或移除；2 条待队长裁决的任务保留</span></div>
               <div class="kv"><span class="v">周 · 1 个子成员（周（子））</span><span class="muted" style="margin-left:auto;font-size:12px">需先释放子成员，级联释放要二次确认</span></div>
               <div class="confirm-note" style="margin-top:6px">释放成员不删除记忆 bank 与已提交证据；成员会话只是执行载体，可以重新建会话恢复同名成员，但旧 attemptId 的写入一律拒绝。</div>
             </div>

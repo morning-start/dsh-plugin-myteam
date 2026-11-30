@@ -59,7 +59,7 @@
                 <span class="l">17 个任务</span><i class="sep"></i>
                 <span class="l">9 条依赖</span><i class="sep"></i>
                 <span class="l">3 条跨团队</span><i class="sep"></i>
-                <span class="l">1 个被阻塞</span>
+                <span class="l">2 个被阻塞</span>
                 <span class="tr">一个项目只有一张 DAG；依赖边归下游任务，跨团队只在这里协作，不写两本账</span>
               </p>
             </div>
@@ -118,7 +118,7 @@
                     <div class="l2">锁定 v0.2 对外契约基线</div>
                   </a>
                   <a class="dnode" data-n="c1" data-team="shang" data-dep="t0" href="p-task.html">
-                    <div class="l1"><span>c1</span><span class="pri">P1</span><span class="grow"></span><span class="tm">上</span><span>待规划</span></div>
+                    <div class="l1"><span>c1</span><span class="pri">P1</span><span class="grow"></span><span class="tm">上</span><span>就绪</span></div>
                     <div class="l2">发布清单逐项核对</div>
                   </a>
                 </div>
@@ -133,15 +133,15 @@
                     <div class="l1"><span>t4</span><span class="pri">P1</span><span class="grow"></span><span class="tm on">结</span><span>门禁</span></div>
                     <div class="l2">替换调用点跑通冒烟</div>
                   </a>
-                  <a class="dnode" data-n="c3" data-team="shang" data-dep="t4" href="p-task.html">
-                    <div class="l1"><span>c3</span><span class="pri">P1</span><span class="grow"></span><span class="tm">上</span><span>就绪</span></div>
+                  <a class="dnode blocked" data-n="c3" data-team="shang" data-dep="t4" href="p-task.html">
+                    <div class="l1"><span>c3</span><span class="pri">P1</span><span class="grow"></span><span class="tm">上</span><span>等 t4 未过</span></div>
                     <div class="l2">灰度窗口确认</div>
                   </a>
                 </div>
 
                 <div class="dag-col">
                   <div class="ch"><b>收口</b><span>4</span></div>
-                  <a class="dnode run" data-n="t6" data-team="jie" data-dep="t7" href="p-task.html">
+                  <a class="dnode run" data-n="t6" data-team="jie" data-dep="t2" href="p-task.html">
                     <div class="l1"><span>t6</span><span class="pri">P1</span><span class="grow"></span><span class="tm on">结</span><span>进行中</span></div>
                     <div class="l2">结算页 UI 迁移到模块包</div>
                   </a>
@@ -149,8 +149,8 @@
                     <div class="l1"><span>t3</span><span class="pri">P2</span><span class="grow"></span><span class="tm on">结</span><span>门禁</span></div>
                     <div class="l2">移除旧结算组件目录</div>
                   </a>
-                  <a class="dnode" data-n="t5" data-team="jie" data-dep="t4,t3" href="p-task.html">
-                    <div class="l1"><span>t5</span><span class="pri">P1</span><span class="grow"></span><span class="tm on">结</span><span>就绪</span></div>
+                  <a class="dnode blocked" data-n="t5" data-team="jie" data-dep="t4,t3" href="p-task.html">
+                    <div class="l1"><span>t5</span><span class="pri">P1</span><span class="grow"></span><span class="tm on">结</span><span>等 t4 / t3 未过</span></div>
                     <div class="l2">旧调用点替换与灰度开关</div>
                   </a>
                   <a class="dnode gate" data-n="c5" data-team="shang" data-dep="t6" href="p-task.html">

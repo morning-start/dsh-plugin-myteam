@@ -44,7 +44,7 @@ test('the snapshot carries the whole picture in one call, so nothing is read at 
   const snapshot = buildPanelSnapshot(populated())
 
   assert.equal(snapshot.teams.length, 1)
-  assert.deepEqual(snapshot.teams[0].captain, { sessionId: 's-cap', status: 'active' })
+  assert.deepEqual(snapshot.teams[0].captain, { sessionId: 's-cap', generation: 1, status: 'active' })
   assert.equal(snapshot.members.length, 2)
   assert.equal(snapshot.board.totals.total, 2)
   assert.equal(snapshot.commands.length, 1)

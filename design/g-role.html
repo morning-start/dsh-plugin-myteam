@@ -70,7 +70,7 @@
 </div>
 
 <div class="bar">
-  <span class="st-chip ok"><span class="dot run"></span>可发布</span>
+  <span class="st-chip ok"><span class="dot run"></span>已发布 v5</span>
   <span class="st-chip">用户维护</span>
   <span class="st-chip">v5</span>
   <span class="st-chip">hash 9f3c1a…8b2e</span>
@@ -86,29 +86,33 @@
         <div class="sec-h">角色设定<span class="n">RoleProfile</span></div>
         <div class="box" style="padding:10px 12px">
           <div class="meta-grid">
-            <span class="k">身份</span><span class="v">实现者 · 非队长 · 领域执行</span>
+            <span class="k">名称</span><span class="v">实现者</span>
             <span class="k">职责</span><span class="v">按 AC 交付代码与文档，提交可复现证据</span>
             <span class="k">长期设定</span><span class="v">先读证据再动手；不代替审查者下结论</span>
-            <span class="k">执行偏好</span><span class="v">V4.1 Flash · 兴趣词 结算、TypeScript</span>
-            <span class="k">组织授权</span><span class="v">可派生 1 层 · 每人最多 2 个子成员</span>
+            <span class="k">作用域</span><span class="v">全局 · 可复制到项目；副本独立演进</span>
+            <span class="k">分身策略</span><span class="v">由成员关系派生，不写进定义；同角色同版本、只切写集、一层（K1–K4）</span>
+            <span class="k">模型</span><span class="v">由会话 preset 决定，不在角色定义里</span>
           </div>
         </div>
       </div>
 
       <div class="sec">
-        <div class="sec-h">能力集合<span class="n">召唤时只能收窄</span><span class="r">工具 5 · SkillRef 2 · MCP 2</span></div>
+        <div class="sec-h">能力集合<span class="n">召唤时只收窄写集</span><span class="r">工具 5 · Skill 3 · 写集 3</span></div>
         <div class="box" style="padding:10px 12px">
           <div class="meta-grid">
-            <span class="k">允许</span><span class="v"><span class="kws"><span class="kw">read</span><span class="kw">write</span><span class="kw">edit</span><span class="kw">pwsh</span><span class="kw">grep</span></span></span>
-            <span class="k">禁止</span><span class="v"><span class="kws"><span class="kw">task.complete</span><span class="kw">team.disband</span></span></span>
-            <span class="k">MCP</span><span class="v"><span class="kws"><span class="kw">filesystem</span><span class="kw">git</span></span></span>
+            <span class="k">允许</span><span class="v"><span class="kws"><span class="kw mono">read</span><span class="kw mono">write</span><span class="kw mono">edit</span><span class="kw mono">pwsh</span><span class="kw mono">grep</span></span></span>
+            <span class="k">禁止</span><span class="v"><span class="kws"><span class="kw mono">task.complete</span><span class="kw mono">team.disband</span></span></span>
+            <span class="k">写集</span><span class="v"><span class="kws"><span class="kw">billing</span><span class="kw">cart</span><span class="kw">docs</span></span> <span class="cap-note">zone 名；聘任时经项目映射成路径</span></span>
+            <span class="k">读集</span><span class="v"><span class="kws"><span class="kw mono">*</span></span> <span class="cap-note">全项目只读</span></span>
           </div>
           <div style="margin-top:8px">
+            <div class="side-h">Skill</div>
             <div class="skillrow"><span class="nm">结算改造</span><span class="r">v3 · SkillRef</span></div>
             <div class="skillrow"><span class="nm">TypeScript 规范</span><span class="r">v1 · SkillRef</span></div>
+            <div class="skillrow"><span class="nm">证据提交规范</span><span class="r">v1 · SkillRef</span></div>
           </div>
         </div>
-        <p class="note">成员可以再收窄（比如去掉 write），但不能把这里没给的能力加回去。</p>
+        <p class="note">成员与分身只能收窄写集；工具与 Skill 不能在实例上增减。SkillRef 在 v1 允许为空，卡片与详情显示「未声明」，不编造内容。</p>
       </div>
 
       <div class="sec">
@@ -151,17 +155,17 @@
           <div class="kv"><span class="k">hash</span><span class="v mono-sm">9f3c1a…8b2e</span></div>
           <div class="kv"><span class="k">写入</span><span class="v">人类确认后写，记入 global-operations.jsonl</span></div>
         </div>
-        <p class="note">全局库只对外只读；编辑器里保存也只算提案。</p>
+        <p class="note">全局库只对外只读；编辑器里保存也只算提案。contentHash 由规范化 profile + capability 计算，改 meta 或 scope 不变；判断副本是否改过时必须重算。</p>
       </div>
 
       <div class="sec">
         <div class="sec-h">项目副本<span class="n">3</span></div>
         <div class="box" style="padding:8px 12px">
-          <div class="skillrow"><span class="nm">storefront</span><span class="r">v5 · 本地已改</span></div>
-          <div class="skillrow"><span class="nm">结算后台</span><span class="r">v5 · 未改</span></div>
-          <div class="skillrow"><span class="nm">发版线</span><span class="r">v4 · 落后</span></div>
+          <div class="skillrow"><span class="nm">storefront</span><span class="r">origin 9f3c · 当前 9f3c</span></div>
+          <div class="skillrow"><span class="nm">结算后台</span><span class="r">origin 9f3c · 当前 9f3c</span></div>
+          <div class="skillrow"><span class="nm">发版线</span><span class="r">origin 7a2e · 当前 9f3c</span></div>
         </div>
-        <p class="note"><a class="link" href="p-defs.html">打开项目定义副本</a> · 副本要项目里再发布一次才会更新</p>
+        <p class="note"><a class="link" href="p-defs.html">打开项目定义副本</a> · v1 只记录来源 hash 与当前 hash；三方比较 / rebase 是 v2，不自动合并。</p>
       </div>
 
       <div class="sec">
@@ -169,6 +173,7 @@
         <div class="box" style="padding:10px 12px">
           <div class="kv"><span class="k">就在用</span><span class="v">结算页模块化 · 林、周</span></div>
           <div class="kv"><span class="k">在跑</span><span class="v">t7 · Attempt #2</span></div>
+          <div class="kv"><span class="k">快照</span><span class="v">两名成员都停在 v5；定义再改也不追溯</span></div>
           <a class="link" href="p-role.html" style="display:inline-block;margin-top:6px">看成员实例 →</a>
         </div>
       </div>

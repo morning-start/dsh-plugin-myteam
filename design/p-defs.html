@@ -57,10 +57,9 @@
               <h2>项目定义<span class="scope"><b>团队视图</b> · 本地副本</span></h2>
               <p class="sub">
                 <span class="l">8 个副本</span><i class="sep"></i>
-                <span class="l">1 个有更新</span><i class="sep"></i>
-                <span class="l">1 个已分叉</span><i class="sep"></i>
-                <span class="l">1 个可发布</span>
-                <span class="tr">复制进来的定义在项目里独立演进；改全局不会改副本，改副本也不会改全局</span>
+                <span class="l">角色 3 · 工作流 3 · 蓝图 2</span><i class="sep"></i>
+                <span class="l">v1 只读来源与当前 hash</span>
+                <span class="tr">副本独立演进；改全局不改变副本，改副本也不改全局</span>
               </p>
             </div>
             <div class="hd-r">
@@ -84,36 +83,35 @@
             <div class="box">
               <div class="kws" style="gap:6px">
                 <span class="st-chip">origin 复制来源</span>
-                <span class="st-chip">baseHash 共同基准</span>
-                <span class="st-chip upd">有更新</span>
-                <span class="st-chip pub">可发布</span>
-                <span class="st-chip div">已分叉</span>
+                <span class="st-chip">contentHash 当前内容</span>
+                <span class="st-chip">被引用数</span>
+                <span class="st-chip">三方比较 v2</span>
               </div>
-              <div class="confirm-note" style="margin-top:8px">三种状态分开判断：上游变了（有更新）、本地改了（可发布）、两边都变了（已分叉）。分叉必须显式处理，不自动合并，也不隐式覆盖。</div>
+              <div class="confirm-note" style="margin-top:8px">v1 只记录来源（<span class="mono-sm">origin.initialHash</span>）、当前 <span class="mono-sm">contentHash</span> 与被引用数；上游是否变了、本地改没改、能不能发布，属于 v2 的三方比较。v1 不自动判断，也不合并。</div>
             </div>
 
             <div class="layer"><b>角色</b><span>3 个副本</span><i class="rule"></i><a class="link" href="g-roles.html">去全局角色</a></div>
             <div class="list">
               <div class="item">
                 <div class="l">
-                  <div class="t">实现者 <span class="tag line">角色</span> <span class="st-chip pub">可发布</span></div>
-                  <div class="s"><span>origin 全局 角色 v5</span><span class="mono-sm">base 9f3c1a</span><span>本地已改：工具 +pwsh</span><a class="link" href="p-approval.html">发发布请求</a><a class="link" href="g-role.html">看定义</a></div>
+                  <div class="t">实现者 <span class="tag line">角色</span> <span class="st-chip">v5</span></div>
+                  <div class="s"><span>origin 全局 角色 v5</span><span class="mono-sm">当前 9f3c1a…8b2e</span><span>被 2 工作流、2 蓝图引用</span><a class="link" href="g-role.html">看定义</a></div>
                 </div>
-                <div class="r">定义 r3</div>
+                <div class="r">v5</div>
               </div>
               <div class="item">
                 <div class="l">
-                  <div class="t">审查者 <span class="tag line">角色</span> <span class="st-chip ok">一致</span></div>
-                  <div class="s"><span>origin 全局 角色 v3</span><span class="mono-sm">base 2a71bd</span><span>本地未改</span><a class="link" href="g-role.html">看定义</a></div>
+                  <div class="t">审查者 <span class="tag line">角色</span> <span class="st-chip">v3</span></div>
+                  <div class="s"><span>origin 全局 角色 v3</span><span class="mono-sm">当前 2a71bd…6e04</span><span>被 2 工作流、2 蓝图引用</span><a class="link" href="g-role.html">看定义</a></div>
                 </div>
-                <div class="r">定义 r1</div>
+                <div class="r">v3</div>
               </div>
               <div class="item">
                 <div class="l">
-                  <div class="t">api-reviewer <span class="tag line">角色</span> <span class="st-chip ok">一致</span></div>
-                  <div class="s"><span>origin 插件贡献 v1（只读来源）</span><span>本地未改</span><a class="link" href="g-role.html">看定义</a></div>
+                  <div class="t">api-reviewer <span class="tag line">角色</span> <span class="st-chip">v1</span></div>
+                  <div class="s"><span>origin 插件贡献 v1（只读来源）</span><span class="mono-sm">当前 7c02…a91d</span><span>被 1 工作流引用</span><a class="link" href="g-role.html">看定义</a></div>
                 </div>
-                <div class="r">定义 r1</div>
+                <div class="r">v1</div>
               </div>
             </div>
 
@@ -121,24 +119,24 @@
             <div class="list">
               <div class="item">
                 <div class="l">
-                  <div class="t">结算单点审查 <span class="tag line">工作流</span> <span class="st-chip upd">有更新</span></div>
-                  <div class="s"><span>origin 全局 工作流 v2</span><span>上游 v3 已发布</span><a class="link" href="p-runs.html">查看上游差异</a><span class="muted">采用后只影响之后创建的 Run</span></div>
+                  <div class="t">结算单点审查 <span class="tag line">工作流</span> <span class="st-chip">v2</span></div>
+                  <div class="s"><span>origin 全局 工作流 v2</span><span class="mono-sm">当前 5d81…f2a0</span><span>被 1 蓝图引用</span><a class="link" href="g-workflow.html">看定义</a></div>
                 </div>
-                <div class="r">定义 r2</div>
+                <div class="r">v2</div>
               </div>
               <div class="item">
                 <div class="l">
-                  <div class="t">发版检查 <span class="tag line">工作流</span> <span class="st-chip ok">一致</span></div>
-                  <div class="s"><span>origin 全局 工作流 v3</span><span>本地未改</span></div>
+                  <div class="t">发版检查 <span class="tag line">工作流</span> <span class="st-chip">v3</span></div>
+                  <div class="s"><span>origin 全局 工作流 v3</span><span class="mono-sm">当前 8e2a…c7b1</span><span>被 2 蓝图引用</span><a class="link" href="g-workflow.html">看定义</a></div>
                 </div>
-                <div class="r">定义 r1</div>
+                <div class="r">v3</div>
               </div>
               <div class="item">
                 <div class="l">
-                  <div class="t">文档小队流程 <span class="tag line">工作流</span> <span class="st-chip ok">一致</span></div>
-                  <div class="s"><span>origin 全局 工作流 v1</span><span>本地未改</span></div>
+                  <div class="t">文档小队流程 <span class="tag line">工作流</span> <span class="st-chip">v1</span></div>
+                  <div class="s"><span>origin 全局 工作流 v1</span><span class="mono-sm">当前 1b77…3d9e</span><span>未被引用</span><a class="link" href="g-workflow.html">看定义</a></div>
                 </div>
-                <div class="r">定义 r1</div>
+                <div class="r">v1</div>
               </div>
             </div>
 
@@ -146,21 +144,21 @@
             <div class="list">
               <div class="item">
                 <div class="l">
-                  <div class="t">结算改造三人组 <span class="tag line">蓝图</span> <span class="st-chip div">已分叉</span></div>
-                  <div class="s"><span>origin 全局 蓝图 v3</span><span>本地已改（队形 +1 实现者）</span><span>上游也改了（默认门禁）</span><a class="link" href="p-approval.html">三方比较</a></div>
+                  <div class="t">结算改造三人组 <span class="tag line">蓝图</span> <span class="st-chip">v3</span></div>
+                  <div class="s"><span>origin 全局 蓝图 v3</span><span class="mono-sm">当前 4c09…8e2f</span><span>被 2 个项目团队使用</span><a class="link" href="g-blueprint.html">看队形</a></div>
                 </div>
-                <div class="r">定义 r4</div>
+                <div class="r">v3</div>
               </div>
               <div class="item">
                 <div class="l">
-                  <div class="t">发版检查小队 <span class="tag line">蓝图</span> <span class="st-chip ok">一致</span></div>
-                  <div class="s"><span>origin 插件贡献 v2（只读来源）</span><span>本地未改</span></div>
+                  <div class="t">发版检查小队 <span class="tag line">蓝图</span> <span class="st-chip">v2</span></div>
+                  <div class="s"><span>origin 插件贡献 v2（只读来源）</span><span class="mono-sm">当前 6a10…b4c8</span><span>被 1 个项目团队使用</span><a class="link" href="g-blueprint.html">看队形</a></div>
                 </div>
-                <div class="r">定义 r1</div>
+                <div class="r">v2</div>
               </div>
             </div>
 
-            <div class="confirm-note" style="margin-top:12px">这里只列有差异或值得处理的副本；其余与全局一致的副本可在对应全局页查看。项目定义只影响之后创建的团队、成员与 Run，既有实例需要显式 rebase。</div>
+            <div class="confirm-note" style="margin-top:12px">这里只列副本；v1 不做「有更新 / 可发布 / 已分叉」的三态判断，也不自动 rebase。项目定义只影响之后创建的团队、成员与 Run；既有实例要等 v2 的显式 rebase。</div>
           </div>
         </div>
       </div>

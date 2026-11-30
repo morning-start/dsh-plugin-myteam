@@ -78,6 +78,56 @@ export function buildPanelSnapshot(projection, options = {}) {
     }
   }
 
+  const board = buildBoard(projection)
+
+  // 角色定义在**文件**里（D18），投影里只有 `roleId` + 快照 hash。
+  // 卡片要显示职责 / 工具 / Skill，所以由调用方把定义读好传进来（`options.roles`）；
+  // 读不到就是 `null`——卡片照实写"定义未读到"，不拿示例内容填空。
+  const roles = options.roles ?? null
+  /** @param {string} roleId */
+  const roleOf = (roleId) => {
+    if (!roles) return null
+    const role = typeof roles.get === 'function' ? roles.get(roleId) : roles[roleId]
+    if (!role) return null
+    const capability = role.capability ?? {}
+    const profile = role.profile ?? {}
+    return {
+      id: role.id ?? roleId,
+      name: profile.name ?? roleId,
+      purpose: profile.purpose ?? '',
+      allow: [...(capability.toolPolicy?.allow ?? [])],
+      deny: [...(capability.toolPolicy?.deny ?? [])],
+      skills: [...(capability.skills ?? [])],
+      writeZones: [...(capability.writeZones ?? [])],
+    }
+  }
+
+  const allMembers = rows('member')
+  const parentOf = new Map(
+    allMembers
+      .filter((record) => record.state === ENTITY_STATE.OK)
+      .map((record) => [record.id, record.data.parentId ?? null]),
+  )
+  const childCount = new Map()
+  for (const parentId of parentOf.values()) {
+    if (typeof parentId === 'string') childCount.set(parentId, (childCount.get(parentId) ?? 0) + 1)
+  }
+  /** 深度从 1 起算；断链就停（不猜父子关系，M 系列里 parentId 是唯一的来源）。 */
+  const depthOf = (id) => {
+    let depth = 1
+    let cursor = parentOf.get(id) ?? null
+    while (typeof cursor === 'string' && depth < 32) {
+      depth += 1
+      cursor = parentOf.get(cursor) ?? null
+    }
+    return depth
+  }
+  /** 一人在做什么：拿他自己名下**最先出现**的那个任务（= 最近被他接手的）。 */
+  const doingOf = new Map()
+  for (const card of board.tasks ?? []) {
+    if (card.assignee && !doingOf.has(card.assignee)) doingOf.set(card.assignee, card)
+  }
+
   const teams = rows('team')
     .filter((record) => record.state === ENTITY_STATE.OK)
     .map((record) => ({
@@ -85,7 +135,11 @@ export function buildPanelSnapshot(projection, options = {}) {
       name: record.data.name,
       goal: record.data.goal,
       status: record.data.status,
-      captain: { sessionId: record.data.captain?.sessionId ?? null, status: record.data.captain?.status ?? null },
+      captain: {
+        sessionId: record.data.captain?.sessionId ?? null,
+        generation: record.data.captain?.generation ?? null,
+        status: record.data.captain?.status ?? null,
+      },
     }))
 
   const members = rows('member')
@@ -94,6 +148,7 @@ export function buildPanelSnapshot(projection, options = {}) {
       id: record.id,
       teamId: record.data.teamId,
       roleId: record.data.roleId,
+      roleHash: record.data.roleHash ?? null,
       instanceName: record.data.instanceName,
       status: record.data.status,
       readOnly: (record.data.writeSet?.patterns ?? []).length === 0,
@@ -102,6 +157,15 @@ export function buildPanelSnapshot(projection, options = {}) {
       hasSession: Boolean(record.data.sessionRef),
       // 违规计数是**提示**：真正的判据是完成时的事后核（F16）
       violations: record.data.violations ?? 0,
+      // 卡片要的几项（全部来自已有事实，没有一样是估的）
+      generation: record.data.sessionRef?.generation ?? null,
+      depth: depthOf(record.id),
+      children: childCount.get(record.id) ?? 0,
+      doing: (() => {
+        const card = doingOf.get(record.id)
+        return card ? { id: card.id, title: card.title, status: card.status } : null
+      })(),
+      role: roleOf(record.data.roleId),
     }))
 
   const commands = rows('command')
@@ -116,8 +180,6 @@ export function buildPanelSnapshot(projection, options = {}) {
       view: commandView(record, projection, options.now),
       expiresAt: record.data.expiresAt ?? null,
     }))
-
-  const board = buildBoard(projection)
 
   return {
     // 轮询用它判断"变了没有"（D31）

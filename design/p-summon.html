@@ -67,8 +67,8 @@
       <span class="l">结算页模块化</span><i class="sep"></i>
       <span class="l">名额 6 / 8</span><i class="sep"></i>
       <span class="l">深度上限 2</span><i class="sep"></i>
-      <span class="l">可派生角色 2</span>
-      <span class="tr">只有队长能召唤；成员能力只会比角色定义更窄，不会更宽</span>
+      <span class="l">可召唤角色 4</span>
+      <span class="tr">只有队长能聘任；写集只能比定义更窄，工具与 Skill 原样继承</span>
     </p>
   </div>
   <div class="hd-r">
@@ -94,26 +94,35 @@
         <div style="display:flex;flex-direction:column;gap:8px">
           <div class="pick on">
             <span class="radio"></span>
-            <div style="min-width:0">
+            <div>
               <div class="t">实现者 <span class="tag line">用户</span> <span class="st-chip">v5</span></div>
-              <div class="d">按 AC 交付代码与文档，提交可复现证据；不带 write 之外的系统工具。</div>
-              <div class="chips"><span class="kw">工具 5</span><span class="kw">SkillRef 2</span><span class="kw">MCP 2</span></div>
+              <div class="d">按验收标准交付代码与文档，并提交可复现的证据；先读证据再动手，不代替审查者下结论。</div>
+              <div class="cap">
+                <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">write</span><span class="cap-more" title="另有 3 个：edit、pwsh、grep">…</span></span></div>
+                <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="kw">结算改造 v3</span><span class="kw">TypeScript 规范 v1</span><span class="cap-more" title="另有 1 个：证据提交规范 v1">…</span></span></div>
+              </div>
             </div>
           </div>
           <div class="pick">
             <span class="radio"></span>
-            <div style="min-width:0">
+            <div>
               <div class="t">审查者 <span class="tag line">用户</span> <span class="st-chip">v3</span></div>
-              <div class="d">只读代码与证据，给出门禁结论；不能改被审的文件。</div>
-              <div class="chips"><span class="kw">工具 3</span><span class="kw">SkillRef 2</span><span class="kw">MCP 1</span></div>
+              <div class="d">只读代码与证据，给出门禁结论；不修改被审文件，也不替成员补证据。</div>
+              <div class="cap">
+                <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">grep</span><span class="cap-more" title="另有 1 个：glob">…</span></span></div>
+                <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="kw">代码审查 v2</span></span></div>
+              </div>
             </div>
           </div>
           <div class="pick">
             <span class="radio"></span>
-            <div style="min-width:0">
+            <div>
               <div class="t">需求验证 <span class="tag line">用户</span> <span class="st-chip">v2</span></div>
-              <div class="d">逐条核对 AC 与证据，缺证据的条目不判通过。</div>
-              <div class="chips"><span class="kw">工具 3</span><span class="kw">SkillRef 2</span></div>
+              <div class="d">逐条核对 AC 与证据；缺证据的条目不判通过，需要人工读的条目单列出来。</div>
+              <div class="cap">
+                <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">grep</span><span class="cap-more" title="另有 1 个：glob">…</span></span></div>
+                <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="kw">AC 核对 v1</span></span></div>
+              </div>
             </div>
           </div>
         </div>
@@ -131,17 +140,23 @@
       </div>
 
       <div class="sec">
-        <div class="sec-h">能力收窄<span class="n">只能在定义的基础上往下减</span><span class="r">定义 工具 5 · MCP 2 · SkillRef 2</span></div>
+        <div class="sec-h">能力收窄<span class="n">工具与 Skill 继承；只收窄写集</span><span class="r">定义 工具 5 · Skill 3 · 3 个 zone</span></div>
         <div class="box" style="padding:10px 12px">
           <div class="meta-grid">
-            <span class="k">工具</span><span class="v"><span class="kws"><span class="kw">read</span><span class="kw">write</span><span class="kw">edit</span><span class="kw">pwsh</span><span class="kw">grep</span></span></span>
-            <span class="k">收紧一项</span><span class="v"><button class="btn" type="button">去掉 write</button> <span class="muted" style="font-size:12px">成员就不能改文件，只能读与执行</span></span>
-            <span class="k">MCP</span><span class="v"><span class="kws"><span class="kw">filesystem</span><span class="kw">git</span></span></span>
-            <span class="k">SkillRef</span><span class="v"><span class="kws"><span class="kw">结算改造 v3</span><span class="kw">TypeScript 规范 v1</span></span></span>
-            <span class="k">模型</span><span class="v">V4.1 Flash <span class="tag line">继承定义</span></span>
+            <span class="k">工具</span><span class="v"><span class="kws"><span class="kw mono">read</span><span class="kw mono">write</span><span class="kw mono">edit</span><span class="kw mono">pwsh</span><span class="kw mono">grep</span></span> <span class="cap-note">继承定义，不能增减</span></span>
+            <span class="k">Skill</span><span class="v"><span class="kws"><span class="kw">结算改造 v3</span><span class="kw">TypeScript 规范 v1</span><span class="kw">证据提交规范 v1</span></span> <span class="cap-note">继承定义，不能增减</span></span>
+            <span class="k">写集</span><span class="v">
+              <div class="zone-grid">
+                <label class="zone taken"><input type="checkbox" disabled> billing <span class="who">林已占</span></label>
+                <label class="zone taken"><input type="checkbox" disabled> cart <span class="who">周已占</span></label>
+                <label class="zone on"><input type="checkbox" checked> docs <span class="who">空闲</span></label>
+              </div>
+              <div class="note" style="margin-top:6px">有效写集 <span class="mono-sm">docs/**</span>（1 条）；zone 名在项目里映射成路径。</div>
+            </span>
+            <span class="k">模型</span><span class="v">由会话 preset 决定，不在角色定义里</span>
           </div>
         </div>
-        <p class="note">加不回去：定义里没有的能力，这一屏给不了；要加得先改定义并发布。</p>
+        <p class="note">同团队活跃成员的写集两两不相交（M1）；同 zone 再聘任会被 <span class="mono-sm">WRITE_SET_CONFLICT</span> 拒绝。工具与 Skill 加不回去，也不能在这里删。</p>
       </div>
 
       <div class="sec">
@@ -156,9 +171,10 @@
         <div class="act-card">
           <ul class="imp">
             <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>名册 +1（6 → 7 / 8），深度 d1</li>
-            <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>新建一个会话，等宿主绑定后在线</li>
-            <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>写 <span class="mono-sm">member.spawned</span> 事件，并建同名记忆库</li>
-            <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>预算按团队配置继承，不单独设上限</li>
+            <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>写集 <span class="mono-sm">docs/**</span>，与林、周不相交</li>
+            <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>新建一个会话；会话只是执行载体，释放后成员与记忆还在</li>
+            <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>写 <span class="mono-sm">member.appointed</span> 事件，写集固化快照（M5）</li>
+            <li><svg class="ic s" viewBox="0 0 24 24"><path d="M12 3l9 16H3z"/><path d="M12 9v4M12 16v.5"/></svg>并发名额按团队配置（3 / 硬上限 4），超过排队</li>
           </ul>
         </div>
       </div>
@@ -166,9 +182,10 @@
       <div class="sec">
         <div class="sec-h">会被拦下</div>
         <div class="box" style="padding:8px 12px">
-          <div class="kv"><span class="k">角色</span><span class="v">队长角色不能召唤</span></div>
-          <div class="kv"><span class="k">深度</span><span class="v">超过 2 不允许</span></div>
-          <div class="kv"><span class="k">能力</span><span class="v">定义里没有的工具加不进来</span></div>
+          <div class="kv"><span class="k">队长</span><span class="v">队长是位置，不是可召唤的角色</span></div>
+          <div class="kv"><span class="k">深度</span><span class="v">分身只有一层（K3）；深度 2 封顶</span></div>
+          <div class="kv"><span class="k">写集</span><span class="v">与团队内活跃成员相交 → <span class="mono-sm">WRITE_SET_CONFLICT</span></span></div>
+          <div class="kv"><span class="k">能力</span><span class="v">工具与 Skill 只能继承；写集只能收窄</span></div>
         </div>
       </div>
 

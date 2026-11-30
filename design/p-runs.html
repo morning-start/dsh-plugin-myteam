@@ -57,9 +57,9 @@
               <h2>工作流运行<span class="scope"><b>团队视图</b> · WorkflowRun</span></h2>
               <p class="sub">
                 <span class="l">2 个 Run</span><i class="sep"></i>
-                <span class="l">1 个进行中 · 1 个未开始</span><i class="sep"></i>
+                <span class="l">1 个进行中 · 1 个计划中</span><i class="sep"></i>
                 <span class="l">复用同一张任务 DAG</span>
-                <span class="tr">Run 只属于项目：记定义 revision、完成条件、任务映射与变更历史，不复制任务状态</span>
+                <span class="tr">Run 是项目实例：快照定义 hash、完成条件与任务映射</span>
               </p>
             </div>
             <div class="hd-r">
@@ -72,7 +72,7 @@
             <div class="seg">
               <a href="p-runs.html" class="on">全部 2</a>
               <a href="p-runs.html">进行中 1</a>
-              <a href="p-runs.html">未开始 1</a>
+              <a href="p-runs.html">计划中 1</a>
             </div>
             <span class="grow"></span>
             <span class="muted" style="font-size:12px">一个任务最多属于一个 Run；跨 Run 用项目依赖协作</span>
@@ -85,7 +85,7 @@
                 <div class="s"><span>定义 结算单点审查 v2</span><span>12 个任务</span><span>09-20 创建</span></div>
               </a>
               <a class="md-item" href="p-runs.html">
-                <div class="t">发版检查 Run 1<span class="tag line">未开始</span><span class="st-chip" style="margin-left:auto">0 / 5</span></div>
+                <div class="t">发版检查 Run 1<span class="tag line">计划中</span><span class="st-chip" style="margin-left:auto">0 / 5</span></div>
                 <div class="s"><span>定义 发版检查 v3</span><span>5 个任务</span><span>等计划批准</span></div>
               </a>
             </div>
@@ -98,7 +98,7 @@
                 <span class="grow"></span>
                 <button class="btn">调整</button>
               </div>
-              <p class="md-sub"><span class="mono-sm">run-a1</span> · 定义 结算单点审查 v2 · 创建于 09-20 09:30</p>
+              <p class="md-sub"><span class="mono-sm">run-a1</span> · 定义 结算单点审查 v2 · <span class="mono-sm">5d81…f2a0</span> · 创建于 09-20 09:30</p>
 
               <div class="sec" style="margin-top:14px">
                 <div class="sec-h">完成条件<span class="n">completionRevision 2</span></div>
@@ -123,17 +123,18 @@
               <div class="sec">
                 <div class="sec-h">变更历史</div>
                 <div class="tl">
-                  <div class="it"><b>projectSeq 1,281</b> · 新增 1 个任务 t8，完成条件 revision 2</div>
-                  <div class="it"><b>projectSeq 1,244</b> · 重接依赖 t7 → t6</div>
-                  <div class="it"><b>projectSeq 1,203</b> · 实例化自 结算单点审查 v2</div>
+                  <div class="it"><b>09-20 14:36</b> · run.updated · 新增 1 个任务 t8，completionRevision 2</div>
+                  <div class="it"><b>09-20 14:02</b> · run.updated · 重接依赖 t7 → t6</div>
+                  <div class="it"><b>09-20 09:35</b> · run.started · 人类批准计划</div>
+                  <div class="it"><b>09-20 09:30</b> · run.created · 实例化自 结算单点审查 v2（planned）</div>
                 </div>
               </div>
 
               <div class="sec">
                 <div class="sec-h">存储</div>
                 <div class="meta-grid">
-                  <span class="k">Run</span><span class="v mono-sm">run-a1 · 定义 revision 2</span>
-                  <span class="k">任务</span><span class="v">12 个 taskId，全部在项目事件里</span>
+                  <span class="k">Run</span><span class="v mono-sm">run-a1 · 定义 revision 2 · hash 5d81…f2a0</span>
+                  <span class="k">任务</span><span class="v">12 个 taskId，全部在项目事件里；taskMap 是唯一归属</span>
                   <span class="k">回写</span><span class="v">动态调整只改本 Run 与项目 DAG，不回写定义</span>
                 </div>
               </div>

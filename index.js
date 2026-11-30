@@ -151,7 +151,26 @@ export async function apply(ctx, config) {
           if (!refreshed?.ok) {
             return { kind: 'error', text: `折投影失败：${refreshed?.error?.message ?? 'unknown'}` }
           }
-          return handlePanelRequest(rt.projection, invocation.rawInput, { now: clock.now() })
+          // 卡片要显示职责 / 工具 / Skill，这些在**角色定义文件**里（D18），投影里没有。
+          // 读不到就传 `null`：面板照实写"定义未读到"，不拿示例内容填空。
+          const roles = new Map()
+          try {
+            const sessionId = invocation?.agent?.id ?? invocation?.agentId ?? null
+            const root = typeof sessionId === 'string' ? await rootOf(sessionId) : null
+            const repository = root ? rt.rolesFor(root) : null
+            if (repository) {
+              const ids = await repository.list()
+              if (ids?.ok) {
+                for (const id of ids.value) {
+                  const one = await repository.read(id)
+                  if (one?.ok) roles.set(id, one.value)
+                }
+              }
+            }
+          } catch {
+            /* 定义读不到不是面板的失败：卡片会写"定义未读到" */
+          }
+          return handlePanelRequest(rt.projection, invocation.rawInput, { now: clock.now(), roles })
         },
       }),
     'myteam/panel-command',

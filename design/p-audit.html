@@ -57,9 +57,9 @@
               <h2>审计<span class="scope"><b>团队视图</b> · 只读</span></h2>
               <p class="sub">
                 <span class="l">1,284 条事件</span><i class="sep"></i>
-                <span class="l">57 个批次</span><i class="sep"></i>
-                <span class="l">projectSeq 全序</span>
-                <span class="tr">事件只追加不修改；写操作都发生在用例里，这里只读</span>
+                <span class="l">6 类实体</span><i class="sep"></i>
+                <span class="l">按 orderKey 全序</span>
+                <span class="tr">事件只追加不修改；没有批次，也没有批次 hash</span>
               </p>
             </div>
             <div class="hd-r">
@@ -70,9 +70,10 @@
 
           <div class="bar">
             <div class="seg">
-              <a href="p-audit.html" class="on">按批次 57</a>
+              <a href="p-audit.html" class="on">按时间 · 全部 1,284</a>
               <a href="p-audit.html">按任务</a>
               <a href="p-audit.html">按团队</a>
+              <a href="p-audit.html">按主体</a>
             </div>
             <span class="grow"></span>
             <label class="field w"><svg class="ic s" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input placeholder="搜索事件、任务号、成员" aria-label="搜索事件"></label>
@@ -80,32 +81,45 @@
           </div>
 
           <div class="body pad">
-            <div class="layer"><b>批次 57</b><span>projectSeq 1,278–1,284 · 7 条 · hash <span class="mono-sm">4f2a…</span></span><i class="rule"></i><span class="muted" style="font-size:12px">09-20 14:36</span></div>
-            <div class="box" style="padding:2px 14px">
-              <div class="ev"><span class="tm">1,284</span><div class="tx"><b>gate.result</b><span class="m"> · t7 · 命令验证 · 通过 · 林</span></div></div>
-              <div class="ev"><span class="tm">1,283</span><div class="tx"><b>evidence.submitted</b><span class="m"> · t7 · 2 条命令证据 · 林</span></div></div>
-              <div class="ev"><span class="tm">1,282</span><div class="tx"><b>attempt.progress</b><span class="m"> · t6 · 迁移 14 个文件 · 周</span></div></div>
-              <div class="ev"><span class="tm">1,281</span><div class="tx"><b>run.updated</b><span class="m"> · 结算改造 Run 1 · 新增 1 个任务 · completionRevision 2</span></div></div>
-              <div class="ev"><span class="tm">1,280</span><div class="tx"><b>effect.completed</b><span class="m"> · spawn 陈 · 外部会话已就绪</span></div></div>
-              <div class="ev"><span class="tm">1,279</span><div class="tx"><b>effect.requested</b><span class="m"> · spawn 陈 · 幂等键 eff-9c21</span></div></div>
-              <div class="ev" style="border-bottom:0"><span class="tm">1,278</span><div class="tx"><b>task.reassigned</b><span class="m"> · t6 · 由 林 重派给 周 · 队长</span></div></div>
+            <div class="layer"><b>最近 7 条</b><span>09-20 14:36 之后 · orderKey 排序</span><i class="rule"></i><span class="muted" style="font-size:12px">只读</span></div>
+            <div class="audit">
+              <div class="audit-row h"><span>时间</span><span>实体</span><span>类型</span><span>主体</span><span>幂等键</span></div>
+              <div class="audit-row"><span class="tm">14:36</span><span class="ent">task t4</span><span class="ty"><b>task.verdict</b></span><span class="who">队长</span><span class="key">task__t4__12</span></div>
+              <div class="audit-row"><span class="tm">14:35</span><span class="ent">evidence e7</span><span class="ty"><b>evidence.recorded</b></span><span class="who">林</span><span class="key">evidence__e7__1</span></div>
+              <div class="audit-row"><span class="tm">14:34</span><span class="ent">command c9</span><span class="ty"><b>command.reported</b></span><span class="who">周</span><span class="key">command__c9__1</span></div>
+              <div class="audit-row"><span class="tm">14:33</span><span class="ent">task t6</span><span class="ty"><b>task.submitted</b></span><span class="who">周</span><span class="key">task__t6__4</span></div>
+              <div class="audit-row"><span class="tm">14:32</span><span class="ent">member mem-59d8</span><span class="ty"><b>member.appointed</b></span><span class="who">队长</span><span class="key">member__mem-59d8__1</span></div>
+              <div class="audit-row"><span class="tm">14:31</span><span class="ent">task t9</span><span class="ty"><b>task.created</b></span><span class="who">队长</span><span class="key">task__t9__1</span></div>
+              <div class="audit-row"><span class="tm">14:30</span><span class="ent">member mem-77c1</span><span class="ty"><b>member.paused</b></span><span class="who">队长</span><span class="key">member__mem-77c1__1</span></div>
             </div>
 
-            <div class="layer"><b>批次 56</b><span>projectSeq 1,271–1,277 · 7 条 · hash <span class="mono-sm">b813…</span></span><i class="rule"></i><span class="muted" style="font-size:12px">09-20 14:02</span></div>
-            <div class="box" style="padding:2px 14px">
-              <div class="ev"><span class="tm">1,277</span><div class="tx"><b>attempt.started</b><span class="m"> · t7 · Attempt #2 · gen 2 · 林</span></div></div>
-              <div class="ev"><span class="tm">1,276</span><div class="tx"><b>attempt.revoked</b><span class="m"> · t7 · 原因 超时 · 旧 attemptId 后续写入一律拒绝</span></div></div>
-              <div class="ev"><span class="tm">1,275</span><div class="tx"><b>gate.result</b><span class="m"> · t4 · 命令验证 · 失败（exit 1）· 陈</span></div></div>
-              <div class="ev" style="border-bottom:0"><span class="tm">1,271</span><div class="tx"><b>knowledge.proposed</b><span class="m"> · 「结算模块以服务层为界」· 队长</span></div></div>
+            <div class="layer"><b>更早</b><span>同一实体的先后看 revision；跨实体看 orderKey</span><i class="rule"></i><span class="muted" style="font-size:12px">09-20 14:02</span></div>
+            <div class="audit">
+              <div class="audit-row"><span class="tm">14:02</span><span class="ent">task t7</span><span class="ty"><b>task.assigned</b></span><span class="who">队长</span><span class="key">task__t7__3</span></div>
+              <div class="audit-row"><span class="tm">14:01</span><span class="ent">command c8</span><span class="ty"><b>command.reported</b></span><span class="who">林</span><span class="key">command__c8__1</span></div>
+              <div class="audit-row"><span class="tm">13:58</span><span class="ent">task t4</span><span class="ty"><b>task.verdict</b></span><span class="who">队长</span><span class="key">task__t4__11</span></div>
+              <div class="audit-row"><span class="tm">13:40</span><span class="ent">member mem-59d8</span><span class="ty"><b>member.rebound</b></span><span class="who">队长</span><span class="key">member__mem-59d8__2</span></div>
+              <div class="audit-row"><span class="tm">13:30</span><span class="ent">task t7</span><span class="ty"><b>task.revoked</b></span><span class="who">队长</span><span class="key">task__t7__2</span></div>
+              <div class="audit-row"><span class="tm">13:22</span><span class="ent">evidence e5</span><span class="ty"><b>evidence.recorded</b></span><span class="who">周</span><span class="key">evidence__e5__1</span></div>
             </div>
 
-            <div class="layer"><b>Effect 状态</b><span>请求 ≠ 受理 ≠ 完成</span><i class="rule"></i></div>
+            <div class="layer"><b>字段</b><span>这五列就是审计的全部</span><i class="rule"></i></div>
             <div class="box">
-              <div class="kv"><span class="st-chip">requested</span><span class="v">事件已 durable，准备执行</span></div>
-              <div class="kv"><span class="st-chip">accepted</span><span class="v">外部系统已受理，例如拿到消息 id</span></div>
-              <div class="kv"><span class="st-chip ok">completed</span><span class="v">外部动作已产生可核验结果</span></div>
-              <div class="confirm-note" style="margin-top:6px">消息 sent 不代表 consumed；子代理会话存在不代表 Effect 已完成；任务完成不能只看成员一句文本声明。</div>
+              <div class="kv"><span class="k">时间</span><span class="v">事件写入时间；同实体的先后看 revision，不靠时间戳（E4）</span></div>
+              <div class="kv"><span class="k">实体</span><span class="v">kind + id；id 限 kebab-case，key 用双下划线拼装</span></div>
+              <div class="kv"><span class="k">类型</span><span class="v">事件目录里登记过的类型；未登记的 fold 直接拒（UNKNOWN_EVENT）</span></div>
+              <div class="kv"><span class="k">主体</span><span class="v">human / captain / member，由会话绑定解析，不接受参数构造（C6）</span></div>
+              <div class="kv"><span class="k">幂等键</span><span class="v">kind__id__revision；重复写同一个 key 只算一次（E1）</span></div>
             </div>
+            <div class="layer"><b>Effect 回执</b><span>外部副作用 · 不是事件</span><i class="rule"></i><span class="muted" style="font-size:12px">只读</span></div>
+            <div class="audit">
+              <div class="audit-row effect h"><span>时间</span><span>类型</span><span>目标</span><span>状态</span><span>requestKey</span></div>
+              <div class="audit-row effect"><span class="tm">14:36</span><span class="ent">spawn</span><span class="ty">member mem-59d8</span><span><span class="st-chip ok">completed</span></span><span class="key">member__mem-59d8__1</span></div>
+              <div class="audit-row effect"><span class="tm">14:35</span><span class="ent">send</span><span class="ty">member mem-59d8 · session 7c1f</span><span><span class="st-chip">accepted</span></span><span class="key">command__c9__1</span></div>
+              <div class="audit-row effect"><span class="tm">14:33</span><span class="ent">interrupt</span><span class="ty">member mem-77c1</span><span><span class="st-chip div">failed</span></span><span class="key">task__t7__2</span></div>
+            </div>
+            <div class="confirm-note" style="margin-top:8px">Effect 回执在独立回执表，`requestKey` 幂等；状态只走 requested → accepted / failed、accepted → completed / failed。它不改 Task / Member 状态，也不写 `effect.*` 事件。</div>
+            <div class="confirm-note" style="margin-top:8px">没有「批次」概念，也没有批次 hash；跨实体用 orderKey，实体内部用 revision。审计只读事件，不改投影。</div>
           </div>
         </div>
       </div>

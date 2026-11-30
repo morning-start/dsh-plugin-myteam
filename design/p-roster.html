@@ -57,10 +57,10 @@
     <h2>storefront<span class="scope"><b>团队视图</b> · 名册</span></h2>
     <p class="sub">
       <span class="l">结算页模块化</span><i class="sep"></i>
-      <span class="l">6 名成员 + 1 名子成员</span><i class="sep"></i>
-      <span class="l">1 名队长</span><i class="sep"></i>
+      <span class="l">6 名成员（含 1 名子成员）</span><i class="sep"></i>
+      <span class="l">队长位置 1</span><i class="sep"></i>
       <span class="l">深度上限 2</span>
-      <span class="tr">一张卡一个角色实例；点卡片看它在做什么、能力和组织关系</span>
+      <span class="tr">工具与 Skill 取快照；写集只能收窄</span>
     </p>
   </div>
   <div class="hd-r">
@@ -76,97 +76,128 @@
     <a href="p-teams.html">成员列表</a>
   </div>
   <span class="grow"></span>
-  <span class="muted" style="font-size:12px">深度 0–2 · 子成员受硬上限 · 移除/归档走两段确认</span>
+  <span class="muted" style="font-size:12px">深度 0–2 · 子成员是分身（K1–K4）· 移除/归档走两段确认</span>
 </div>
 
 <div class="body pad">
-  <div class="layer"><b>名册</b><span>7 个 · 队长在前，子成员排在父亲后面</span><i class="rule"></i><a class="link" href="p-roster-tree.html">看结构</a></div>
+  <div class="layer"><b>名册</b><span>6 个 · 队长位置在卡上方；子成员排在父亲后面</span><i class="rule"></i><a class="link" href="p-roster-tree.html">看结构</a></div>
+
+  <div class="captain-band">
+    <span class="av sm" title="何 · 队长位置">何</span>
+    <div class="cb-l">
+      <b>队长位置 · 何</b>
+      <span>不是 RoleDefinition，也不是成员；能力来自队长 preset · 会话 7c1f · generation 1</span>
+    </div>
+    <span class="st-chip ok"><span class="dot run"></span>在线</span>
+    <span class="muted" style="font-size:12px">主持 Run 1 · 分配任务</span>
+    <a class="link" href="p-teams.html">在团队里看任期 →</a>
+  </div>
 
   <div class="grid c3">
-    <a class="rcard" href="p-role.html">
-      <div class="rcard-h">
-        <span class="av sm" title="何 · 队长">何</span><span class="nm">队长</span><span class="dchip">d0</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
-      </div>
-      <div class="doing"><span class="dot run"></span><span class="nm">主持 Run 1 · 分配任务</span><span class="tk">gen 1</span></div>
-      <div class="kws"><span class="kw">队长</span><span class="kw">协调</span><span class="kw">V4.1 Flash</span></div>
-      <div class="rcard-foot"><span>6 名成员</span><span>1 个在跑</span><span class="go">查看<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
-    </a>
-
-    <a class="rcard" href="p-role.html">
+    <a class="rcard mem" href="p-role.html" aria-label="林 · 实现者，深度 1">
       <div class="rcard-h">
         <span class="av sm" title="林 · 实现者">林</span><span class="nm">实现者</span><span class="dchip">d1</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+        <span class="r"><span class="st-chip">快照 v5</span></span>
       </div>
       <div class="doing"><span class="dot run"></span><span class="nm">t7 · 替换调用点跑通冒烟</span><span class="tk">#2</span></div>
-      <div class="kws"><span class="kw">TypeScript</span><span class="kw">结算改造 v3</span><span class="kw">+pwsh</span></div>
-      <div class="rcard-foot"><span>0 子成员</span><span>gen 2</span><span class="go">查看<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
+      <p class="purpose">按验收标准交付代码与文档，并提交可复现的证据；先读证据再动手，不代替审查者下结论。</p>
+      <div class="cap">
+        <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">write</span><span class="cap-more" title="另有 3 个：edit、pwsh、grep">…</span></span></div>
+        <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="kw">结算改造 v3</span><span class="kw">TypeScript 规范 v1</span><span class="cap-more" title="另有 1 个：证据提交规范 v1">…</span></span></div>
+        <div class="cap-row"><span class="cap-k">写集</span><span class="cap-v"><span class="kw mono">billing/**</span><span class="cap-note">1 条 · 从 3 个 zone 收窄</span></span></div>
+      </div>
+      <div class="rcard-foot"><span>gen 2 · 0 子成员</span><span>hash 9f3c…</span><span class="go">查看<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
     </a>
 
-    <a class="rcard" href="p-role.html">
+    <a class="rcard mem" href="p-role.html" aria-label="周 · 实现者，深度 1">
       <div class="rcard-h">
         <span class="av sm" title="周 · 实现者">周</span><span class="nm">实现者</span><span class="dchip">d1</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+        <span class="r"><span class="st-chip">快照 v5</span></span>
       </div>
       <div class="doing"><span class="dot run"></span><span class="nm">t6 · 替换调用点</span><span class="tk">#1</span></div>
-      <div class="kws"><span class="kw">TypeScript</span><span class="kw">结算改造 v3</span><span class="kw">1 个子成员</span></div>
-      <div class="rcard-foot"><span>1 子成员</span><span>gen 1</span><span class="go">查看<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
+      <p class="purpose">按验收标准交付代码与文档，并提交可复现的证据；先读证据再动手，不代替审查者下结论。</p>
+      <div class="cap">
+        <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">write</span><span class="cap-more" title="另有 3 个：edit、pwsh、grep">…</span></span></div>
+        <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="kw">结算改造 v3</span><span class="kw">TypeScript 规范 v1</span><span class="cap-more" title="另有 1 个：证据提交规范 v1">…</span></span></div>
+        <div class="cap-row"><span class="cap-k">写集</span><span class="cap-v"><span class="kw mono">cart/**</span><span class="cap-note">1 条 · 从 3 个 zone 收窄</span></span></div>
+      </div>
+      <div class="rcard-foot"><span>gen 1 · 1 子成员</span><span>hash 9f3c…</span><span class="go">查看<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
     </a>
 
-    <a class="rcard" href="p-role.html">
+    <a class="rcard mem" href="p-role.html" aria-label="周 · 实现者（子），深度 2">
       <div class="rcard-h">
         <span class="av sm" title="周 · 实现者（子）">周</span><span class="nm">实现者（子）</span><span class="dchip max">d2 硬上限</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+        <span class="r"><span class="st-chip">v5</span></span>
       </div>
       <div class="doing"><span class="dot idle"></span><span class="nm">空闲 · 不能继续派生</span><span class="tk">子</span></div>
-      <div class="kws"><span class="kw">TypeScript</span><span class="kw">收窄：-write</span></div>
-      <div class="rcard-foot"><span>上级 周 · 实现者</span><span>gen 1</span><span class="go">查看<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
+      <p class="purpose">本体 周 · 实现者的另一双手：同角色、同版本，只切写集；没有独立人格、工具或 Skill。</p>
+      <div class="cap">
+        <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">write</span><span class="cap-more" title="另有 3 个：edit、pwsh、grep">…</span></span></div>
+        <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="kw">结算改造 v3</span><span class="kw">TypeScript 规范 v1</span><span class="cap-more" title="另有 1 个：证据提交规范 v1">…</span></span></div>
+        <div class="cap-row"><span class="cap-k">写集</span><span class="cap-v"><span class="kw mono">cart/checkout/**</span><span class="cap-note">1 条 · 从本体切出</span></span></div>
+      </div>
+      <div class="rcard-foot"><span>本体 周 · gen 1</span><span>hash 9f3c…</span><span class="go">查看<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
     </a>
 
-    <a class="rcard" href="p-role.html">
+    <a class="rcard mem" href="p-role.html" aria-label="陈 · 审查者，深度 1">
       <div class="rcard-h">
         <span class="av sm" title="陈 · 审查者">陈</span><span class="nm">审查者</span><span class="dchip">d1</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+        <span class="r"><span class="st-chip">快照 v3</span></span>
       </div>
-      <div class="doing"><span class="dot gate"></span><span class="nm">2 条裁决等你确认</span><span class="tk">gate</span></div>
-      <div class="kws"><span class="kw">审查</span><span class="kw">结算改造 v3</span><span class="kw">V4.1 Flash</span></div>
-      <div class="rcard-foot"><span>0 子成员</span><span>gen 1</span><span class="go">查看<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
+      <div class="doing"><span class="dot gate"></span><span class="nm">2 条待队长裁决</span><span class="tk">gate</span></div>
+      <p class="purpose">只读代码与证据，给出门禁结论；不修改被审文件，也不替成员补证据。</p>
+      <div class="cap">
+        <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">grep</span><span class="cap-more" title="另有 1 个：glob">…</span></span></div>
+        <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="kw">代码审查 v2</span></span></div>
+        <div class="cap-row"><span class="cap-k">写集</span><span class="cap-v"><span class="cap-empty">只读（写集为空）</span></span></div>
+      </div>
+      <div class="rcard-foot"><span>gen 1 · 0 子成员</span><span>hash 2a71…</span><span class="go">查看<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
     </a>
 
-    <a class="rcard" href="p-role.html">
+    <a class="rcard mem" href="p-role.html" aria-label="苏 · 需求验证，深度 1">
       <div class="rcard-h">
         <span class="av sm" title="苏 · 需求验证">苏</span><span class="nm">需求验证</span><span class="dchip">d1</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+        <span class="r"><span class="st-chip">快照 v2</span></span>
       </div>
       <div class="doing"><span class="dot idle"></span><span class="nm">空闲 · 等 t8 验收</span><span class="tk">—</span></div>
-      <div class="kws"><span class="kw">AC 核对</span><span class="kw">证据</span></div>
-      <div class="rcard-foot"><span>0 子成员</span><span>gen 1</span><span class="go">查看<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
+      <p class="purpose">逐条核对 AC 与证据；缺证据的条目不判通过，需要人工读的条目单列出来。</p>
+      <div class="cap">
+        <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">grep</span><span class="cap-more" title="另有 1 个：glob">…</span></span></div>
+        <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="kw">AC 核对 v1</span></span></div>
+        <div class="cap-row"><span class="cap-k">写集</span><span class="cap-v"><span class="cap-empty">只读（写集为空）</span></span></div>
+      </div>
+      <div class="rcard-foot"><span>gen 1 · 0 子成员</span><span>hash 7d18…</span><span class="go">查看<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
     </a>
 
-    <a class="rcard" href="p-role.html">
+    <a class="rcard mem" href="p-role.html" aria-label="赵 · api-reviewer，深度 1">
       <div class="rcard-h">
         <span class="av sm" title="赵 · api-reviewer">赵</span><span class="nm">api-reviewer</span><span class="dchip">d1</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+        <span class="r"><span class="tag line">插件</span><span class="st-chip">v1</span></span>
       </div>
       <div class="doing"><span class="dot run"></span><span class="nm">v2 · 接口评审</span><span class="tk">#1</span></div>
-      <div class="kws"><span class="kw">插件贡献</span><span class="kw">只读</span></div>
-      <div class="rcard-foot"><span>定义不可改</span><span>gen 1</span><span class="go">查看<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
+      <p class="purpose">接口契约评审：只读 API 描述与调用点，标出不兼容变更，不改实现。</p>
+      <div class="cap">
+        <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">grep</span></span></div>
+        <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="cap-empty" title="SkillRef 在 v1 为空；卡片保留位置">未声明</span></span></div>
+        <div class="cap-row"><span class="cap-k">写集</span><span class="cap-v"><span class="cap-empty">只读（写集为空）</span></span></div>
+      </div>
+      <div class="rcard-foot"><span>gen 1 · 0 子成员</span><span>只读来源</span><span class="go">查看<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
     </a>
 
     <a class="rcard add" href="p-summon.html">
       <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       <span>召唤成员</span>
-      <span class="muted" style="font-size:12px">从角色库挑一个角色，能力只能收窄</span>
+      <span class="muted" style="font-size:12px">从角色库挑一个角色；写集只能收窄，工具与 Skill 不能增减</span>
     </a>
   </div>
 
-  <div class="layer"><b>召唤与委派</b><span>只收窄，不放宽</span><i class="rule"></i><a class="link" href="p-roster-tree.html">打开名册树</a></div>
+  <div class="layer"><b>召唤与委派</b><span>工具与 Skill 继承，只有写集能收窄</span><i class="rule"></i><a class="link" href="p-roster-tree.html">打开名册树</a></div>
   <div class="box">
     <div class="meta-grid">
-      <span class="k">可派生</span><span class="v">是 · 仅深度 1 成员可派生</span>
-      <span class="k">允许角色</span><span class="v">实现者、审查者</span>
+      <span class="k">分身</span><span class="v">同角色同版本（K1）· 只切写集（K2）· 只有一层（K3）</span>
+      <span class="k">收窄</span><span class="v">聘任与分身只能收窄写集；工具与 Skill 从定义继承，实例上不能增减</span>
       <span class="k">深度上限</span><span class="v">2 <span class="tag line">平台硬上限</span></span>
-      <span class="k">子成员上限</span><span class="v">每人 2 个</span>
+      <span class="k">回收</span><span class="v">本体暂停 / 归档前先回收分身（K4）</span>
     </div>
     <div class="confirm-note" style="margin-top:8px">暂停保留上下文；归档要先排空；移除不删除记忆 bank 与已提交证据。三个动作都要两段确认，影响面在确认前先摊开。</div>
   </div>

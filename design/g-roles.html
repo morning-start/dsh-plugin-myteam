@@ -48,10 +48,10 @@
   <div class="hd-l">
     <h2>角色<span class="scope"><b>全局</b> · RoleDefinition</span></h2>
     <p class="sub">
-      <span class="l">12 个</span><i class="sep"></i>
-      <span class="l">内置 6 · 插件 2 · 用户 4</span><i class="sep"></i>
+      <span class="l">11 个</span><i class="sep"></i>
+      <span class="l">内置 5 · 插件 2 · 用户 4</span><i class="sep"></i>
       <span class="l">被 3 个工作流、2 个蓝图引用</span>
-      <span class="tr">角色 = 角色设定 + 能力集合；不含流程、任务、成员或会话</span>
+      <span class="tr">角色 = 设定 + 能力（工具 / Skill / 写集）；队长是位置，不在这里</span>
     </p>
   </div>
   <div class="hd-r">
@@ -62,8 +62,8 @@
 
 <div class="bar">
   <div class="seg">
-    <a href="g-roles.html" class="on">全部 12</a>
-    <a href="g-roles.html">内置 6</a>
+    <a href="g-roles.html" class="on">全部 11</a>
+    <a href="g-roles.html">内置 5</a>
     <a href="g-roles.html">插件 2</a>
     <a href="g-roles.html">用户 4</a>
   </div>
@@ -72,108 +72,133 @@
 </div>
 
 <div class="body pad">
-  <div class="layer"><b>角色库</b><span>8 / 12 张卡 · 点卡片看定义</span><i class="rule"></i><a class="link" href="g-publish.html">最近写入</a></div>
+  <div class="layer"><b>角色库</b><span>7 / 11 张卡 · 点卡片看定义；介绍两行、工具与 Skill 各露两个，其余在详情里</span><i class="rule"></i><a class="link" href="g-publish.html">最近写入</a></div>
 
   <div class="grid c3">
-    <a class="rcard" href="g-role.html">
+    <a class="rcard def" href="g-role.html" aria-label="实现者，用户角色，v5">
       <div class="rcard-h">
         <span class="av sm">实</span><span class="nm">实现者</span>
-        <span class="tag line">用户</span><span class="st-chip">v5</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+        <span class="tag line">用户</span>
+        <span class="r"><span class="st-chip">v5</span></span>
       </div>
-      <div class="id">impl</div>
-      <div class="kws"><span class="kw">工具 5</span><span class="kw">SkillRef 2</span><span class="kw">MCP 2</span></div>
-      <div class="rcard-foot"><span>工作流 2 · 蓝图 2</span><span>副本 3 · 1 已改</span><span class="go">定义<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
+      <div class="id">impl · 用户维护 · hash 9f3c…8b2e</div>
+      <p class="purpose">按验收标准交付代码与文档，并提交可复现的证据；先读证据再动手，不代替审查者下结论。</p>
+      <div class="cap">
+        <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">write</span><span class="cap-more" title="另有 3 个：edit、pwsh、grep">…</span></span></div>
+        <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="kw">结算改造 v3</span><span class="kw">TypeScript 规范 v1</span><span class="cap-more" title="另有 1 个：证据提交规范 v1">…</span></span></div>
+        <div class="cap-row"><span class="cap-k">写集</span><span class="cap-v"><span class="tag line">3 个 zone · 可写</span><span class="cap-note">billing / cart / docs</span></span></div>
+      </div>
+      <div class="rcard-foot"><span>工作流 2 · 蓝图 2</span><span>副本 3</span><span class="go">定义<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
     </a>
 
-    <a class="rcard" href="g-role.html">
+    <a class="rcard def" href="g-role.html" aria-label="审查者，用户角色，v3">
       <div class="rcard-h">
         <span class="av sm">审</span><span class="nm">审查者</span>
-        <span class="tag line">用户</span><span class="st-chip">v3</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+        <span class="tag line">用户</span>
+        <span class="r"><span class="st-chip">v3</span></span>
       </div>
-      <div class="id">reviewer</div>
-      <div class="kws"><span class="kw">工具 3</span><span class="kw">SkillRef 2</span><span class="kw">MCP 1</span></div>
+      <div class="id">reviewer · 用户维护 · hash 2a71…bd04</div>
+      <p class="purpose">只读代码与证据，给出门禁结论；不修改被审文件，也不替成员补证据。</p>
+      <div class="cap">
+        <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">grep</span><span class="cap-more" title="另有 1 个：glob">…</span></span></div>
+        <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="kw">代码审查 v2</span><span class="kw">证据规范 v1</span></span></div>
+        <div class="cap-row"><span class="cap-k">写集</span><span class="cap-v"><span class="cap-empty">只读（写集为空）</span></span></div>
+      </div>
       <div class="rcard-foot"><span>工作流 2 · 蓝图 2</span><span>副本 2</span><span class="go">定义<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
     </a>
 
-    <a class="rcard" href="g-role.html">
+    <a class="rcard def" href="g-role.html" aria-label="需求验证，用户角色，v2">
       <div class="rcard-h">
         <span class="av sm">验</span><span class="nm">需求验证</span>
-        <span class="tag line">用户</span><span class="st-chip">v2</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+        <span class="tag line">用户</span>
+        <span class="r"><span class="st-chip">v2</span></span>
       </div>
-      <div class="id">verifier</div>
-      <div class="kws"><span class="kw">工具 3</span><span class="kw">SkillRef 2</span><span class="kw">MCP 1</span></div>
+      <div class="id">verifier · 用户维护 · hash 7d18…c3a9</div>
+      <p class="purpose">逐条核对 AC 与证据；缺证据的条目不判通过，需要人工读的条目单列出来。</p>
+      <div class="cap">
+        <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">grep</span><span class="cap-more" title="另有 1 个：glob">…</span></span></div>
+        <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="kw">AC 核对 v1</span></span></div>
+        <div class="cap-row"><span class="cap-k">写集</span><span class="cap-v"><span class="cap-empty">只读（写集为空）</span></span></div>
+      </div>
       <div class="rcard-foot"><span>工作流 1</span><span>副本 2</span><span class="go">定义<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
     </a>
 
-    <a class="rcard" href="g-role.html">
+    <a class="rcard def" href="g-role.html" aria-label="api-reviewer，插件贡献，v1">
       <div class="rcard-h">
         <span class="av sm">接</span><span class="nm">api-reviewer</span>
-        <span class="tag line">插件</span><span class="st-chip">v1</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+        <span class="tag line">插件</span>
+        <span class="r"><span class="st-chip">v1</span></span>
       </div>
-      <div class="id">reviewer-c</div>
-      <div class="kws"><span class="kw">工具 2</span><span class="kw">SkillRef 1</span><span class="kw">只读</span></div>
+      <div class="id">reviewer-c · 插件贡献 · 只读来源</div>
+      <p class="purpose">接口契约评审：只读 API 描述与调用点，标出不兼容变更，不改实现。</p>
+      <div class="cap">
+        <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">grep</span></span></div>
+        <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="cap-empty" title="SkillRef 在 v1 为空；卡片保留位置">未声明</span></span></div>
+        <div class="cap-row"><span class="cap-k">写集</span><span class="cap-v"><span class="cap-empty">只读（写集为空）</span></span></div>
+      </div>
       <div class="rcard-foot"><span>工作流 1</span><span>随插件升级</span><span class="go">定义<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
     </a>
 
-    <a class="rcard" href="g-role.html">
-      <div class="rcard-h">
-        <span class="av sm">队</span><span class="nm">队长</span>
-        <span class="tag line">内置</span><span class="st-chip">v1</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
-      </div>
-      <div class="id">captain</div>
-      <div class="kws"><span class="kw">工具 9</span><span class="kw">可派生</span><span class="kw">MCP 2</span></div>
-      <div class="rcard-foot"><span>蓝图固定引用</span><span>不可改</span><span class="go">定义<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
-    </a>
-
-    <a class="rcard" href="g-role.html">
+    <a class="rcard def" href="g-role.html" aria-label="写手，内置角色，v1">
       <div class="rcard-h">
         <span class="av sm">写</span><span class="nm">写手</span>
-        <span class="tag line">内置</span><span class="st-chip">v1</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+        <span class="tag line">内置</span>
+        <span class="r"><span class="st-chip">v1</span></span>
       </div>
-      <div class="id">writer</div>
-      <div class="kws"><span class="kw">工具 4</span><span class="kw">SkillRef 1</span></div>
+      <div class="id">writer · 内置 · 不可改</div>
+      <p class="purpose">把结论写成可读的文档与发布说明，按模板交付；不替审查者下结论。</p>
+      <div class="cap">
+        <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">write</span></span></div>
+        <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="cap-empty" title="SkillRef 在 v1 为空；卡片保留位置">未声明</span></span></div>
+        <div class="cap-row"><span class="cap-k">写集</span><span class="cap-v"><span class="tag line">1 个 zone · 可写</span><span class="cap-note">docs</span></span></div>
+      </div>
       <div class="rcard-foot"><span>未被引用</span><span>不可改</span><span class="go">定义<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
     </a>
 
-    <a class="rcard" href="g-role.html">
+    <a class="rcard def" href="g-role.html" aria-label="校对，内置角色，v1">
       <div class="rcard-h">
         <span class="av sm">校</span><span class="nm">校对</span>
-        <span class="tag line">内置</span><span class="st-chip">v1</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+        <span class="tag line">内置</span>
+        <span class="r"><span class="st-chip">v1</span></span>
       </div>
-      <div class="id">proofreader</div>
-      <div class="kws"><span class="kw">工具 3</span><span class="kw">SkillRef 1</span></div>
+      <div class="id">proofreader · 内置 · 不可改</div>
+      <p class="purpose">对照术语表与文风规范校对，只改措辞与格式，不改变原意。</p>
+      <div class="cap">
+        <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">grep</span></span></div>
+        <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="cap-empty" title="SkillRef 在 v1 为空；卡片保留位置">未声明</span></span></div>
+        <div class="cap-row"><span class="cap-k">写集</span><span class="cap-v"><span class="cap-empty">只读（写集为空）</span></span></div>
+      </div>
       <div class="rcard-foot"><span>未被引用</span><span>不可改</span><span class="go">定义<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
     </a>
 
-    <a class="rcard" href="g-role.html">
+    <a class="rcard def" href="g-role.html" aria-label="索引员，用户角色，v1">
       <div class="rcard-h">
         <span class="av sm">索</span><span class="nm">索引员</span>
-        <span class="tag line">用户</span><span class="st-chip">v1</span>
-        <span class="rp"><svg class="ic s" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg></span>
+        <span class="tag line">用户</span>
+        <span class="r"><span class="st-chip">v1</span></span>
       </div>
-      <div class="id">indexer</div>
-      <div class="kws"><span class="kw">工具 3</span><span class="kw">SkillRef 1</span><span class="kw">MCP 1</span></div>
+      <div class="id">indexer · 用户维护 · hash 4b90…2e17</div>
+      <p class="purpose">维护项目索引与目录；保证每条链接都有落点，悬空链接只报告不擅自删。</p>
+      <div class="cap">
+        <div class="cap-row"><span class="cap-k">工具</span><span class="cap-v"><span class="kw mono">read</span><span class="kw mono">write</span><span class="cap-more" title="另有 1 个：grep">…</span></span></div>
+        <div class="cap-row"><span class="cap-k">Skill</span><span class="cap-v"><span class="cap-empty" title="SkillRef 在 v1 为空；卡片保留位置">未声明</span></span></div>
+        <div class="cap-row"><span class="cap-k">写集</span><span class="cap-v"><span class="tag line">1 个 zone · 可写</span><span class="cap-note">docs</span></span></div>
+      </div>
       <div class="rcard-foot"><span>未被引用</span><span>副本 1</span><span class="go">定义<svg class="ic s" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></span></div>
     </a>
 
     <a class="rcard add" href="g-role.html">
       <svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
       <span>新建角色</span>
-      <span class="muted" style="font-size:12px">从空白或内置角色 fork；保存算提案，发布要确认</span>
+      <span class="muted" style="font-size:12px">从空白或内置 fork；保存是提案，发布要确认</span>
     </a>
   </div>
 
   <div class="box" style="margin-top:14px">
     <div class="meta-grid">
       <span class="k">写入</span><span class="v">全部对外只读；编辑器的保存是提案，发布到 <span class="mono-sm">$DSH_HOME/myteam</span> 要人类确认</span>
-      <span class="k">版本</span><span class="v">每次发布 +1；项目副本按 <span class="mono-sm">baseHash</span> 判断「有更新 / 本地已改」</span>
+      <span class="k">版本</span><span class="v">每次发布 +1；项目副本记录 <span class="mono-sm">origin.initialHash</span> 与当前 <span class="mono-sm">contentHash</span>。三方比较与 rebase 属 v2</span>
+      <span class="k">快照</span><span class="v">成员聘任时固化 <span class="mono-sm">roleHash</span>；之后再改定义，不影响在岗成员（C20 / M3）</span>
       <span class="k">不可改</span><span class="v">内置与插件贡献的角色只读；要调整就 fork 成用户角色</span>
     </div>
   </div>

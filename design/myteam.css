@@ -192,6 +192,7 @@
 [data-slot="main"] .dnode .l2 { margin-top: 2px; font-size: 12px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 [data-slot="main"] .dnode.run { border-left-color: var(--mt-run); }
 [data-slot="main"] .dnode.gate { border-left-color: var(--mt-gate); }
+[data-slot="main"] .dnode.blocked { border-left-color: var(--mt-gate); border-left-style: dashed; }
 [data-slot="main"] .dnode.done { border-left-color: var(--dsh-line); color: var(--mt-muted); }
 [data-slot="main"] .dag svg.edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 
@@ -249,23 +250,58 @@
 [data-slot="main"] .kw { font-size: 12px; padding: 0 6px; height: 20px; line-height: 20px; border-radius: 4px; background: var(--dsh-hover); color: var(--mt-muted); }
 [data-slot="main"] .rc.add { border-style: dashed; background: transparent; align-items: center; justify-content: center; color: var(--mt-muted); font-size: 12px; min-height: 120px; }
 
-/* ── 角色卡：一张卡一个人（名册里是成员实例，全局库里是角色定义），整卡可点进详情 ── */
-[data-slot="main"] .rcard { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; min-height: 128px; box-sizing: border-box; border: 1px solid var(--dsh-line); border-radius: 10px; background: var(--dsh-card); text-decoration: none; color: inherit; }
-[data-slot="main"] .rcard:hover { border-color: color-mix(in srgb, var(--dsh-fg) 26%, transparent); }
+/* ── 角色卡：全局库是「角色定义」，名册里是「成员实例」。
+      一张卡只回答：是谁 / 做什么 / 能做什么（工具 · Skill · 写集）；
+      介绍最多两行，工具与 Skill 各露 1–2 个，余下用 … 收起（title 给全量）。
+      整张卡是链接，点进详情看全量。 ── */
+[data-slot="main"] .rcard { display: flex; flex-direction: column; gap: 7px; padding: 12px 14px; min-height: 0; box-sizing: border-box; border: 1px solid var(--dsh-line); border-radius: 10px; background: var(--dsh-card); text-decoration: none; color: inherit; }
+[data-slot="main"] .rcard:hover { border-color: color-mix(in srgb, var(--dsh-fg) 30%, transparent); background: color-mix(in srgb, var(--dsh-hover) 28%, var(--dsh-card)); }
+[data-slot="main"] .rcard:focus-visible { outline: none; box-shadow: var(--mt-focus); }
 [data-slot="main"] .rcard.on { border-color: color-mix(in srgb, var(--mt-run) 55%, transparent); }
-[data-slot="main"] .rcard-h { display: flex; align-items: center; gap: 8px; min-width: 0; }
+[data-slot="main"] .rcard-h { display: flex; align-items: center; gap: 7px; min-width: 0; }
 [data-slot="main"] .rcard-h .nm { font-size: 13px; font-weight: 500; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-slot="main"] .rcard-h .r { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 4px; }
 [data-slot="main"] .rcard .rp { margin-left: auto; flex: none; width: 22px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: var(--mt-muted); }
 [data-slot="main"] .rcard:hover .rp { background: var(--dsh-hover); color: var(--dsh-fg); }
 [data-slot="main"] .rcard .id { font-family: var(--dsh-font-code); font-size: 12px; color: var(--mt-muted); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-slot="main"] .rcard .purpose { margin: 0; font-size: 12px; line-height: 1.6; color: var(--mt-muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; overflow-wrap: anywhere; }
 [data-slot="main"] .rcard .doing { display: flex; align-items: center; gap: 7px; font-size: 12px; min-width: 0; }
 [data-slot="main"] .rcard .doing .nm { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 [data-slot="main"] .rcard .doing .tk { margin-left: auto; flex: none; font-family: var(--dsh-font-code); color: var(--mt-muted); }
+
+/* 能力行：工具 / Skill / 写集。标签定宽，值不换行，超出收起。 */
+[data-slot="main"] .cap { display: flex; flex-direction: column; gap: 4px; margin-top: 1px; }
+[data-slot="main"] .cap-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+[data-slot="main"] .cap-k { flex: none; width: 42px; font-size: 12px; line-height: 20px; color: var(--mt-muted); letter-spacing: .02em; white-space: nowrap; }
+[data-slot="main"] .cap-v { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1 1 auto; overflow: hidden; white-space: nowrap; }
+[data-slot="main"] .cap-v .kw { flex: 0 1 auto; min-width: 0; max-width: 108px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--dsh-fg); }
+[data-slot="main"] .cap-v .kw.mono { font-family: var(--dsh-font-code); }
+[data-slot="main"] .cap-v .tag { flex: none; }
+[data-slot="main"] .cap-more { flex: none; font-size: 12px; line-height: 20px; color: var(--mt-muted); padding: 0 1px; cursor: help; }
+[data-slot="main"] .cap-empty { font-size: 12px; line-height: 20px; color: var(--mt-muted); }
+[data-slot="main"] .cap-note { flex: none; font-size: 12px; color: var(--mt-muted); }
+
 [data-slot="main"] .rcard-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--mt-line-soft); display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--mt-muted); min-width: 0; }
 [data-slot="main"] .rcard-foot > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 [data-slot="main"] .rcard-foot .go { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 3px; }
 [data-slot="main"] .rcard:hover .rcard-foot .go { color: var(--dsh-fg); }
-[data-slot="main"] .rcard.add { border-style: dashed; background: transparent; align-items: center; justify-content: center; gap: 6px; color: var(--mt-muted); font-size: 12px; text-align: center; }
+[data-slot="main"] .rcard.add { border-style: dashed; background: transparent; align-items: center; justify-content: center; gap: 6px; color: var(--mt-muted); font-size: 12px; text-align: center; min-height: 180px; }
+
+/* 队长是团队上的位置，不是 RoleDefinition，也不是 Member：
+   名册页用一条位置带放在成员卡上方，不混进卡片网格。 */
+[data-slot="main"] .captain-band { display: flex; align-items: center; gap: 10px; padding: 11px 14px; margin-bottom: 12px; border: 1px solid var(--dsh-line); border-left: 2px solid var(--dsh-accent); border-radius: 10px; background: var(--dsh-card); }
+[data-slot="main"] .captain-band .cb-l { min-width: 0; display: flex; flex-direction: column; gap: 2px; flex: 1 1 auto; }
+[data-slot="main"] .captain-band .cb-l b { font-size: 13px; font-weight: 500; }
+[data-slot="main"] .captain-band .cb-l span { font-size: 12px; color: var(--mt-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-slot="main"] .captain-band .link { flex: none; margin-left: 4px; }
+
+/* 写集选择（召唤成员时只能收窄 zone） */
+[data-slot="main"] .zone-grid { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+[data-slot="main"] .zone { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 8px; box-sizing: border-box; border: 1px solid var(--dsh-line); border-radius: 6px; background: var(--dsh-card); color: var(--dsh-fg); font-size: 12px; }
+[data-slot="main"] .zone input { width: 24px; height: 24px; margin: 0 -4px 0 0; accent-color: var(--dsh-accent); }
+[data-slot="main"] .zone .who { color: var(--mt-muted); font-size: 12px; }
+[data-slot="main"] .zone.taken { color: var(--mt-muted); background: var(--dsh-hover); }
+[data-slot="main"] .zone.on { border-color: var(--dsh-accent); box-shadow: 0 0 0 1px var(--dsh-accent); }
 
 /* ── 详情页：面包屑 + 双列（主列放设定与活动，右列放组织 / 引用 / 存储 / 危险动作） ── */
 [data-slot="main"] .bc { display: flex; align-items: center; gap: 6px; padding: 12px 20px 0; font-size: 12px; color: var(--mt-muted); min-width: 0; }
@@ -282,6 +318,13 @@
 [data-slot="main"] .prose p { margin: 0 0 8px; }
 [data-slot="main"] .prose p:last-child { margin-bottom: 0; }
 [data-slot="main"] .note { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: var(--mt-muted); }
+[data-slot="main"] .fold { margin-top: 6px; border-top: 1px solid var(--mt-line-soft); padding-top: 4px; }
+[data-slot="main"] .fold summary { display: flex; align-items: center; gap: 5px; min-height: 28px; font-size: 12px; color: var(--mt-muted); cursor: pointer; list-style: none; }
+[data-slot="main"] .fold summary::-webkit-details-marker { display: none; }
+[data-slot="main"] .fold summary::before { content: "▸"; font-size: 10px; line-height: 1; }
+[data-slot="main"] .fold[open] summary::before { content: "▾"; }
+[data-slot="main"] .fold summary:hover { color: var(--dsh-fg); }
+[data-slot="main"] .fold .fold-b { padding: 2px 0 2px; }
 [data-slot="main"] .foot a.av { text-decoration: none; }
 [data-slot="main"] .foot a.av.sm { width: 24px; height: 24px; }
 [data-slot="main"] .foot a.av:hover { box-shadow: 0 0 0 2px var(--dsh-line); }
@@ -326,6 +369,19 @@
 [data-slot="main"] .ev .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 [data-slot="main"] .ev .tx b { font-weight: 500; }
 [data-slot="main"] .ev .tx .m { color: var(--mt-muted); }
+
+/* 审计：只按 orderKey 排，不造「批次」。列固定为 时间 / 实体 / 类型 / 主体 / 幂等键。 */
+[data-slot="main"] .audit { border: 1px solid var(--dsh-line); border-radius: 10px; background: var(--dsh-card); overflow: hidden; }
+[data-slot="main"] .audit-row { display: grid; grid-template-columns: 62px 118px minmax(0, 1fr) 56px 160px; gap: 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--mt-line-soft); font-size: 12px; min-width: 0; }
+[data-slot="main"] .audit-row:last-child { border-bottom: 0; }
+[data-slot="main"] .audit-row.h { background: var(--dsh-hover); color: var(--mt-muted); }
+[data-slot="main"] .audit-row .tm { width: auto; height: auto; border-radius: 0; background: none; display: block; font-family: var(--dsh-font-code); font-size: 12px; color: var(--mt-muted); white-space: nowrap; }
+[data-slot="main"] .audit-row .ent { font-family: var(--dsh-font-code); color: var(--mt-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-slot="main"] .audit-row .ty { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-slot="main"] .audit-row .who { color: var(--mt-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-slot="main"] .audit-row .key { font-family: var(--dsh-font-code); color: var(--mt-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+[data-slot="main"] .audit-row.effect { grid-template-columns: 62px 88px minmax(0, 1fr) 78px 150px; }
+[data-slot="main"] .audit-row .st-chip { justify-self: start; }
 [data-slot="main"] .form { max-width: 620px; }
 [data-slot="main"] .frow { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--mt-line-soft); align-items: start; font-size: 13px; }
 [data-slot="main"] .frow .k { color: var(--mt-muted); font-size: 12px; padding-top: 2px; }
@@ -387,8 +443,10 @@
 [data-slot="main"] .pick .radio { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--dsh-line); flex: none; margin-top: 2px; }
 [data-slot="main"] .pick.on .radio { border: 5px solid var(--dsh-accent); }
 [data-slot="main"] .pick .t { font-size: 13px; font-weight: 500; }
-[data-slot="main"] .pick .d { font-size: 12px; color: var(--mt-muted); margin-top: 2px; line-height: 1.5; }
+[data-slot="main"] .pick .d { font-size: 12px; color: var(--mt-muted); margin-top: 2px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 [data-slot="main"] .pick .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px; }
+[data-slot="main"] .pick .cap { margin-top: 3px; }
+[data-slot="main"] .pick > div { min-width: 0; flex: 1 1 auto; }
 [data-slot="main"] .fbar { flex: none; height: 56px; box-sizing: border-box; border-top: 1px solid var(--dsh-line); padding: 0 20px; display: flex; align-items: center; gap: 8px; }
 [data-slot="main"] .fbar .l { font-size: 12px; color: var(--mt-muted); margin-right: auto; }
 [data-slot="main"] .input { height: 30px; box-sizing: border-box; border: 1px solid var(--dsh-line); border-radius: var(--dsh-radius-sm); background: var(--dsh-bg); padding: 0 8px; font: 400 12px/1 var(--dsh-font-code); color: var(--dsh-fg); width: 100%; }
