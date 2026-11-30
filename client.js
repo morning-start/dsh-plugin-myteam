@@ -1,23 +1,27 @@
 /**
- * MyTeam 的 Web 端（客户端半边）。
+ * MyTeam 的 Web 端（客户端半边）· 项目工作台
  *
- * ## 它只做两件事
+ * ## 它是什么
  *
- * 1. 在左侧栏注册一个入口（`sidebar.panellist`），点了打开 `main` 里的这一屏；
- * 2. 向 Host 要一份快照（走会话命令 `/myteam_panel {"op":"snapshot"}`，见 `src/app/panel.js`），
- *    然后照着它渲染。
+ * 会话顶栏「团队」按钮打开的那一屏：**当前项目的运行态**（团队 / 成员 / 任务）。
+ * 数据全部来自 Host 的一份快照，经一条会话命令取（`/myteam_panel {"op":"snapshot"}`）。
  *
- * ## 为什么数据走"会话命令"而不是自己发明一条通道
+ * ## 为什么数据走"会话命令"
  *
  * 客户端拿不到 Service，只能调 `@Remote` 那几面。`commands.execute` 是宿主明确给 UI 用的入口
- * （见 dsh-doc 的 `user-actions.md`：「a session command that `ctx.remote.commands.execute()` runs」）。
- * 自己另开一条 RPC 等于绕开宿主的授权与日志。
+ * （dsh-doc 的 `user-actions.md`）。自己另开一条 RPC 等于绕开宿主的授权与日志。
  *
- * ## 出错了要显示出来
+ * ## 三条真机验过的 wire 事实（改之前先读）
  *
- * 这一版对"客户端到底能拿到什么 props / remote 长什么样"是**有保留的**（见台账）。
- * 所以任何一步失败都把原文显示在面板里——**空面板是最坏的结果**：它看起来像"没有团队"，
- * 而实际可能是"根本没连上"。
+ * 1. 客户端的 ctx 是**严格代理**：`inject` 要写 `'remote'` **和** `'remote.commands'`；
+ * 2. `execute` 第一个位置参数在 wire 上是 **`agentId` 字符串**，不是 `{ id }`；
+ * 3. 命令要在 Host 侧声明 `input` 才能带参数；`remote.*` 返回 **`{ ok, value }`**。
+ *
+ * ## 会话从哪来
+ *
+ * `main` 是 root 作用域，没有会话。所以会话 id 由**会话顶栏的按钮**记下来
+ * （那个槽位的 props 里是 `sessionId` 字符串）。从侧栏直接进面板时还没有会话，
+ * 面板会明说"先在会话里点「团队」"——**这是取舍，不是 bug**，见台账 §7.1。
  */
 
 window.__ModuleLoader__.load({
@@ -29,127 +33,96 @@ window.__ModuleLoader__.load({
 
     let clientCtx = null
     const PANEL_ID = 'myteam'
-    /**
-     * 面板要拿一个**会话**才能问 Host 要数据（`commands.execute(agent, …)` 的第一个参数就是会话）。
-     * 而 `main` 是 root 作用域，自己没有会话；宿主给的那套 `props.useSessions` 在本版本里调不通
-     * （抛 `Cannot read properties of undefined (reading 'useSessions')`，见台账）。
-     *
-     * 所以走一条确定能拿到会话的路：在**会话顶栏**放一个按钮（会话作用域，props 里一定有 `session`），
-     * 点它时把会话 id 记在这里，再打开面板。**这是设计选择，不是最优解**：从侧栏直接进面板时
-     * 还没有会话，面板会明说"先在一个会话里点团队视图"。
-     */
-    let activeSessionId = null
     const POLL_MS = 5000
+    const STYLE_ID = 'myteam-panel-style'
+
+    /** 面板要一个会话才能问 Host 要数据；由会话顶栏的按钮写入。 */
+    let activeSessionId = null
 
     const NAV = [
-      { id: 'overview', label: '概览' },
-      { id: 'board', label: '看板' },
-      { id: 'roster', label: '名册' },
+      { id: 'overview', label: '概览', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z' },
+      { id: 'tasks', label: '任务', icon: 'M3 4h5v16H3zM10 4h5v11h-5zM17 4h4v7h-4z' },
+      { id: 'team', label: '团队', icon: 'M9 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5M17 14a6 6 0 0 1 4 6' },
     ]
 
-    const BUCKET_LABEL = {
-      ready: '可开工',
-      blocked: '等依赖',
-      running: '进行中',
-      gate: '待裁决',
-      done: '已完成',
-      cancelled: '已取消',
-    }
+    const BUCKETS = [
+      ['ready', '可开工'],
+      ['blocked', '等依赖'],
+      ['running', '进行中'],
+      ['gate', '待裁决'],
+      ['done', '已完成'],
+      ['cancelled', '已取消'],
+    ]
 
-    // ---- 样式：一律用宿主的主题变量，不自己定色 -------------------------------
+    // ---- 样式：一段作用域 CSS，全部挂在 `.mt-` 下 -----------------------------
+    //
+    // 不写裸色值：优先吃宿主的 `--dsw-alias-*`，其次设计稿的 `--dsh-*`，最后才是 fallback。
+    // 这样深浅色都跟宿主走，独立打开也不至于白底黑字。
 
-    const s = {
-      root: {
-        // 不用 `height: 100%`：宿主给槽位的容器不保证有高度，实测那样渲染出来是零高（看不见）。
-        minHeight: '100%',
-        overflow: 'auto',
-        background: 'var(--dsh-color-bg, #fff)',
-        color: 'var(--dsh-color-text, #1f2328)',
-        fontSize: 14,
-        lineHeight: 1.6,
-      },
-      inner: { maxWidth: 1040, margin: '0 auto', padding: '24px 28px 48px' },
-      head: { display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 4 },
-      title: { fontSize: 20, fontWeight: 600, letterSpacing: '-0.01em' },
-      sub: { color: 'var(--dsh-color-muted, #6b7280)', fontSize: 13 },
-      nav: { display: 'flex', gap: 4, margin: '16px 0 20px', borderBottom: '1px solid var(--dsh-color-line, #e5e7eb)' },
-      tab: (active) => ({
-        padding: '8px 12px',
-        marginBottom: -1,
-        cursor: 'pointer',
-        background: 'none',
-        border: 'none',
-        borderBottom: `2px solid ${active ? 'var(--dsh-color-primary, #2563eb)' : 'transparent'}`,
-        color: active ? 'var(--dsh-color-text, #1f2328)' : 'var(--dsh-color-muted, #6b7280)',
-        font: 'inherit',
-        fontWeight: active ? 600 : 400,
-      }),
-      cards: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 12 },
-      card: {
-        border: '1px solid var(--dsh-color-line, #e5e7eb)',
-        borderRadius: 10,
-        padding: '12px 14px',
-        background: 'var(--dsh-color-surface, #fff)',
-      },
-      label: { fontSize: 12, color: 'var(--dsh-color-muted, #6b7280)', marginBottom: 2 },
-      big: { fontSize: 24, fontWeight: 600, letterSpacing: '-0.02em' },
-      section: { marginTop: 24 },
-      sectionTitle: { fontSize: 13, fontWeight: 600, color: 'var(--dsh-color-muted, #6b7280)', marginBottom: 8 },
-      row: {
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: 12,
-        padding: '10px 12px',
-        border: '1px solid var(--dsh-color-line, #e5e7eb)',
-        borderRadius: 8,
-        marginBottom: 8,
-      },
-      pill: {
-        fontSize: 12,
-        padding: '1px 8px',
-        borderRadius: 999,
-        border: '1px solid var(--dsh-color-line, #e5e7eb)',
-        color: 'var(--dsh-color-muted, #6b7280)',
-        whiteSpace: 'nowrap',
-      },
-      columns: { display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 10 },
-      column: {
-        border: '1px solid var(--dsh-color-line, #e5e7eb)',
-        borderRadius: 10,
-        padding: 10,
-        background: 'var(--dsh-color-surface, #fff)',
-        minHeight: 120,
-      },
-      columnTitle: { fontSize: 12, color: 'var(--dsh-color-muted, #6b7280)', marginBottom: 8, display: 'flex', justifyContent: 'space-between' },
-      taskCard: {
-        border: '1px solid var(--dsh-color-line, #e5e7eb)',
-        borderRadius: 8,
-        padding: '8px 10px',
-        marginBottom: 8,
-        background: 'var(--dsh-color-bg, #fff)',
-      },
-      taskTitle: { fontSize: 13, fontWeight: 500, marginBottom: 2 },
-      mono: { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 11, color: 'var(--dsh-color-muted, #6b7280)' },
-      banner: {
-        border: '1px solid var(--dsh-color-warning, #d97706)',
-        borderRadius: 8,
-        padding: '10px 12px',
-        marginBottom: 16,
-        fontSize: 13,
-        background: 'var(--dsh-color-bg, #fff)',
-      },
-      empty: { color: 'var(--dsh-color-muted, #6b7280)', fontSize: 13, padding: '16px 0' },
-      button: {
-        font: 'inherit',
-        fontSize: 12,
-        padding: '4px 10px',
-        borderRadius: 6,
-        border: '1px solid var(--dsh-color-line, #e5e7eb)',
-        background: 'transparent',
-        color: 'inherit',
-        cursor: 'pointer',
-      },
+    const CSS = `
+.mt-root{display:flex;flex:1 1 auto;width:100%;height:100%;min-height:0;background:var(--dsw-alias-bg-base,var(--dsh-bg,#fff));color:var(--dsw-alias-label-primary,var(--dsh-fg,#1f2328));font-size:14px;line-height:1.55}
+.mt-rail{flex:0 0 64px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0;border-right:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb))}
+.mt-rail-brand{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font:600 12px/1 var(--dsh-font-code,ui-monospace,monospace);color:#fff;background:var(--dsw-alias-brand-primary,#2f5fd0);margin-bottom:6px}
+.mt-rail-btn{width:48px;border:0;background:none;border-radius:8px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font:inherit;font-size:12px}
+.mt-rail-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.mt-rail-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.04))}
+.mt-rail-btn.on{color:var(--dsw-alias-label-primary,var(--dsh-fg,#1f2328));background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.04))}
+.mt-rail-btn.on svg{stroke:var(--dsw-alias-brand-primary,var(--dsh-accent,#2563eb))}
+.mt-pane{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.mt-hd{display:flex;align-items:flex-start;gap:12px;padding:18px 22px 12px}
+.mt-hd h2{margin:0;font-size:17px;font-weight:600;letter-spacing:-.01em;display:flex;align-items:baseline;gap:8px}
+.mt-scope{font-size:12px;font-weight:400;color:var(--dsw-alias-label-tertiary,var(--dsh-muted,#5c6167))}
+.mt-sub{margin:4px 0 0;display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-sub i{width:1px;height:11px;background:var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb))}
+.mt-hd-r{margin-left:auto;display:flex;gap:6px}
+.mt-ibtn{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;font:inherit;font-size:12px;color:inherit;background:none;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:6px;cursor:pointer}
+.mt-ibtn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.04))}
+.mt-ibtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.mt-bar{display:flex;align-items:center;gap:8px;padding:0 22px 12px;flex-wrap:wrap}
+.mt-chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb))}
+.mt-body{flex:1;min-height:0;overflow:auto;padding:0 22px 32px}
+.mt-grid{display:grid;gap:10px}
+.mt-c4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mt-c2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.mt-card{display:block;text-align:left;padding:12px 14px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:10px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent));color:inherit;text-decoration:none;font:inherit;cursor:pointer}
+.mt-card:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.03))}
+.mt-stat .mt-desc{font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));margin-bottom:2px}
+.mt-stat .mt-num{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.mt-banner{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:10px;border:1px solid var(--dsw-alias-state-warning-primary,#b45309);font-size:13px}
+.mt-banner b{display:block;margin-bottom:2px}
+.mt-mono{font-family:var(--dsh-font-code,ui-monospace,monospace);font-size:12px}
+.mt-layer{display:flex;align-items:center;gap:8px;margin:22px 0 10px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-layer b{color:var(--dsw-alias-label-primary,var(--dsh-fg,#1f2328));font-size:13px}
+.mt-layer i{flex:1;height:1px;background:var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb))}
+.mt-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:9px}
+.mt-row+.mt-row{margin-top:8px}
+.mt-nm{font-weight:500}
+.mt-dot{width:7px;height:7px;border-radius:50%;flex:0 0 auto;background:var(--dsw-alias-label-tertiary,#9aa0a6)}
+.mt-dot.run{background:var(--mt-run,var(--dsw-alias-state-ok-primary,#15803d))}
+.mt-dot.gate{background:var(--mt-gate,var(--dsw-alias-state-warning-primary,#b45309))}
+.mt-dot.fail{background:var(--mt-fail,var(--dsw-alias-state-error-primary,#b91c1c))}
+.mt-tag{font-size:12px;padding:1px 7px;border-radius:999px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));white-space:nowrap;font-size:12px}
+.mt-grow{flex:1;min-width:0}
+.mt-kws{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.mt-kw{font-size:12px;padding:1px 7px;border-radius:6px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-cols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:stretch}
+.mt-col{border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:10px;padding:8px;min-height:240px}
+.mt-col-h{display:flex;justify-content:space-between;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));margin-bottom:8px}
+.mt-task{border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:8px;padding:7px 9px;font-size:13px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
+.mt-task+.mt-task{margin-top:6px}
+.mt-task .mt-t1{font-weight:500;margin-bottom:1px}
+.mt-task .mt-mono{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt-empty{padding:14px 0;font-size:13px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-err{padding:14px;border-radius:10px;border:1px solid var(--dsw-alias-state-error-primary,#b91c1c);font-size:13px;white-space:pre-wrap}
+`
+
+    function ensureStyle() {
+      if (typeof document === 'undefined') return
+      if (document.getElementById(STYLE_ID)) return
+      const node = document.createElement('style')
+      node.id = STYLE_ID
+      node.textContent = CSS
+      document.head.appendChild(node)
     }
 
     // ---- 取数 -----------------------------------------------------------------
@@ -166,18 +139,13 @@ window.__ModuleLoader__.load({
         }
         if (typeof sessionId !== 'string' || sessionId === '') {
           setState({
-            status: 'error',
+            status: 'needs-session',
             snapshot: null,
-            error: '还没有绑定会话。先在任意会话的顶栏点一下「团队」，再回到这里（面板需要一个会话才能向宿主取数据）。',
+            error: '还没有绑定会话。先在任意会话的顶栏点一下「团队」，再回到这里。',
           })
           return
         }
         try {
-          // 调用形状（真机验过，别再改）：
-          // 1. `remote.X` 的返回值是 **RemoteResult** `{ ok, value }` / `{ ok:false, error }`；
-          // 2. `execute` 的第一个位置参数在 wire 上叫 **`agentId`（字符串）**，
-          //    传 `{ id }` 会被边界校验挡下（"wire field \"agentId\" failed boundary validation"）；
-          // 3. 命令要在 Host 侧声明 `input` 才能带参数，否则"命令未解析"，返回 undefined。
           const signal = new AbortController().signal
           const line = `/myteam_panel ${JSON.stringify({ op: 'snapshot' })}`
           const execution = await remote.execute(sessionId, line, [], signal)
@@ -186,13 +154,16 @@ window.__ModuleLoader__.load({
             setState({ status: 'error', snapshot: null, error: `命令失败：${execution.error?.message ?? '没有说明'}` })
             return
           }
-          const unwrapped = execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
+          const unwrapped =
+            execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
           const result = unwrapped?.result
           if (!result) {
             setState({
               status: 'error',
               snapshot: null,
-              error: `宿主没有返回执行结果（命令未解析）。返回的键：${unwrapped && typeof unwrapped === 'object' ? Object.keys(unwrapped).join('/') : String(unwrapped)}`,
+              error: `宿主没有返回执行结果（命令未解析）。返回的键：${
+                unwrapped && typeof unwrapped === 'object' ? Object.keys(unwrapped).join('/') : String(unwrapped)
+              }`,
             })
             return
           }
@@ -228,181 +199,322 @@ window.__ModuleLoader__.load({
       return { ...state, refresh: read }
     }
 
-    // ---- 三块视图 -------------------------------------------------------------
+    // ---- 小零件 ---------------------------------------------------------------
+
+    const Icon = ({ d }) =>
+      h(
+        'svg',
+        { viewBox: '0 0 24 24', 'aria-hidden': true },
+        h('path', { d }),
+      )
+
+    const statusDot = (status) => {
+      if (status === 'active' || status === 'running') return 'mt-dot run'
+      if (status === 'blocked' || status === 'gate') return 'mt-dot gate'
+      if (status === 'cancelled' || status === 'failed') return 'mt-dot fail'
+      return 'mt-dot'
+    }
+
+    const STATUS_ZH = {
+      active: '在册',
+      running: '进行中',
+      planned: '待开工',
+      blocked: '等依赖',
+      gate: '待裁决',
+      done: '已完成',
+      cancelled: '已取消',
+      released: '已释放',
+    }
 
     function StatCards({ snapshot }) {
       const totals = snapshot.totals ?? {}
+      const board = snapshot.board ?? { columns: {} }
+      const running = (board.columns?.running ?? []).length
+      const waiting = (board.columns?.gate ?? []).length
       const items = [
-        ['团队', totals.teams ?? 0],
-        ['在册成员', totals.membersActive ?? 0],
-        ['任务', totals.tasks ?? 0],
-        ['待处理命令', totals.commandsPending ?? 0],
+        { label: '团队', value: totals.teams ?? 0, note: `${(snapshot.members ?? []).length} 名成员` },
+        { label: '任务', value: totals.tasks ?? 0, note: `${running} 个在跑 · ${waiting} 个待裁决` },
+        { label: '在册成员', value: totals.membersActive ?? 0, note: '可接活的人' },
+        { label: '待处理命令', value: totals.commandsPending ?? 0, note: '工作单队列' },
       ]
       return h(
         'div',
-        { style: s.cards },
-        items.map(([label, value]) =>
-          h('div', { key: label, style: s.card }, h('div', { style: s.label }, label), h('div', { style: s.big }, String(value))),
+        { className: 'mt-grid mt-c4' },
+        items.map((item) =>
+          h(
+            'div',
+            { key: item.label, className: 'mt-card mt-stat' },
+            h('div', { className: 'mt-desc' }, item.label),
+            h('div', { className: 'mt-num' }, String(item.value)),
+            h('div', { className: 'mt-desc', style: { marginTop: 2, marginBottom: 0 } }, item.note),
+          ),
         ),
       )
     }
 
-    function Overview({ snapshot }) {
+    function Unavailable({ snapshot }) {
+      if (!snapshot.degraded) return null
+      const rows = snapshot.unavailable ?? []
+      return h(
+        'div',
+        { className: 'mt-banner' },
+        h(
+          'div',
+          null,
+          h('b', null, `有 ${rows.length} 个实体会不出来`),
+          h(
+            'div',
+            { className: 'mt-mono', style: { whiteSpace: 'pre-wrap' } },
+            rows
+              .slice(0, 6)
+              .map((row) => `${row.kind} ${row.id}：${row.code} ${row.message}`)
+              .join('\n'),
+          ),
+        ),
+      )
+    }
+
+    function Overview({ snapshot, go }) {
+      const teams = snapshot.teams ?? []
       return h(
         'div',
         null,
         h(StatCards, { snapshot }),
+        h(Unavailable, { snapshot }),
         h(
           'div',
-          { style: s.section },
-          h('div', { style: s.sectionTitle }, '团队'),
-          snapshot.teams.length === 0
-            ? h('div', { style: s.empty }, '还没有团队。让队长在会话里调用 myteam_create_team。')
-            : snapshot.teams.map((team) =>
-                h(
-                  'div',
-                  { key: team.id, style: s.row },
-                  h(
-                    'div',
-                    null,
-                    h('div', { style: { fontWeight: 500 } }, team.name || team.id),
-                    h('div', { style: s.mono }, team.goal || '（没有目标）'),
-                  ),
-                  h(
-                    'div',
-                    { style: { display: 'flex', gap: 8, alignItems: 'center' } },
-                    h('span', { style: s.pill }, team.status),
-                    h('span', { style: s.pill }, `成员 ${snapshot.members.filter((m) => m.teamId === team.id).length}`),
-                  ),
-                ),
-              ),
+          { className: 'mt-layer' },
+          h('b', null, '团队'),
+          h('span', null, `${teams.length} 个`),
+          h('i'),
+          h('button', { type: 'button', className: 'mt-ibtn', onClick: () => go('team') }, '看名册'),
         ),
+        teams.length === 0
+          ? h('div', { className: 'mt-empty' }, '还没有团队。让队长在会话里调用 myteam_create_team。')
+          : h(
+              'div',
+              { className: 'mt-grid mt-c2' },
+              teams.map((team) => {
+                const members = (snapshot.members ?? []).filter((member) => member.teamId === team.id)
+                return h(
+                  'div',
+                  { key: team.id, className: 'mt-card' },
+                  h(
+                    'div',
+                    { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                    h('span', { className: statusDot(team.status) }),
+                    h('span', { className: 'mt-nm' }, team.name || team.id),
+                    h('span', { className: 'mt-tag' }, STATUS_ZH[team.status] ?? team.status),
+                    h('span', { className: 'mt-grow' }),
+                    h('span', { className: 'mt-tag' }, `${members.length} 人`),
+                  ),
+                  h(
+                    'div',
+                    { className: 'mt-mono', style: { marginTop: 4, opacity: 0.75 } },
+                    team.goal || '（没有目标）',
+                  ),
+                  members.length === 0
+                    ? null
+                    : h(
+                        'div',
+                        { className: 'mt-kws' },
+                        members
+                          .slice(0, 6)
+                          .map((member) =>
+                            h('span', { key: member.id, className: 'mt-kw' }, member.instanceName || member.roleId),
+                          ),
+                      ),
+                )
+              }),
+            ),
       )
     }
 
-    function Board({ snapshot }) {
+    function Tasks({ snapshot }) {
       const board = snapshot.board ?? { columns: {}, tasks: [] }
       const byId = new Map((board.tasks ?? []).map((task) => [task.id ?? task.taskId, task]))
-      const memberName = new Map(snapshot.members.map((member) => [member.id, member.instanceName ?? member.roleId]))
-      return h(
-        'div',
-        { style: s.columns },
-        Object.entries(board.columns ?? {}).map(([bucket, ids]) =>
-          h(
-            'div',
-            { key: bucket, style: s.column },
-            h('div', { style: s.columnTitle }, h('span', null, BUCKET_LABEL[bucket] ?? bucket), h('span', null, String(ids.length))),
-            ids.length === 0
-              ? h('div', { style: { ...s.empty, padding: 0, fontSize: 12 } }, '—')
-              : ids.map((id) => {
-                  const task = byId.get(id) ?? {}
-                  const who = task.assigneeId ? memberName.get(task.assigneeId) : null
-                  return h(
-                    'div',
-                    { key: id, style: s.taskCard },
-                    h('div', { style: s.taskTitle }, task.title ?? id),
-                    h('div', { style: s.mono }, `${id}${task.zone ? ` · ${task.zone}` : ''}${who ? ` · ${who}` : ''}`),
-                  )
-                }),
-          ),
-        ),
-      )
-    }
-
-    function Roster({ snapshot }) {
-      if (snapshot.members.length === 0) {
-        return h('div', { style: s.empty }, '还没有成员。队长聘任之后会出现在这里。')
-      }
+      const memberName = new Map((snapshot.members ?? []).map((m) => [m.id, m.instanceName || m.roleId]))
       return h(
         'div',
         null,
-        snapshot.members.map((member) =>
-          h(
-            'div',
-            { key: member.id, style: s.row },
-            h(
+        h(Unavailable, { snapshot }),
+        h(
+          'div',
+          { className: 'mt-cols' },
+          BUCKETS.map(([bucket, label]) => {
+            const ids = board.columns?.[bucket] ?? []
+            return h(
               'div',
-              null,
-              h('div', { style: { fontWeight: 500 } }, member.instanceName || member.roleId),
-              h('div', { style: s.mono }, `${member.id} · ${member.roleId}`),
-            ),
-            h(
-              'div',
-              { style: { display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' } },
-              member.readOnly ? h('span', { style: s.pill }, '只读') : null,
-              member.hasSession ? null : h('span', { style: s.pill }, '无会话'),
-              h('span', { style: s.pill }, member.status),
-              ...(member.patterns ?? []).slice(0, 3).map((pattern) => h('span', { key: pattern, style: s.mono }, pattern)),
-            ),
-          ),
+              { key: bucket, className: 'mt-col' },
+              h(
+                'div',
+                { className: 'mt-col-h' },
+                h('span', null, label),
+                h('span', null, String(ids.length)),
+              ),
+              ids.length === 0
+                ? h('div', { className: 'mt-empty', style: { padding: 0, fontSize: 12 } }, '—')
+                : ids.map((id) => {
+                    const task = byId.get(id) ?? {}
+                    const who = task.assigneeId ? memberName.get(task.assigneeId) : null
+                    return h(
+                      'div',
+                      { key: id, className: 'mt-task' },
+                      h('div', { className: 'mt-t1' }, task.title ?? id),
+                      h(
+                        'div',
+                        { className: 'mt-mono', style: { opacity: 0.7 } },
+                        [id, task.zone, who].filter(Boolean).join(' · '),
+                      ),
+                    )
+                  }),
+            )
+          }),
         ),
+      )
+    }
+
+    function Team({ snapshot }) {
+      const teams = snapshot.teams ?? []
+      const members = snapshot.members ?? []
+      if (teams.length === 0) return h('div', { className: 'mt-empty' }, '还没有团队。')
+      return h(
+        'div',
+        null,
+        h(Unavailable, { snapshot }),
+        teams.map((team) => {
+          const roster = members.filter((member) => member.teamId === team.id)
+          return h(
+            'div',
+            { key: team.id, style: { marginTop: 14 } },
+            h(
+              'div',
+              { className: 'mt-layer' },
+              h('span', { className: statusDot(team.status) }),
+              h('b', null, team.name || team.id),
+              h('span', null, `${roster.length} 人`),
+              h('i'),
+              h('span', { className: 'mt-mono' }, team.id),
+            ),
+            h(
+              'div',
+              { className: 'mt-grid mt-c2' },
+              roster.map((member) =>
+                h(
+                  'div',
+                  { key: member.id, className: 'mt-card' },
+                  h(
+                    'div',
+                    { style: { display: 'flex', alignItems: 'center', gap: 8 } },
+                    h('span', { className: statusDot(member.status) }),
+                    h('span', { className: 'mt-nm' }, member.instanceName || member.roleId),
+                    h('span', { className: 'mt-tag' }, STATUS_ZH[member.status] ?? member.status),
+                    h('span', { className: 'mt-grow' }),
+                    member.readOnly ? h('span', { className: 'mt-tag' }, '只读') : null,
+                    member.hasSession ? null : h('span', { className: 'mt-tag' }, '无会话'),
+                  ),
+                  h('div', { className: 'mt-mono', style: { marginTop: 3, opacity: 0.7 } }, `${member.roleId} · ${member.id}`),
+                  (member.patterns ?? []).length === 0
+                    ? null
+                    : h(
+                        'div',
+                        { className: 'mt-kws' },
+                        member.patterns.slice(0, 4).map((pattern) =>
+                          h('span', { key: pattern, className: 'mt-kw' }, pattern),
+                        ),
+                      ),
+                ),
+              ),
+            ),
+          )
+        }),
       )
     }
 
     // ---- 面板本体 -------------------------------------------------------------
 
-    function MyTeamPanel(props) {
-      // **不要**从 props 取 ctx，也不要 `{...props}` 再传给组件：槽位 props 里的 `useXxx`
-      // 是绑定好的 hook，展开/复制会把它们弄坏（实测 `props.useSessions()` 报
-      // "Cannot read properties of undefined (reading 'useSessions')"；而 hook 抛在渲染中途，
-      // 下一次渲染就会出现 React #311 "更多 hook"，整个面板直接空白）。所以 ctx 用模块级变量。
+    function MyTeamPanel() {
+      // 槽位 props 里的 `useXxx` 是绑定好的 hook，**不能复制/展开**（会崩）；ctx 走模块级变量。
       const ctx = clientCtx
-      const sessionId = props.session?.id ?? props.sessionId ?? props.session?.header?.id ?? activeSessionId ?? null
       const [view, setView] = useState('overview')
-      const { status, snapshot, error, refresh } = useSnapshot(ctx, sessionId)
+      const { status, snapshot, error, refresh } = useSnapshot(ctx, activeSessionId)
+
+      const counts = snapshot?.totals ?? null
+      const go = (id) => setView(id)
 
       const body = (() => {
-        if (status === 'loading') return h('div', { style: s.empty }, '正在读取…')
-        if (status === 'error') {
-          return h(
-            'div',
-            { style: s.banner },
-            h('div', { style: { fontWeight: 600, marginBottom: 4 } }, '读不到面板数据'),
-            h('div', { style: s.mono, whiteSpace: 'pre-wrap' }, String(error)),
-          )
+        if (status === 'loading') return h('div', { className: 'mt-empty' }, '正在读取…')
+        if (status === 'needs-session' || status === 'error') {
+          return h('div', { className: 'mt-err' }, error)
         }
-        if (view === 'board') return h(Board, { snapshot })
-        if (view === 'roster') return h(Roster, { snapshot })
-        return h(Overview, { snapshot })
+        if (view === 'tasks') return h(Tasks, { snapshot })
+        if (view === 'team') return h(Team, { snapshot })
+        return h(Overview, { snapshot, go })
       })()
 
       return h(
         'div',
-        { style: s.root },
+        { className: 'mt-root' },
         h(
-          'div',
-          { style: s.inner },
-          h(
-            'div',
-            { style: s.head },
-            h('div', { style: s.title }, 'MyTeam'),
-            h('div', { style: s.sub }, snapshot ? `rev ${snapshot.rev} · ${snapshot.totals.members} 名成员 · ${snapshot.totals.tasks} 个任务` : ''),
-            h('div', { style: { flex: 1 } }),
-            h('button', { type: 'button', style: s.button, onClick: () => void refresh() }, '刷新'),
-          ),
-          snapshot?.degraded
-            ? h(
-                'div',
-                { style: s.banner },
-                h('div', { style: { fontWeight: 600, marginBottom: 4 } }, `有 ${snapshot.unavailable.length} 个实体会不出来`),
-                h(
-                  'div',
-                  { style: s.mono, whiteSpace: 'pre-wrap' },
-                  snapshot.unavailable
-                    .slice(0, 5)
-                    .map((row) => `${row.kind} ${row.id}：${row.code} ${row.message}`)
-                    .join('\n'),
-                ),
-              )
-            : null,
-          h(
-            'div',
-            { style: s.nav },
-            NAV.map((item) =>
-              h('button', { key: item.id, type: 'button', style: s.tab(view === item.id), onClick: () => setView(item.id) }, item.label),
+          'aside',
+          { className: 'mt-rail' },
+          h('div', { className: 'mt-rail-brand' }, 'mt'),
+          NAV.map((item) =>
+            h(
+              'button',
+              {
+                key: item.id,
+                type: 'button',
+                className: `mt-rail-btn${view === item.id ? ' on' : ''}`,
+                onClick: () => setView(item.id),
+                title: item.label,
+              },
+              h(Icon, { d: item.icon }),
+              h('span', null, item.label),
             ),
           ),
-          body,
+        ),
+        h(
+          'div',
+          { className: 'mt-pane' },
+          h(
+            'header',
+            { className: 'mt-hd' },
+            h(
+              'div',
+              null,
+              h('h2', null, '团队视图', h('span', { className: 'mt-scope' }, '· 当前项目')),
+              h(
+                'p',
+                { className: 'mt-sub' },
+                h('span', null, `${counts?.teams ?? '—'} 个团队`),
+                h('i'),
+                h('span', null, `${counts?.members ?? '—'} 名成员`),
+                h('i'),
+                h('span', null, `${counts?.tasks ?? '—'} 个任务`),
+                h('span', { style: { marginLeft: 6 } }, '数据来自项目事件日志'),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'mt-hd-r' },
+              h(
+                'button',
+                { type: 'button', className: 'mt-ibtn', onClick: () => void refresh(), title: '刷新' },
+                h(Icon, { d: 'M20 11a8 8 0 1 0-2 5.5M20 5v6h-6' }),
+                h('span', null, '刷新'),
+              ),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'mt-bar' },
+            h('span', { className: 'mt-chip' }, `rev ${snapshot?.rev ?? '—'}`),
+            h('span', { className: 'mt-chip' }, `${counts?.commandsPending ?? 0} 个工作单待处理`),
+            h('span', { className: 'mt-chip' }, `${counts?.membersActive ?? 0} 人可接活`),
+            snapshot?.degraded ? h('span', { className: 'mt-chip' }, `${counts?.unavailable ?? 0} 个实体异常`) : null,
+          ),
+          h('div', { className: 'mt-body' }, body),
         ),
       )
     }
@@ -410,12 +522,10 @@ window.__ModuleLoader__.load({
     /**
      * 会话顶栏的「团队」按钮。
      *
-     * 它存在的唯一理由：**它是唯一确定能拿到会话 id 的地方**（会话作用域的槽位，props 里带 `session`）。
-     * 点它 → 记住会话 → 打开面板。面板随后就能用这个会话向 Host 要数据。
+     * 它存在的唯一理由：**它是唯一确定能拿到会话 id 的地方**（`props.sessionId`）。
+     * 点它 → 记住会话 → 打开面板。面板随后用这个会话向 Host 要数据。
      */
     function SessionTeamButton(props) {
-      // 实测：会话作用域的槽位 props 里是 **`sessionId`（字符串）**，不是 `session` 对象。
-      // （`session` 类型那次探到的是 undefined；`sessionId` 是 string。）
       const sessionId = typeof props.sessionId === 'string' ? props.sessionId : props.session?.id ?? null
       const click = () => {
         if (typeof sessionId === 'string') activeSessionId = sessionId
@@ -442,12 +552,27 @@ window.__ModuleLoader__.load({
             fontSize: 13,
             color: 'inherit',
             background: 'transparent',
-            border: '1px solid var(--dsh-color-line, #e5e7eb)',
+            border: '1px solid var(--dsw-alias-line-secondary, #e5e7eb)',
             borderRadius: 6,
             cursor: 'pointer',
           },
         },
-        h(MyTeamIcon),
+        h(
+          'svg',
+          {
+            viewBox: '0 0 24 24',
+            width: 15,
+            height: 15,
+            fill: 'none',
+            stroke: 'currentColor',
+            strokeWidth: 1.75,
+            strokeLinecap: 'round',
+            strokeLinejoin: 'round',
+            'aria-hidden': true,
+          },
+          h('circle', { cx: 9, cy: 8, r: 3 }),
+          h('path', { d: 'M3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5M17 14a6 6 0 0 1 4 6' }),
+        ),
         h('span', null, '团队'),
       )
     }
@@ -456,7 +581,17 @@ window.__ModuleLoader__.load({
     function MyTeamIcon() {
       return h(
         'svg',
-        { viewBox: '0 0 24 24', width: 18, height: 18, fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+        {
+          viewBox: '0 0 24 24',
+          width: 18,
+          height: 18,
+          fill: 'none',
+          stroke: 'currentColor',
+          strokeWidth: 1.75,
+          strokeLinecap: 'round',
+          strokeLinejoin: 'round',
+          'aria-hidden': true,
+        },
         h('circle', { cx: 8, cy: 9, r: 3 }),
         h('circle', { cx: 16, cy: 15, r: 3 }),
         h('path', { d: 'M8 12v2a3 3 0 0 0 3 3h2' }),
@@ -464,20 +599,22 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      // 客户端的 ctx 也是**严格代理**：没声明的服务一访问就抛。
-      // 而且 `remote.X` 要按**命名空间**声明（`remote.commands`），只写 `remote` 不够——
-      // 实测 "cannot get property \"remote.commands\" without inject"。
-      // 第一次就是因为这个，取数 Promise 静默 reject，面板永远停在"正在读取"上。
+      // 客户端的 ctx 也是严格代理：没声明的服务一访问就抛。
+      // `remote.X` 要按**命名空间**声明（`remote.commands`），只写 `remote` 不够。
       inject: ['slots', 'layout', 'sessions', 'remote', 'remote.commands'],
       apply(ctx) {
         clientCtx = ctx
-        const Panel = (props) => h(MyTeamPanel, props)
-        ctx.slots.inject('main', () => ctx.slots.register({ name: 'main', key: PANEL_ID }, Panel))
+        ensureStyle()
+
+        // 中央面板：key 就是左侧栏那一项的 id（keyed 槽位只认 `key`）
+        ctx.slots.inject('main', () =>
+          ctx.slots.register({ name: 'main', key: PANEL_ID }, (props) => h(MyTeamPanel, props)),
+        )
         // 左侧栏入口
         ctx.slots.inject('sidebar.panellist', () =>
           ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 20, label: 'MyTeam' }, MyTeamIcon),
         )
-        // 会话顶栏的「团队」按钮：**拿会话 id 的唯一确定入口**（见 activeSessionId 的注释）
+        // 会话顶栏的「团队」按钮：拿会话 id 的唯一确定入口
         ctx.slots.inject('conversation.session.header.actions', () =>
           ctx.slots.register(
             { name: 'conversation.session.header.actions', id: 'myteam-open', order: 30, label: '团队' },
