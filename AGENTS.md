@@ -171,10 +171,13 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 **项目根是按会话的**：`workingDirectory.get(sessions.get(id))`。
 别用 `workingDirectory.defaultDirectory`——那是**部署兜底**（真机里是 `.dsh/profiles/desktop`）。
 
-下一步：面板视觉已照设计稿重做（见 `docs/caption/panel-client.md` §8），但**那一轮没能进真宿主观测**
-（`dsh_sandbox` / `dsh_plugin_ui` / `dsh_project_check` 三个工具在那个会话里都不在）——
-工具回来后第一件事：在 `dev` 沙盒点一次顶栏「团队」，再跑一次第二条门禁。
-之后可以继续 `startActivation`（成员会话投递）那条线。
+下一步：真宿主观测**已经做完了**（[real-host-observation.md](docs/caption/real-host-observation.md)）——
+面板能从会话顶栏打开，「运行 / 知识」有真实数据，队长工具真写进去过 `run-1-1bcc0bb7` /
+`knowledge-2-077ae096`。观测顺手记下一个**产品缺口**：`run.started` 只能由 `human` 触发，
+但人类没有任何入口（面板只读、会话命令只有 `myteam_panel`、队长工具故意没有它），
+于是队长建出来的 Run 永远停在「计划中」。
+下一步是先决定这条人类入口（命令还是面板按钮），顺带处理台账 §8 的四个界面细节和
+`src/app/run-commands.js` 里那句过期的头注释；之后才回到 `startActivation`（成员会话投递）。
 
 每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
 **未验清单跟着走，不会自己消失**：U-7 的**修法**已落地，但"`restrict` 是否真的生效"仍没验到；
