@@ -11,7 +11,9 @@
 
 import { commandReducers } from './command.js'
 import { evidenceReducers } from './evidence.js'
+import { knowledgeReducers } from './knowledge.js'
 import { memberReducers } from './member.js'
+import { runReducers } from './run.js'
 import { taskAttemptReducers } from './task-attempt.js'
 import { taskLifecycleReducers } from './task-lifecycle.js'
 import { teamReducers } from './team.js'
@@ -33,4 +35,6 @@ export const REDUCERS = Object.freeze({
   ...taskAttemptReducers,
   ...commandReducers,
   ...evidenceReducers,
+  ...runReducers,
+  ...knowledgeReducers,
 })

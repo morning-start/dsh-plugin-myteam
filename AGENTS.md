@@ -141,7 +141,7 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 ## 8. 现在到哪了
 
 已完成：**批 1**（存储原语 / 全序 / DAG / 事件存储）、**批 2**（角色：CRUD + hash + 引用计数）、
-**投影 fold**（24 类事件 → 六类实体）、**批 3**（建队 + 聘任 + 写集校验）、**F6b**（分身 K1–K4）、
+**投影 fold**（34 类事件 → 八类实体，含 `run` / `knowledge`）、**批 3**（建队 + 聘任 + 写集校验）、**F6b**（分身 K1–K4）、
 **批 4**（任务 + 依赖 + 防环 + 看板视图）、**批 5**（分配 + 命令队列 + drain + 裁决 + 完成）、
 **批 6**（写文件守卫 + 越界事后核）、**批 7**（真会话：`Sessions` / `ChangeLog` / `Agents` 三个适配器、
 守卫挂上 `tools.guard`、`index.js` 首次真接线，沙盒里确认过 `apply` 走到挂守卫）。
@@ -155,6 +155,12 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 **Web 面板**（`client.js`：左侧栏入口 + `main` 面板 + 会话顶栏「团队」按钮，经会话命令取数）；
 **成员卡**（整卡可点进详情：职责两行、工具 / Skill / 写集各两枚加 `…`、gen / 子成员 / hash 页脚；
 角色字段从定义文件读，读不到就写「未读到」，**不拿示例内容填空**）。
+
+**模型补口**（04 §3.14–§3.17 / 01 #24–#33）：`run` 与 `knowledge` 已进 `EVENT_TYPES`、接了 reducer，
+用例层在 `src/app/run-commands.js` / `knowledge-commands.js`，`test/run-knowledge.test.js` 7 条 +
+`test/run-knowledge-commands.test.js` 6 条（含负例）；`memory` / `effect` 是非事件存储，纯策略在
+`src/domain/memory.js` / `effect.js`（`test/memory-effect.test.js`），SQLite / 回执表适配器还没写，
+**不要**为了「补全」给它们造事件。
 
 **客户端的三个坑**（都在 `docs/caption/panel-client.md` §6–§7 里）：
 客户端 ctx 是严格代理，`inject` 要写 `'remote'` **和** `'remote.commands'`；

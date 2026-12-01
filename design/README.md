@@ -138,7 +138,7 @@
 - Run / Knowledge 是事件投影，改它们先改 `docs/contracts/01-事件目录.md` #24–#33，再改 `src/domain/events.js` 与 reducer。
 - Memory / Effect 不进事件流：前者是 SQLite 权威，后者是适配器写回执；把它们塞进事件会让一条业务动作出现两次写（C3）。事件目录 §1 已经把这两项登记为「不做事件的东西」。
 
-> 这一轮只补了 **04 模型 + 事件目录 + 错误码 + 设计稿**；代码里的 `EVENT_TYPES` / reducers 还没加 #24–#33，批 8 落 UI 前先补。错误码 02 新增 `WORKFLOW_UNRESOLVED` / `RUN_NOT_READY` / `KNOWLEDGE_NOT_READY`。
+> 这轮已补 **04 模型 + 事件目录 + 错误码 + 设计稿**；代码里 `EVENT_TYPES` 已加 #24–#33，`run.js` / `knowledge.js` reducer 与 `run-commands.js` / `knowledge-commands.js` 也已接上，`npm test` 440 通过。Memory / Effect 是独立存储，代码里还没有 SQLite / 回执表适配器——它们不走事件，不能照 run / knowledge 的方式补。
 
 ## 交互闭环（谁在哪一屏做什么）
 
@@ -208,7 +208,7 @@
 - 演示数据：项目 `storefront`，团队 `结算页模块化`（6 名成员含 1 子 + 1 个队长位置，12 任务）与 `上线检查清单`（5 任务），已归档团队 `支付页重构`（12 任务），1,284 条事件。
 - 角色详情以「林 · 实现者」为范例：名册 6 张成员卡都链到同一屏，队长位置单独一条链到团队；落地时按成员 id / roleId 取数。
 - 角色、工作流、蓝图三类定义都已是「卡片列表 + 独立详情 + 编辑提案」；保存与发布分开，发布统一在 `g-publish` 确认。
-- 这一轮（2026-11-30）收口了角色 / 成员面、`p-verdict`、`p-defs` 与 `p-audit`：`g-roles` 删掉队长卡、去掉 baseHash 三态；`p-roster` 队长改位置带；`p-summon` 事件改 `member.appointed`、收窄改为选 zone；`p-tasks` / `p-task` / `p-overview` / `p-teams` 去掉 token；`p-audit` 删批次与 Effect，改成「时间 · 实体 · 类型 · 主体 · 幂等键」；`p-defs` 只留 v1 的来源 / 当前 hash / 引用数；全仓库去掉不存在的 `projectSeq`。工作流 / 蓝图卡也按同一套重做；`p-states` 补了四种运行态与实体级 `unavailable`；`p-team-new` 区分 4 名成员 + 1 个队长位置；`p-lanes` 补赵的泳道；`p-dag` 修了 c1 / c3 / t5 的派生态。**还没定**：Run 的 `completionCondition` 结构化、team MemoryBank 的 `writers` 授权入口、Effect `requestKey` 的重试口径（04 §8 Q5–Q7）；代码里的 `EVENT_TYPES` / reducers 还没补 #24–#33，批 8 落 UI 前先补。
+- 这一轮（2026-11-30）收口了角色 / 成员面、`p-verdict`、`p-defs` 与 `p-audit`：`g-roles` 删掉队长卡、去掉 baseHash 三态；`p-roster` 队长改位置带；`p-summon` 事件改 `member.appointed`、收窄改为选 zone；`p-tasks` / `p-task` / `p-overview` / `p-teams` 去掉 token；`p-audit` 删批次与 Effect，改成「时间 · 实体 · 类型 · 主体 · 幂等键」；`p-defs` 只留 v1 的来源 / 当前 hash / 引用数；全仓库去掉不存在的 `projectSeq`。工作流 / 蓝图卡也按同一套重做；`p-states` 补了四种运行态与实体级 `unavailable`；`p-team-new` 区分 4 名成员 + 1 个队长位置；`p-lanes` 补赵的泳道；`p-dag` 修了 c1 / c3 / t5 的派生态。**还没接**：`MemoryBank` / `MemoryEntry` 的 SQLite 适配器与 `EffectReceipt` 的回执表还没写；它们不进事件流，不能用 run / knowledge 的方式补。04 §8 Q5–Q7 仍是开放问题。
 - 用 `414` 这类窄宽体检时会报「div.dsh-app 伸出屏幕」：外框是 1280 的桌面画幅（`dsh/view` / `dsh/sidebar`），不是内容溢出；内容自己的窄屏规则在 `myteam.css` 的 `≤760px` 段（双列并单列、卡片一列、面包屑折行）。
 
 

@@ -50,6 +50,16 @@ export const EVENT_TYPES = Object.freeze([
   'command.applied',
   'command.rejected',
   'evidence.recorded',
+  'run.created',
+  'run.started',
+  'run.updated',
+  'run.completed',
+  'run.cancelled',
+  'knowledge.proposed',
+  'knowledge.adopted',
+  'knowledge.rejected',
+  'knowledge.revised',
+  'knowledge.superseded',
 ])
 
 const EVENT_TYPE_PATTERN = /^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/

@@ -25,7 +25,7 @@
  * 实体种类 —— 事件 key 的第一段（contracts/01 §0）。
  * id 必须匹配 /^[a-z0-9]+(-[a-z0-9]+)*$/，因为宿主的 per-record key
  * 只接受 [a-zA-Z0-9_-]（探针实测，08 F1）。
- * @typedef {'team' | 'captain' | 'member' | 'task' | 'command' | 'evidence'} EntityKind
+ * @typedef {'team' | 'captain' | 'member' | 'task' | 'command' | 'evidence' | 'run' | 'knowledge'} EntityKind
  */
 export const ENTITY_KINDS = Object.freeze([
   'team',
@@ -34,6 +34,8 @@ export const ENTITY_KINDS = Object.freeze([
   'task',
   'command',
   'evidence',
+  'run',
+  'knowledge',
 ])
 
 /**

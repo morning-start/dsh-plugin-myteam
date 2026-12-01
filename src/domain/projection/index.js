@@ -30,7 +30,7 @@
  * |---|---|
  * | `core.js` | 状态容器与读取器（`entityOf` / `listOf` / `snapshot` …） |
  * | `context.js` | reducer 共用的只读检查（证据计数、活跃 attempt、转移校验） |
- * | `team.js` `member.js` `task-lifecycle.js` `task-attempt.js` `command.js` `evidence.js` | 各自的 reducer |
+ * | `team.js` `member.js` `task-lifecycle.js` `task-attempt.js` `command.js` `evidence.js` `run.js` `knowledge.js` | 各自的 reducer |
  * | `reducers.js` | 类型 → reducer 的唯一注册表 |
  *
  * 分开的原因很实在：不拆的话这个文件已经 674 行，而事件类型只会变多。
