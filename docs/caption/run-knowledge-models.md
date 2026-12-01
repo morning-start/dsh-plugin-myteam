@@ -71,6 +71,8 @@
   成员工具从 2 个加到 3 个（`knowledge_propose`）。成员的 deny 清单跟着 `CAPTAIN_TOOL_NAMES` 自动扩，
   防漂移测试同步更新。
 - **Did**：`buildPanelSnapshot` 增加 `runs` 与 `knowledge`，并列入 `unavailable` 扫描；totals 加两项。
+- **Did**：`client.js` 左侧栏加「运行 / 知识」两项；运行页显示状态、完成条件、`taskMap` 计数；
+  知识页按待采纳 / 已采纳 / 已拒绝 / 已被取代分组。没有加写动作——面板仍只读。
 - **Decided**：`run.started` **没有做成队长工具**——它是人类批准计划的那一步；队长工具只建 `planned` Run。
 - **Decided**：`knowledge_propose` 是成员工具，但 `prepareProposer` 允许队长也调；提案不属于破坏性动作。
 - **Evidence**：`test/captain-tools.test.js` 新增 2 条（Run 工具链、无证据采纳被拒），`test/panel.test.js` 新增 1 条。
@@ -82,5 +84,5 @@
   `node --test --test-name-pattern "condition change without"` 立刻失败；恢复后全绿。
 - `check-project.mjs`（dsh-plugin-creator）→ **12 pass / 0 warn / 0 fail**；第二条门禁这次跑成了。
 - **没验到**：真宿主里的工具注册与面板 UI。这一轮改了 `index.js` 接线（注入 `runs` / `knowledge` 与 3 个新成员工具），
-  但没在 `dev` 沙盒里点过；面板快照有数据，客户端还没加 Run / Knowledge 标签页。
-- **Next**：面板 UI 两个标签页；`completeRun` 之前先定完成条件结构；Memory / Effect 等各自的存储端口。
+  客户端新增两个标签页，但都没在 `dev` 沙盒里点过；只做了 `node --check client.js` 与快照测试。
+- **Next**：面板写动作（人类批准 `run.started` 等）；`completeRun` 之前先定完成条件结构；Memory / Effect 等各自的存储端口。

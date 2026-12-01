@@ -138,7 +138,7 @@
 - Run / Knowledge 是事件投影，改它们先改 `docs/contracts/01-事件目录.md` #24–#33，再改 `src/domain/events.js` 与 reducer。
 - Memory / Effect 不进事件流：前者是 SQLite 权威，后者是适配器写回执；把它们塞进事件会让一条业务动作出现两次写（C3）。事件目录 §1 已经把这两项登记为「不做事件的东西」。
 
-> 这轮已补 **04 模型 + 事件目录 + 错误码 + 设计稿**；代码里 `EVENT_TYPES` 已加 #24–#33，`run.js` / `knowledge.js` reducer、`run-commands.js` / `knowledge-commands.js` 用例层、队长 / 成员工具与面板快照的 `runs` / `knowledge` 也都接上了，`npm test` 443 通过。Memory / Effect 是独立存储，代码里还没有 SQLite / 回执表适配器——它们不走事件，不能照 run / knowledge 的方式补。
+> 这轮已补 **04 模型 + 事件目录 + 错误码 + 设计稿**；代码里 `EVENT_TYPES` 已加 #24–#33，`run.js` / `knowledge.js` reducer、`run-commands.js` / `knowledge-commands.js` 用例层、队长 / 成员工具、面板快照与客户端「运行 / 知识」两个标签页也都接上了，`npm test` 443 通过。Memory / Effect 是独立存储，代码里还没有 SQLite / 回执表适配器——它们不走事件，不能照 run / knowledge 的方式补。
 
 ## 交互闭环（谁在哪一屏做什么）
 

@@ -43,6 +43,8 @@ window.__ModuleLoader__.load({
       { id: 'overview', label: '概览', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z' },
       { id: 'tasks', label: '任务', icon: 'M3 4h5v16H3zM10 4h5v11h-5zM17 4h4v7h-4z' },
       { id: 'team', label: '团队', icon: 'M9 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5M17 14a6 6 0 0 1 4 6' },
+      { id: 'runs', label: '运行', icon: 'M4 7h12a3 3 0 0 1 3 3v7M7 4l-3 3 3 3M20 17l-3 3-3-3' },
+      { id: 'knowledge', label: '知识', icon: 'M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h6' },
     ]
 
     const BUCKETS = [
@@ -138,6 +140,13 @@ window.__ModuleLoader__.load({
 .mt-dl{display:grid;grid-template-columns:96px 1fr;gap:6px 12px;font-size:13px}
 .mt-dl dt{color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font-size:12px}
 .mt-dl dd{margin:0;min-width:0}
+.mt-runs{display:grid;gap:10px}
+.mt-run .mt-purpose{min-height:0}
+.mt-run-meta{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-kcard .mt-purpose{min-height:0}
+.mt-kcard .mt-kws{margin-top:6px}
+.mt-khead{display:flex;align-items:center;gap:8px;min-width:0}
+.mt-khead .mt-nm{flex:1}
 /* 面板是**桌面窗格**：设计稿按 1280 画。窄到手机宽度时只做"不塌"的兜底，不追求好看 */
 @media (max-width:900px){
   .mt-c4{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -260,6 +269,20 @@ window.__ModuleLoader__.load({
       done: '已完成',
       cancelled: '已取消',
       released: '已释放',
+    }
+
+    const RUN_STATUS_ZH = {
+      planned: '计划中',
+      running: '进行中',
+      completed: '已完成',
+      cancelled: '已取消',
+    }
+
+    const KNOWLEDGE_STATUS_ZH = {
+      proposed: '待采纳',
+      adopted: '已采纳',
+      rejected: '已拒绝',
+      superseded: '已被取代',
     }
 
     function StatCards({ snapshot }) {
@@ -407,6 +430,107 @@ window.__ModuleLoader__.load({
             )
           }),
         ),
+      )
+    }
+
+    function Runs({ snapshot }) {
+      const runs = snapshot.runs ?? []
+      return h(
+        'div',
+        null,
+        h(Unavailable, { snapshot }),
+        runs.length === 0
+          ? h('div', { className: 'mt-empty' }, '还没有 Run。让队长在会话里调用 myteam_run_create。')
+          : h(
+              'div',
+              { className: 'mt-runs' },
+              runs.map((run) => {
+                const mapped = (run.taskMap ?? []).reduce((sum, entry) => sum + (entry.taskIds?.length ?? 0), 0)
+                return h(
+                  'div',
+                  { key: run.id, className: 'mt-card mt-run' },
+                  h(
+                    'div',
+                    { className: 'mt-mcard-h' },
+                    h('span', { className: statusDot(run.status) }),
+                    h('span', { className: 'mt-nm' }, run.id),
+                    h('span', { className: 'mt-tag' }, RUN_STATUS_ZH[run.status] ?? run.status),
+                    h('span', { className: 'mt-grow' }),
+                    h('span', { className: 'mt-mono', style: { opacity: 0.7, maxWidth: '42%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, run.workflowId),
+                  ),
+                  h('p', { className: 'mt-purpose', title: run.completionCondition }, run.completionCondition || '（未写完成条件）'),
+                  h(
+                    'div',
+                    { className: 'mt-run-meta' },
+                    h('span', null, `定义 rev ${run.workflowRevision ?? '—'}`),
+                    h('span', null, `完成条件 rev ${run.completionRevision ?? '—'}`),
+                    h('span', null, `${mapped} 个任务映射`),
+                    h('span', null, `configRev ${run.configRev ?? '—'}`),
+                  ),
+                )
+              }),
+            ),
+      )
+    }
+
+    function KnowledgeCard({ entry }) {
+      return h(
+        'div',
+        { className: 'mt-card mt-kcard' },
+        h(
+          'div',
+          { className: 'mt-khead' },
+          h('span', { className: 'mt-nm', title: entry.title }, entry.title),
+          h('span', { className: 'mt-tag' }, KNOWLEDGE_STATUS_ZH[entry.status] ?? entry.status),
+          h('span', { className: 'mt-mono', style: { opacity: 0.65 } }, `rev ${entry.revision ?? '—'}`),
+        ),
+        h('p', { className: 'mt-purpose', title: entry.body }, entry.body || '（没有正文）'),
+        h(
+          'div',
+          { className: 'mt-kws' },
+          h('span', { className: 'mt-kw' }, `证据 ${(entry.evidenceIds ?? []).length}`),
+          h('span', { className: 'mt-kw' }, `来源任务 ${(entry.sourceTaskIds ?? []).length}`),
+          entry.supersededBy ? h('span', { className: 'mt-kw' }, `→ ${entry.supersededBy}`) : null,
+        ),
+      )
+    }
+
+    function Knowledge({ snapshot }) {
+      const entries = snapshot.knowledge ?? []
+      const groups = [
+        ['proposed', '待采纳'],
+        ['adopted', '已采纳'],
+        ['rejected', '已拒绝'],
+        ['superseded', '已被取代'],
+      ]
+      const shown = groups
+        .map(([status, label]) => [status, label, entries.filter((entry) => entry.status === status)])
+        .filter(([, , list]) => list.length > 0)
+
+      return h(
+        'div',
+        null,
+        h(Unavailable, { snapshot }),
+        entries.length === 0
+          ? h('div', { className: 'mt-empty' }, '还没有知识。成员或队长可以用 myteam_knowledge_propose 提案。')
+          : shown.map(([status, label, list]) =>
+              h(
+                'div',
+                { key: status },
+                h(
+                  'div',
+                  { className: 'mt-layer' },
+                  h('b', null, label),
+                  h('span', null, `${list.length} 条`),
+                  h('i'),
+                ),
+                h(
+                  'div',
+                  { className: 'mt-grid mt-c2' },
+                  list.map((entry) => h(KnowledgeCard, { key: entry.id, entry })),
+                ),
+              ),
+            ),
       )
     }
 
@@ -597,6 +721,8 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'mt-err' }, error)
         }
         if (view === 'tasks') return h(Tasks, { snapshot })
+        if (view === 'runs') return h(Runs, { snapshot })
+        if (view === 'knowledge') return h(Knowledge, { snapshot })
         if (view === 'team') {
           if (openMember) {
             return h(MemberDetail, {
@@ -650,6 +776,10 @@ window.__ModuleLoader__.load({
                 h('span', null, `${counts?.members ?? '—'} 名成员`),
                 h('i'),
                 h('span', null, `${counts?.tasks ?? '—'} 个任务`),
+                h('i'),
+                h('span', null, `${counts?.runs ?? '—'} 个 Run`),
+                h('i'),
+                h('span', null, `${counts?.knowledge ?? '—'} 条知识`),
                 h('span', { style: { marginLeft: 6 } }, '数据来自项目事件日志'),
               ),
             ),
