@@ -251,6 +251,7 @@ export const CAPTAIN_TOOL_NAMES = Object.freeze([
   'myteam_run_create',
   'myteam_run_update',
   'myteam_run_cancel',
+  'myteam_run_complete',
   'myteam_knowledge_adopt',
   'myteam_knowledge_reject',
   'myteam_knowledge_revise',
@@ -275,7 +276,7 @@ export const CAPTAIN_TOOL_NAMES = Object.freeze([
  *   runtime: { refresh: () => Promise<any>, projection: any, zoneMap: (root: string) => Promise<any>, rolesFor: (root: string) => any },
  *   teams: { createTeam: Function, appointMember: Function, releaseMember: Function, cloneMember: Function },
  *   tasks: { createTask: Function, addDependency: Function, assignTask: Function, drain: Function, review: Function, completeTask: Function },
- *   runs: { createRun: Function, updateRun: Function, cancelRun: Function },
+ *   runs: { createRun: Function, updateRun: Function, cancelRun: Function, completeRun: Function },
  *   knowledge: { adoptKnowledge: Function, rejectKnowledge: Function, reviseKnowledge: Function, supersedeKnowledge: Function },
  *   seqOf: (sessionId: string) => Promise<number>,
  *   rootOf: (sessionId: string) => Promise<string | null>,
@@ -663,6 +664,19 @@ export function createCaptainTools(deps) {
         const result = await deps.runs.cancelRun(deps.runtime.projection, actor, args)
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
         return { ok: true, message: `Run 已取消：${args.runId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_run_complete',
+      description:
+        'Complete a run once every task in its taskMap is done. The completionCondition string is a human summary; ' +
+        'v1 judges the structured taskMap, not the prose.',
+      parameters: { type: 'object', properties: { runId: { type: 'string' } }, required: ['runId'] },
+      async run(args, actor) {
+        const result = await deps.runs.completeRun(deps.runtime.projection, actor, args)
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return { ok: true, message: `Run 已完成：${args.runId}` }
       },
     }),
 

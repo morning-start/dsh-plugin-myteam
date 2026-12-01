@@ -9,6 +9,7 @@
 import { fail, ok } from '../kernel/result.js'
 import { createEvent } from '../domain/events.js'
 import { applyEvent, ENTITY_STATE } from '../domain/projection/index.js'
+import { completionOf } from '../domain/run.js'
 
 /**
  * @param {{ store: import('../ports/ports.js').EventStore, ids: { next: (prefix: string) => string }, clock: { now: () => number } }} deps
@@ -145,6 +146,37 @@ export function createRunCommands(deps) {
       const written = await appendOne(projection, event)
       if (!written.ok) return written
       return ok({ runId, .../** @type {any} */ (written).value })
+    },
+
+    /**
+     * 完成 Run（v1：taskMap 里每个任务都 done）。条件字符串只是摘要，不解析。
+     * @param {import('../domain/projection/core.js').Projection} projection
+     * @param {any} actor
+     * @param {{ runId: string }} input
+     */
+    async completeRun(projection, actor, input) {
+      const authorized = requireCaptain(actor)
+      if (!authorized.ok) return authorized
+      const existing = requireRun(projection, input.runId)
+      if (!existing.ok) return existing
+
+      const completion = completionOf(existing.value.data, (taskId) => {
+        const record = projection.entities.get(`task__${taskId}`)
+        return record?.state === ENTITY_STATE.OK ? record.data?.status ?? null : null
+      })
+      if (!completion.ok) return completion
+
+      const event = createEvent({
+        type: 'run.completed',
+        actor,
+        at: deps.clock.now(),
+        entity: { kind: 'run', id: input.runId },
+        revision: existing.value.revision + 1,
+        payload: { completionRevision: existing.value.data.completionRevision },
+      })
+      const written = await appendOne(projection, event)
+      if (!written.ok) return written
+      return ok({ runId: input.runId, .../** @type {any} */ (written).value })
     },
 
     /**

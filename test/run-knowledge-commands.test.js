@@ -58,6 +58,61 @@ function seedTaskAndEvidence() {
   ]
 }
 
+function taskDone() {
+  return [
+    teamCreated(),
+    makeEvent({
+      type: 'task.created',
+      kind: 'task',
+      id: 't1',
+      revision: 1,
+      payload: { title: '任务', acceptance: ['能跑'], priority: 1 },
+      at: 310,
+    }),
+    makeEvent({
+      type: 'task.assigned',
+      kind: 'task',
+      id: 't1',
+      revision: 2,
+      payload: { memberId: 'm1', attemptId: 't1#1', fromSeq: 0 },
+      at: 311,
+    }),
+    makeEvent({
+      type: 'evidence.recorded',
+      kind: 'evidence',
+      id: 'e1',
+      revision: 1,
+      payload: { taskId: 't1', attemptId: 't1#1', kind: 'note', summary: '做完了' },
+      actor: memberActor('m1'),
+      at: 312,
+    }),
+    makeEvent({
+      type: 'task.submitted',
+      kind: 'task',
+      id: 't1',
+      revision: 3,
+      payload: { attemptId: 't1#1', toSeq: 1 },
+      at: 313,
+    }),
+    makeEvent({
+      type: 'task.verdict',
+      kind: 'task',
+      id: 't1',
+      revision: 4,
+      payload: { attemptId: 't1#1', outcome: 'pass', note: '可以' },
+      at: 314,
+    }),
+    makeEvent({
+      type: 'task.completed',
+      kind: 'task',
+      id: 't1',
+      revision: 5,
+      payload: { attemptId: 't1#1' },
+      at: 315,
+    }),
+  ]
+}
+
 test('create -> start -> update -> cancel writes one event per action and folds each time', async () => {
   const { store, run } = setup()
   let projection = await seed(store, [teamCreated()])
@@ -123,6 +178,54 @@ test('startRun is human-only and a bad update writes nothing', async () => {
   })
   assert.equal(/** @type {any} */ (badUpdate).error.code, 'INVALID_PAYLOAD')
   assert.equal(store.size, 2, 'only team + run.created; the bad update must not be written')
+})
+
+test('completeRun requires every mapped task to be done', async () => {
+  const { store, run } = setup()
+  let projection = await seed(store, taskDone())
+  const created = await run.createRun(projection, captain, {
+    teamId: 'core',
+    workflowId: 'wf',
+    workflowRevision: 1,
+    workflowHash: 'h',
+    configRev: 1,
+    completionCondition: 't1 done',
+  })
+  assert.equal(created.ok, true, JSON.stringify(created))
+  projection = await projectionOf(store)
+  await run.startRun(projection, humanActor(), { runId: 'run-1' })
+  projection = await projectionOf(store)
+  await run.updateRun(projection, captain, { runId: 'run-1', taskMapDelta: { set: [{ templateKey: 'T1', taskIds: ['t1'] }] } })
+  projection = await projectionOf(store)
+
+  const completed = await run.completeRun(projection, captain, { runId: 'run-1' })
+  assert.equal(completed.ok, true, JSON.stringify(completed))
+  projection = await projectionOf(store)
+  assert.equal(projection.entities.get('run__run-1').data.status, 'completed')
+})
+
+test('completeRun refuses while a mapped task is not done, and writes nothing', async () => {
+  const { store, run } = setup()
+  let projection = await seed(store, seedTaskAndEvidence())
+  await run.createRun(projection, captain, {
+    teamId: 'core',
+    workflowId: 'wf',
+    workflowRevision: 1,
+    workflowHash: 'h',
+    configRev: 1,
+    completionCondition: 't1 done',
+  })
+  projection = await projectionOf(store)
+  await run.startRun(projection, humanActor(), { runId: 'run-1' })
+  projection = await projectionOf(store)
+  await run.updateRun(projection, captain, { runId: 'run-1', taskMapDelta: { set: [{ templateKey: 'T1', taskIds: ['t1'] }] } })
+  projection = await projectionOf(store)
+  const before = store.size
+
+  const completed = await run.completeRun(projection, captain, { runId: 'run-1' })
+  assert.equal(completed.ok, false)
+  assert.equal(completed.error.code, 'RUN_NOT_READY')
+  assert.equal(store.size, before, 'the refused completion must not be written')
 })
 
 test('knowledge propose -> adopt -> revise -> supersede keeps one event per action', async () => {

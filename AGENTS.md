@@ -148,7 +148,7 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 
 进行中：**批 8 收尾**（面板已通，视觉与剩余 26 屏未做）。
 
-已完成：主体解析 `resolvePrincipal`、**十七个工具**（三个成员 + 十四个队长，沙盒里确认过工具注册形状）、
+已完成：主体解析 `resolvePrincipal`、**十八个工具**（三个成员 + 十五个队长，沙盒里确认过工具注册形状）、
 面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；
 **U-7 修法**（`src/app/member-setup.js`：用 `deny` 在成员作用域里去掉队长工具）、
 **U-14 落点**（`subagents.interrupt` + `{ kind: 'user' }`）、
@@ -157,9 +157,9 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 角色字段从定义文件读，读不到就写「未读到」，**不拿示例内容填空**）。
 
 **模型补口**（04 §3.14–§3.17 / 01 #24–#33）：`run` 与 `knowledge` 已进 `EVENT_TYPES`、接了 reducer，
-用例层在 `src/app/run-commands.js` / `knowledge-commands.js`；队长工具加到 14 个、成员工具 3 个，
+用例层在 `src/app/run-commands.js` / `knowledge-commands.js`；队长工具加到 15 个、成员工具 3 个，
 面板快照带 `runs` / `knowledge`，客户端也加了「运行 / 知识」两个标签页。`test/run-knowledge.test.js` 7 条 +
-`test/run-knowledge-commands.test.js` 6 条（含负例）；`memory` / `effect` 是非事件存储，纯策略在
+`test/run-knowledge-commands.test.js` 8 条（含负例）；`memory` / `effect` 是非事件存储，纯策略在
 `src/domain/memory.js` / `effect.js`（`test/memory-effect.test.js`），SQLite / 回执表适配器还没写，
 **不要**为了「补全」给它们造事件。
 

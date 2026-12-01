@@ -296,6 +296,10 @@ test('the run tools create, update and cancel through the same captain session',
     )
     assert.equal(updated.ok, true, JSON.stringify(updated))
 
+    const empty = await s.captainTools.myteam_run_complete.execute({ runId: created.runId }, captainExec)
+    assert.equal(empty.ok, false)
+    assert.equal(empty.code, 'RUN_NOT_READY')
+
     const cancelled = await s.captainTools.myteam_run_cancel.execute({ runId: created.runId, reason: '换方案' }, captainExec)
     assert.equal(cancelled.ok, true, JSON.stringify(cancelled))
 
@@ -338,7 +342,7 @@ test('every captain tool states its required parameters, so the model cannot cal
     const tools = createCaptainTools({ runtime: s.rt, teams: s.teams, tasks: s.tasks, seqOf: async () => 0, rootOf: async () => s.root })
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      ['myteam_create_team', 'myteam_appoint', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
+      ['myteam_create_team', 'myteam_appoint', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
     )
     for (const tool of tools) {
       assert.equal(tool.parameters.type, 'object')

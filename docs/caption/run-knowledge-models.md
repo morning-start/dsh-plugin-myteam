@@ -58,16 +58,16 @@
 - **Decided**：这两个用例层的 `appendOne` **先纯折一遍再写**。旧用例层是「写后折」——
   reducer 拒绝时事件已经落盘，只能把实体 poison；新模型不沿用。现在坏动作在 append 之前返回，
   `store.size` 不变。
-- **Decided**：`completeRun` 先不做。04 §8 Q5 的完成条件还是字符串，谁都能说「完成了」；
-  在条件结构化之前给一个 `completeRun` 等于把门禁变成一句声明。
+- **Decided**：`completeRun` 用 **taskMap 里每个任务都 done** 做 v1 结构判定；`completionCondition`
+  字符串仍只是给人看的摘要，不解析。空 taskMap 拒绝完成——不许把空数组当成“所有任务都完成”。
 - **Decided**：`knowledge.superseded` 的「后继必须 adopted」放在用例层，不放进 reducer。
   原因：同一毫秒的 `orderKey` 会先折旧条目的 supersede 事件，这时后继还没折进来；
   fold 里跨实体判先后是把 E4 的已知代价又请回来。
-- **Evidence**：`test/run-knowledge-commands.test.js` 6 条。
+- **Evidence**：`test/run-knowledge-commands.test.js` 8 条。
 
 ## 6. 工具与面板数据
 
-- **Did**：队长工具从 7 个加到 14 个（`run_create/update/cancel`、`knowledge_adopt/reject/revise/supersede`）；
+- **Did**：队长工具从 7 个加到 15 个（`run_create/update/cancel/complete`、`knowledge_adopt/reject/revise/supersede`）；
   成员工具从 2 个加到 3 个（`knowledge_propose`）。成员的 deny 清单跟着 `CAPTAIN_TOOL_NAMES` 自动扩，
   防漂移测试同步更新。
 - **Did**：`buildPanelSnapshot` 增加 `runs` 与 `knowledge`，并列入 `unavailable` 扫描；totals 加两项。
@@ -80,10 +80,10 @@
 
 ## 7. 验证与没验到的
 
-- `npm test` → **443 pass / 0 fail**，exit 0。
+- `npm test` → **445 pass / 0 fail**，exit 0。
 - **看过守卫红**：把 `run.updated` 的 `completionRevision` 检查改成 `if (false && …)`，
   `node --test --test-name-pattern "condition change without"` 立刻失败；恢复后全绿。
 - `check-project.mjs`（dsh-plugin-creator）→ **12 pass / 0 warn / 0 fail**；第二条门禁这次跑成了。
 - **没验到**：真宿主里的工具注册与面板 UI。这一轮改了 `index.js` 接线（注入 `runs` / `knowledge` 与 3 个新成员工具），
   客户端新增两个标签页，但都没在 `dev` 沙盒里点过；只做了 `node --check client.js` 与快照测试。
-- **Next**：面板写动作（人类批准 `run.started` 等）；`completeRun` 之前先定完成条件结构；Memory / Effect 等各自的存储端口。
+- **Next**：面板写动作（人类批准 `run.started` 等）；更复杂的 Run 完成条件（04 §8 Q5）；Memory / Effect 等各自的存储端口。

@@ -5,7 +5,7 @@
  * 终态没有出口；`updated` 不是状态变化，它只改条件 / 任务映射。
  */
 
-import { fail } from '../kernel/result.js'
+import { fail, ok } from '../kernel/result.js'
 
 export const RUN_STATUSES = Object.freeze(['planned', 'running', 'completed', 'cancelled'])
 
@@ -40,4 +40,31 @@ export function runTransition(status, action) {
     )
   }
   return { ok: true, value: RUN_TRANSITIONS[action].to }
+}
+
+/**
+ * v1 的完成判定：**taskMap 里每个任务都 done**。
+ *
+ * `completionCondition` 仍是给人看的摘要，不解析（04 §8 Q5）。所以这里刻意只依赖
+ * 结构化的 taskMap——只要映射存在，判定就是可重复的；映射为空时拒绝"完成"，
+ * 不许把空数组当成"所有任务都完成"。
+ *
+ * @param {{ taskMap?: readonly { taskIds?: readonly string[] }[] }} run
+ * @param {(taskId: string) => string | null} statusOf 返回 null 表示任务不存在 / 不可读
+ */
+export function completionOf(run, statusOf) {
+  const taskIds = [...new Set((run.taskMap ?? []).flatMap((entry) => entry.taskIds ?? []))]
+  if (taskIds.length === 0) {
+    return fail('RUN_NOT_READY', 'this run has no mapped tasks; refusing to complete an empty run')
+  }
+  for (const taskId of taskIds) {
+    const status = statusOf(taskId)
+    if (status !== 'done') {
+      return fail(
+        'RUN_NOT_READY',
+        `task "${taskId}" is ${status ?? 'missing or unreadable'}; every mapped task must be done before the run can complete`,
+      )
+    }
+  }
+  return ok({ taskIds })
 }
