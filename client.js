@@ -138,6 +138,14 @@ window.__ModuleLoader__.load({
 .mt-foot .mt-go{margin-left:auto;font-family:var(--dsh-font,inherit)}
 .mt-back{display:inline-flex;align-items:center;gap:4px;margin-bottom:10px;padding:4px 8px;min-height:24px;border:0;background:none;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font:inherit;font-size:12px;cursor:pointer}
 .mt-dl{display:grid;grid-template-columns:96px 1fr;gap:6px 12px;font-size:13px}
+.mt-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;font:inherit;font-size:12px;border-radius:6px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));background:none;color:inherit;cursor:pointer}
+.mt-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.04))}
+.mt-btn.primary{border-color:transparent;background:var(--dsw-alias-brand-primary,#2f5fd0);color:#fff}
+.mt-btn.primary:hover{filter:brightness(1.06)}
+.mt-btn:disabled{opacity:.6;cursor:default}
+.mt-actions{display:flex;align-items:center;gap:8px;margin:2px 0 14px;flex-wrap:wrap}
+.mt-note{font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-action-err{margin:0 0 12px;padding:8px 10px;border-radius:8px;border:1px solid var(--dsw-alias-state-error-primary,#b91c1c);font-size:12px;white-space:pre-wrap}
 .mt-dl dt{color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font-size:12px}
 .mt-dl dd{margin:0;min-width:0}
 .mt-runs{display:grid;gap:10px}
@@ -482,11 +490,12 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function RunDetail({ run, snapshot, onBack }) {
+    function RunDetail({ run, snapshot, onBack, approval }) {
       const row = (label, value) =>
         [h('dt', { key: `${label}-k` }, label), h('dd', { key: `${label}-v` }, value)]
       const map = run.taskMap ?? []
       const taskById = new Map((snapshot.board?.tasks ?? []).map((task) => [task.id ?? task.taskId, task]))
+      const planned = run.status === 'planned'
       return h(
         'div',
         null,
@@ -500,6 +509,39 @@ window.__ModuleLoader__.load({
           h('span', { className: 'mt-grow' }),
           h('span', { className: 'mt-mono', style: { opacity: 0.7 } }, `configRev ${run.configRev ?? '—'}`),
         ),
+        // 批准只对 planned 出现：run.started 是**人类专属**，所以按钮走会话命令，不走工具。
+        planned
+          ? h(
+              'div',
+              { className: 'mt-actions' },
+              approval?.confirming
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'mt-btn primary',
+                      disabled: approval.busy,
+                      onClick: () => approval.onApprove(run.id),
+                    },
+                    approval.busy ? '批准中…' : '确认批准（不可撤回）',
+                  )
+                : h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'mt-btn primary',
+                      disabled: approval?.busy,
+                      onClick: () => approval?.onAsk(run.id),
+                    },
+                    '批准并开跑',
+                  ),
+              approval?.confirming
+                ? h('button', { type: 'button', className: 'mt-btn', onClick: approval.onCancel }, '取消')
+                : null,
+              h('span', { className: 'mt-note' }, '批准后不能回到计划中；这一步只有人能点。'),
+            )
+          : null,
+        approval?.error ? h('div', { className: 'mt-action-err' }, approval.error) : null,
         h(
           'dl',
           { className: 'mt-dl' },
@@ -838,7 +880,49 @@ window.__ModuleLoader__.load({
       const [openMemberId, setOpenMemberId] = useState(null)
       const [openRunId, setOpenRunId] = useState(null)
       const [openKnowledgeId, setOpenKnowledgeId] = useState(null)
+      // 批准是**人类动作**：二次确认 + 走会话命令（`/myteam_run_start`），不走工具。
+      const [confirmingRunId, setConfirmingRunId] = useState(null)
+      const [approving, setApproving] = useState(false)
+      const [approveError, setApproveError] = useState(null)
       const { status, snapshot, error, refresh } = useSnapshot(ctx, activeSessionId)
+
+      const approveRun = useCallback(
+        async (runId) => {
+          const remote = ctx?.remote?.commands
+          if (!remote || typeof remote.execute !== 'function') {
+            setApproveError('客户端没有拿到 ctx.remote.commands，无法批准')
+            return
+          }
+          setApproving(true)
+          setApproveError(null)
+          try {
+            const line = `/myteam_run_start ${JSON.stringify({ runId })}`
+            const execution = await remote.execute(activeSessionId, line, [], new AbortController().signal)
+            if (execution && typeof execution === 'object' && 'ok' in execution && execution.ok === false) {
+              setApproveError(`命令失败：${execution.error?.message ?? '没有说明'}`)
+              return
+            }
+            const unwrapped =
+              execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
+            const result = unwrapped?.result
+            if (!result) {
+              setApproveError('宿主没有返回执行结果（命令未解析）')
+              return
+            }
+            if (result.kind === 'error') {
+              setApproveError(result.text ?? '命令返回失败但没有说明')
+              return
+            }
+            setConfirmingRunId(null)
+            await refresh()
+          } catch (cause) {
+            setApproveError(cause instanceof Error ? cause.message : String(cause))
+          } finally {
+            setApproving(false)
+          }
+        },
+        [ctx, activeSessionId, refresh],
+      )
 
       const counts = snapshot?.totals ?? null
       const go = (id) => setView(id)
@@ -854,7 +938,24 @@ window.__ModuleLoader__.load({
         }
         if (view === 'tasks') return h(Tasks, { snapshot })
         if (view === 'runs') {
-          if (openRun) return h(RunDetail, { run: openRun, snapshot, onBack: () => setOpenRunId(null) })
+          if (openRun) {
+          return h(RunDetail, {
+            run: openRun,
+            snapshot,
+            onBack: () => setOpenRunId(null),
+            approval: {
+              confirming: confirmingRunId === openRun.id,
+              busy: approving,
+              error: approveError,
+              onAsk: (runId) => {
+                setApproveError(null)
+                setConfirmingRunId(runId)
+              },
+              onCancel: () => setConfirmingRunId(null),
+              onApprove: approveRun,
+            },
+          })
+        }
           return h(Runs, { snapshot, onOpen: setOpenRunId })
         }
         if (view === 'knowledge') {

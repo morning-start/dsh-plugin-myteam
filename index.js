@@ -41,6 +41,7 @@ export async function apply(ctx, config) {
     { createMemberSetup },
     { createClock, createIds },
     { handlePanelRequest },
+    { createRunStartCommand },
   ] = await Promise.all([
     import('./src/adapters/runtime.js'),
     import('./src/app/member-commands.js'),
@@ -56,6 +57,7 @@ export async function apply(ctx, config) {
     import('./src/app/member-setup.js'),
     import('./src/kernel/ids.js'),
     import('./src/app/panel.js'),
+    import('./src/app/run-start-command.js'),
   ])
 
   const ids = createIds()
@@ -180,6 +182,21 @@ export async function apply(ctx, config) {
         },
       }),
     'myteam/panel-command',
+  )
+
+  // 人类批准计划：`run.started` 的唯一入口。
+  // 命令只有 `{ kind: 'user' }` 一种来源（命令记录 log-only，从不进模型面），
+  // 所以"人敲的"是结构保证；**不要**把它改成工具，否则模型能批准自己的计划。
+  const runStart = createRunStartCommand({ runtime: rt, runs })
+  ctx.effect(
+    () =>
+      ctx.commands.register({
+        name: 'myteam_run_start',
+        description: '人类批准计划：把 planned 的 Run 置为 running（run.started）',
+        input: { hint: '{"runId":"run-1-xxxx"}' },
+        handler: async (invocation) => runStart(invocation?.rawInput),
+      }),
+    'myteam/run-start-command',
   )
 
   // 域要跟着纤维一起关掉：宿主的域是单开的，不关会让下次启动只能只读（D4）
