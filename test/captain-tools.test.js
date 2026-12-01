@@ -4,7 +4,9 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
+import { createKnowledgeCommands } from '../src/app/knowledge-commands.js'
 import { createMemberCommands } from '../src/app/member-commands.js'
+import { createRunCommands } from '../src/app/run-commands.js'
 import { createCaptainTools, createMemberTools } from '../src/app/tools.js'
 import { createTaskCommands } from '../src/app/task-commands.js'
 import { createTeamCommands } from '../src/app/team-commands.js'
@@ -55,6 +57,8 @@ async function setup() {
   const teams = createTeamCommands({ store: rt.store, roles: rt.roles, ids, clock })
   const tasks = createTaskCommands({ store: rt.store, ids, clock, changeLog: createChangeLog({ service: changeLog }) })
   const member = createMemberCommands({ store: rt.store, ids, clock })
+  const runs = createRunCommands({ store: rt.store, ids, clock })
+  const knowledge = createKnowledgeCommands({ store: rt.store, ids, clock })
 
   const seqOf = async () => 0
   // 假的 Agents：只要我们给 sessionId，就给回一个 SessionRef（真实现是 agents.create）
@@ -72,12 +76,12 @@ async function setup() {
     },
   }
   const captainTools = Object.fromEntries(
-    createCaptainTools({ runtime: rt, teams, tasks, seqOf, rootOf: async () => root, agents, ids }).map((tool) => [tool.name, tool]),
+    createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf: async () => root, agents, ids }).map((tool) => [tool.name, tool]),
   )
-  const memberTools = Object.fromEntries(createMemberTools({ runtime: rt, member }).map((tool) => [tool.name, tool]))
+  const memberTools = Object.fromEntries(createMemberTools({ runtime: rt, member, knowledge }).map((tool) => [tool.name, tool]))
 
   const cleanup = () => rmSync(root, { recursive: true, force: true })
-  return { rt, root, teams, tasks, member, captainTools, memberTools, changeLog, delivered, agents, cleanup }
+  return { rt, root, teams, tasks, runs, knowledge, member, captainTools, memberTools, changeLog, delivered, agents, cleanup }
 }
 
 const captainExec = { callId: 'c1', name: 'x', agent: { id: CAPTAIN_SESSION } }
@@ -266,13 +270,75 @@ test('a delivery that fails does not turn into a failed assignment, but it is ne
   }
 })
 
+test('the run tools create, update and cancel through the same captain session', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: 'Run队', goal: '跑一个 Run' }, captainExec)
+    assert.equal(team.ok, true, JSON.stringify(team))
+
+    const created = await s.captainTools.myteam_run_create.execute(
+      {
+        teamId: team.teamId,
+        workflowId: 'wf-settle',
+        workflowRevision: 2,
+        workflowHash: 'sha256:5d81',
+        configRev: 3,
+        completionCondition: 'done',
+      },
+      captainExec,
+    )
+    assert.equal(created.ok, true, JSON.stringify(created))
+    assert.equal(created.runId, 'run-1')
+
+    const updated = await s.captainTools.myteam_run_update.execute(
+      { runId: created.runId, completionCondition: 'done, with evidence', completionRevision: 2 },
+      captainExec,
+    )
+    assert.equal(updated.ok, true, JSON.stringify(updated))
+
+    const cancelled = await s.captainTools.myteam_run_cancel.execute({ runId: created.runId, reason: '换方案' }, captainExec)
+    assert.equal(cancelled.ok, true, JSON.stringify(cancelled))
+
+    await s.rt.refresh()
+    const run = s.rt.projection.entities.get(`run__${created.runId}`)
+    assert.equal(run.data.status, 'cancelled')
+    assert.equal(run.data.completionRevision, 2)
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('knowledge adopt is refused without evidence, and the proposal is still readable', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '知识队', goal: '记知识' }, captainExec)
+    assert.equal(team.ok, true, JSON.stringify(team))
+
+    // 提案是成员工具，但队长也能提（04 §3.15：成员与队长都能提）
+    const proposed = await s.memberTools.myteam_knowledge_propose.execute(
+      { title: '结算边界', body: '结算以服务层为界' },
+      captainExec,
+    )
+    assert.equal(proposed.ok, true, JSON.stringify(proposed))
+
+    const adopted = await s.captainTools.myteam_knowledge_adopt.execute({ knowledgeId: proposed.knowledgeId }, captainExec)
+    assert.equal(adopted.ok, false)
+    assert.equal(adopted.code, 'KNOWLEDGE_NOT_READY')
+
+    await s.rt.refresh()
+    assert.equal(s.rt.projection.entities.get(`knowledge__${proposed.knowledgeId}`).data.status, 'proposed')
+  } finally {
+    s.cleanup()
+  }
+})
+
 test('every captain tool states its required parameters, so the model cannot call one blind', async () => {
   const s = await setup()
   try {
     const tools = createCaptainTools({ runtime: s.rt, teams: s.teams, tasks: s.tasks, seqOf: async () => 0, rootOf: async () => s.root })
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      ['myteam_create_team', 'myteam_appoint', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete'],
+      ['myteam_create_team', 'myteam_appoint', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
     )
     for (const tool of tools) {
       assert.equal(tool.parameters.type, 'object')

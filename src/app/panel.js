@@ -66,7 +66,7 @@ export function buildPanelSnapshot(projection, options = {}) {
   const rows = (kind) => listOf(projection, kind)
 
   const unavailable = []
-  for (const kind of ['team', 'member', 'task', 'command', 'evidence', 'project']) {
+  for (const kind of ['team', 'member', 'task', 'command', 'evidence', 'run', 'knowledge', 'project']) {
     for (const record of rows(kind)) {
       if (record.state === ENTITY_STATE.OK) continue
       unavailable.push({
@@ -181,6 +181,43 @@ export function buildPanelSnapshot(projection, options = {}) {
       expiresAt: record.data.expiresAt ?? null,
     }))
 
+  const runs = rows('run')
+    .filter((record) => record.state === ENTITY_STATE.OK)
+    .map((record) => ({
+      id: record.id,
+      teamId: record.data.teamId,
+      workflowId: record.data.workflowId,
+      workflowRevision: record.data.workflowRevision,
+      workflowHash: record.data.workflowHash,
+      status: record.data.status,
+      completionCondition: record.data.completionCondition,
+      completionRevision: record.data.completionRevision,
+      taskMap: (record.data.taskMap ?? []).map((entry) => ({
+        templateKey: entry.templateKey,
+        taskIds: [...entry.taskIds],
+      })),
+      configRev: record.data.configRev,
+      createdAt: record.data.createdAt,
+      updatedAt: record.data.updatedAt,
+    }))
+
+  const knowledge = rows('knowledge')
+    .filter((record) => record.state === ENTITY_STATE.OK)
+    .map((record) => ({
+      id: record.id,
+      title: record.data.title,
+      body: record.data.body,
+      status: record.data.status,
+      revision: record.data.revision,
+      evidenceIds: [...(record.data.evidenceIds ?? [])],
+      sourceTaskIds: [...(record.data.sourceTaskIds ?? [])],
+      proposedBy: record.data.proposedBy ?? null,
+      adoptedBy: record.data.adoptedBy ?? null,
+      supersededBy: record.data.supersededBy ?? null,
+      createdAt: record.data.createdAt,
+      updatedAt: record.data.updatedAt,
+    }))
+
   return {
     // 轮询用它判断"变了没有"（D31）
     rev: [...projection.entities.values()].reduce((sum, record) => sum + (record.revision ?? 0), 0),
@@ -189,6 +226,8 @@ export function buildPanelSnapshot(projection, options = {}) {
     teams,
     members,
     commands,
+    runs,
+    knowledge,
     board,
     totals: {
       teams: teams.length,
@@ -196,6 +235,8 @@ export function buildPanelSnapshot(projection, options = {}) {
       membersActive: members.filter((member) => member.status === 'active').length,
       commandsPending: commands.filter((command) => command.view === 'pending').length,
       tasks: board.totals.total,
+      runs: runs.length,
+      knowledge: knowledge.length,
       unavailable: unavailable.length,
     },
   }

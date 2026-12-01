@@ -42,7 +42,8 @@ const failure = (code, message) => ({ ok: false, code, message })
 
 /**
  * @param {{ runtime: { refresh: () => Promise<any>, projection: any },
- *           member: { report: Function, recordEvidence: Function } }} deps
+ *           member: { report: Function, recordEvidence: Function },
+ *           knowledge: { proposeKnowledge: Function } }} deps
  */
 export function createMemberTools(deps) {
   /**
@@ -61,6 +62,26 @@ export function createMemberTools(deps) {
     }
     if (actor.kind !== 'member') {
       return { error: failure('FORBIDDEN', 'only a member reports progress or evidence; the captain has its own tools') }
+    }
+    return { actor }
+  }
+
+  /**
+   * 提案的共用准备：成员与队长都能提（04 §3.15）。
+   * 其余成员工具仍然只认成员。
+   * @param {unknown} sessionId
+   */
+  async function prepareProposer(sessionId) {
+    const refreshed = await deps.runtime.refresh()
+    if (!refreshed?.ok) {
+      return { error: failure(refreshed?.error?.code ?? 'STORE_READ_FAILED', refreshed?.error?.message ?? 'cannot refresh the projection') }
+    }
+    const actor = resolvePrincipal(deps.runtime.projection, sessionId ?? null)
+    if (!actor) {
+      return { error: failure('NO_BINDING', 'this session is not a MyTeam principal; knowledge proposals need a member or captain') }
+    }
+    if (actor.kind !== 'member' && actor.kind !== 'captain') {
+      return { error: failure('FORBIDDEN', 'only a member or the captain can propose knowledge') }
     }
     return { actor }
   }
@@ -167,7 +188,48 @@ export function createMemberTools(deps) {
     },
   }
 
-  return [reportTool, evidenceTool]
+  const knowledgeTool = {
+    name: 'myteam_knowledge_propose',
+    description:
+      'Propose a project knowledge entry. A proposal is not adopted until the captain accepts it; ' +
+      'adoption needs at least one evidence id. Use this when you learned something the next task should not rediscover.',
+    parameters: {
+      type: 'object',
+      properties: {
+        knowledgeId: { type: 'string', description: 'omit to let the plugin mint one' },
+        title: { type: 'string' },
+        body: { type: 'string' },
+        evidenceIds: { type: 'array', items: { type: 'string' } },
+        sourceTaskIds: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['title', 'body'],
+    },
+    output: {
+      schema: { type: 'object', properties: { ok: { type: 'boolean' } } },
+      render: (_args, value) => {
+        const v = /** @type {any} */ (value)
+        return v?.ok
+          ? text(`知识提案已记录（${v.knowledgeId}），等队长采纳。`)
+          : text(`提案失败：${v?.code ?? 'UNKNOWN'} — ${v?.message ?? ''}`)
+      },
+    },
+    async execute(args, exec) {
+      const ready = await prepareProposer(/** @type {any} */ (exec)?.agent?.id)
+      if (ready.error) return ready.error
+      const input = /** @type {any} */ (args) ?? {}
+      const result = await deps.knowledge.proposeKnowledge(deps.runtime.projection, ready.actor, {
+        knowledgeId: input.knowledgeId,
+        title: input.title,
+        body: input.body,
+        evidenceIds: input.evidenceIds,
+        sourceTaskIds: input.sourceTaskIds,
+      })
+      if (!result.ok) return failure(result.error.code, result.error.message)
+      return { ok: true, knowledgeId: result.value.knowledgeId ?? null }
+    },
+  }
+
+  return [reportTool, evidenceTool, knowledgeTool]
 }
 
 /**
@@ -186,6 +248,13 @@ export const CAPTAIN_TOOL_NAMES = Object.freeze([
   'myteam_drain',
   'myteam_review',
   'myteam_complete',
+  'myteam_run_create',
+  'myteam_run_update',
+  'myteam_run_cancel',
+  'myteam_knowledge_adopt',
+  'myteam_knowledge_reject',
+  'myteam_knowledge_revise',
+  'myteam_knowledge_supersede',
 ])
 
 /**
@@ -206,6 +275,8 @@ export const CAPTAIN_TOOL_NAMES = Object.freeze([
  *   runtime: { refresh: () => Promise<any>, projection: any, zoneMap: (root: string) => Promise<any>, rolesFor: (root: string) => any },
  *   teams: { createTeam: Function, appointMember: Function, releaseMember: Function, cloneMember: Function },
  *   tasks: { createTask: Function, addDependency: Function, assignTask: Function, drain: Function, review: Function, completeTask: Function },
+ *   runs: { createRun: Function, updateRun: Function, cancelRun: Function },
+ *   knowledge: { adoptKnowledge: Function, rejectKnowledge: Function, reviseKnowledge: Function, supersedeKnowledge: Function },
  *   seqOf: (sessionId: string) => Promise<number>,
  *   rootOf: (sessionId: string) => Promise<string | null>,
  *   agents?: { spawn: (spec: object) => Promise<any>, release: Function },
@@ -520,6 +591,140 @@ export function createCaptainTools(deps) {
         const result = await deps.tasks.completeTask(deps.runtime.projection, actor, args)
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
         return { ok: true, message: '任务已完成' }
+      },
+    }),
+
+    build({
+      name: 'myteam_run_create',
+      description:
+        'Create a planned workflow run. It does not start until a human approves the plan; ' +
+        'pass the workflow revision/hash you are instantiating so the run can be reproduced later.',
+      parameters: {
+        type: 'object',
+        properties: {
+          runId: { type: 'string', description: 'omit to let the plugin mint one' },
+          teamId: { type: 'string', description: 'defaults to the captain team' },
+          workflowId: { type: 'string' },
+          workflowRevision: { type: 'integer', description: 'the definition revision being instantiated' },
+          workflowHash: { type: 'string', description: 'contentHash of that revision' },
+          configRev: { type: 'integer' },
+          completionCondition: { type: 'string', description: 'the human-readable condition; it is not machine-evaluated yet' },
+        },
+        required: ['workflowId', 'workflowRevision', 'workflowHash', 'configRev', 'completionCondition'],
+      },
+      async run(args, actor) {
+        const teamId = args.teamId ?? actor.teamId
+        if (typeof teamId !== 'string' || teamId === '') {
+          return { ok: false, code: 'INVALID_PAYLOAD', message: 'run creation needs a teamId' }
+        }
+        const result = await deps.runs.createRun(deps.runtime.projection, actor, { ...args, teamId })
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return { ok: true, runId: result.value.runId, message: `Run 已建（planned）：${result.value.runId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_run_update',
+      description:
+        'Change a run task map, completion condition, or config revision. A condition change must also pass completionRevision + 1.',
+      parameters: {
+        type: 'object',
+        properties: {
+          runId: { type: 'string' },
+          completionCondition: { type: 'string' },
+          completionRevision: { type: 'integer' },
+          configRev: { type: 'integer' },
+          taskMapDelta: {
+            type: 'object',
+            properties: {
+              set: { type: 'array', items: { type: 'object', properties: { templateKey: { type: 'string' }, taskIds: { type: 'array', items: { type: 'string' } } }, required: ['templateKey', 'taskIds'] } },
+              remove: { type: 'array', items: { type: 'string' } },
+            },
+          },
+        },
+        required: ['runId'],
+      },
+      async run(args, actor) {
+        const result = await deps.runs.updateRun(deps.runtime.projection, actor, args)
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return { ok: true, message: `Run 已更新：${args.runId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_run_cancel',
+      description: 'Cancel a planned or running run. Tasks and events stay; this is not a delete.',
+      parameters: {
+        type: 'object',
+        properties: { runId: { type: 'string' }, reason: { type: 'string' } },
+        required: ['runId', 'reason'],
+      },
+      async run(args, actor) {
+        const result = await deps.runs.cancelRun(deps.runtime.projection, actor, args)
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return { ok: true, message: `Run 已取消：${args.runId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_knowledge_adopt',
+      description: 'Adopt a proposed knowledge entry. It must carry at least one evidence id.',
+      parameters: { type: 'object', properties: { knowledgeId: { type: 'string' } }, required: ['knowledgeId'] },
+      async run(args, actor) {
+        const result = await deps.knowledge.adoptKnowledge(deps.runtime.projection, actor, args)
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return { ok: true, message: `知识已采纳：${args.knowledgeId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_knowledge_reject',
+      description: 'Reject a proposed knowledge entry and say why.',
+      parameters: {
+        type: 'object',
+        properties: { knowledgeId: { type: 'string' }, reason: { type: 'string' } },
+        required: ['knowledgeId', 'reason'],
+      },
+      async run(args, actor) {
+        const result = await deps.knowledge.rejectKnowledge(deps.runtime.projection, actor, args)
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return { ok: true, message: `知识提案已拒绝：${args.knowledgeId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_knowledge_revise',
+      description: 'Revise an adopted knowledge entry; body/title/evidence changes need a real reason in the event.',
+      parameters: {
+        type: 'object',
+        properties: {
+          knowledgeId: { type: 'string' },
+          title: { type: 'string' },
+          body: { type: 'string' },
+          evidenceIds: { type: 'array', items: { type: 'string' } },
+          summary: { type: 'string' },
+        },
+        required: ['knowledgeId'],
+      },
+      async run(args, actor) {
+        const result = await deps.knowledge.reviseKnowledge(deps.runtime.projection, actor, args)
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return { ok: true, message: `知识已修订：${args.knowledgeId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_knowledge_supersede',
+      description: 'Mark an adopted entry as superseded by another adopted entry.',
+      parameters: {
+        type: 'object',
+        properties: { knowledgeId: { type: 'string' }, byEntryId: { type: 'string' }, reason: { type: 'string' } },
+        required: ['knowledgeId', 'byEntryId', 'reason'],
+      },
+      async run(args, actor) {
+        const result = await deps.knowledge.supersedeKnowledge(deps.runtime.projection, actor, args)
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return { ok: true, message: `知识已取代：${args.knowledgeId} → ${args.byEntryId}` }
       },
     }),
   ]

@@ -50,6 +50,44 @@ test('the snapshot carries the whole picture in one call, so nothing is read at 
   assert.equal(snapshot.commands.length, 1)
 })
 
+test('the snapshot carries runs and knowledge from the same fold, not from a second read', () => {
+  const projection = projectOf([
+    teamCreated('core', 100),
+    makeEvent({
+      type: 'run.created',
+      kind: 'run',
+      id: 'run-1',
+      revision: 1,
+      at: 150,
+      payload: {
+        teamId: 'core',
+        workflowId: 'wf-settle',
+        workflowRevision: 2,
+        workflowHash: 'sha256:5d81',
+        configRev: 3,
+        completionCondition: '全部有证据',
+      },
+    }),
+    makeEvent({
+      type: 'knowledge.proposed',
+      kind: 'knowledge',
+      id: 'k-1',
+      revision: 1,
+      at: 151,
+      payload: { title: '边界', body: '以服务层为界', evidenceIds: ['e1'], sourceTaskIds: ['t1'] },
+    }),
+  ])
+  const snapshot = buildPanelSnapshot(projection)
+  assert.equal(snapshot.runs.length, 1)
+  assert.equal(snapshot.runs[0].status, 'planned')
+  assert.equal(snapshot.runs[0].completionRevision, 1)
+  assert.equal(snapshot.knowledge.length, 1)
+  assert.equal(snapshot.knowledge[0].status, 'proposed')
+  assert.deepEqual(snapshot.knowledge[0].evidenceIds, ['e1'])
+  assert.equal(snapshot.totals.runs, 1)
+  assert.equal(snapshot.totals.knowledge, 1)
+})
+
 test('rev changes when the projection changes, so polling has something to compare', () => {
   const before = buildPanelSnapshot(populated()).rev
   const after = buildPanelSnapshot(

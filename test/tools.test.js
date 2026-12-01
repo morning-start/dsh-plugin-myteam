@@ -59,19 +59,22 @@ async function setup() {
   return { runtime: runtime.value, store, tools, byName }
 }
 
-test('the member tools are two definitions the host can register', async () => {
+test('the member tools are the three definitions the host can register', async () => {
   const { tools } = await setup()
-  assert.deepEqual(tools.map((tool) => tool.name), ['myteam_report', 'myteam_evidence'])
+  assert.deepEqual(tools.map((tool) => tool.name), ['myteam_report', 'myteam_evidence', 'myteam_knowledge_propose'])
 
   for (const tool of tools) {
     assert.equal(typeof tool.description, 'string')
     assert.equal(typeof tool.execute, 'function')
     assert.equal(typeof tool.output.render, 'function')
     assert.equal(tool.parameters.type, 'object')
-    // 参数名与用例层一一对应，不是自由发挥
-    assert.ok(tool.parameters.required.includes('taskId'))
-    assert.ok(tool.parameters.required.includes('attemptId'))
   }
+  // 参数名与用例层一一对应，不是自由发挥
+  const report = tools.find((tool) => tool.name === 'myteam_report')
+  assert.ok(report.parameters.required.includes('taskId'))
+  assert.ok(report.parameters.required.includes('attemptId'))
+  const propose = tools.find((tool) => tool.name === 'myteam_knowledge_propose')
+  assert.deepEqual(propose.parameters.required, ['title', 'body'])
 })
 
 test('ACCEPTANCE: a member reports through the tool, and the event really lands', async () => {

@@ -65,13 +65,22 @@
   fold 里跨实体判先后是把 E4 的已知代价又请回来。
 - **Evidence**：`test/run-knowledge-commands.test.js` 6 条。
 
-## 6. 验证与没验到的
+## 6. 工具与面板数据
 
-- `npm test` → **440 pass / 0 fail**，exit 0。
+- **Did**：队长工具从 7 个加到 14 个（`run_create/update/cancel`、`knowledge_adopt/reject/revise/supersede`）；
+  成员工具从 2 个加到 3 个（`knowledge_propose`）。成员的 deny 清单跟着 `CAPTAIN_TOOL_NAMES` 自动扩，
+  防漂移测试同步更新。
+- **Did**：`buildPanelSnapshot` 增加 `runs` 与 `knowledge`，并列入 `unavailable` 扫描；totals 加两项。
+- **Decided**：`run.started` **没有做成队长工具**——它是人类批准计划的那一步；队长工具只建 `planned` Run。
+- **Decided**：`knowledge_propose` 是成员工具，但 `prepareProposer` 允许队长也调；提案不属于破坏性动作。
+- **Evidence**：`test/captain-tools.test.js` 新增 2 条（Run 工具链、无证据采纳被拒），`test/panel.test.js` 新增 1 条。
+
+## 7. 验证与没验到的
+
+- `npm test` → **443 pass / 0 fail**，exit 0。
 - **看过守卫红**：把 `run.updated` 的 `completionRevision` 检查改成 `if (false && …)`，
   `node --test --test-name-pattern "condition change without"` 立刻失败；恢复后全绿。
-- **没验到**：`dsh_project_check`——本会话没有这个工具，`check-project.mjs` 也不在
-  `C:\APP` / `C:\Users\Hanes` 下；第二条门禁**没跑成**。
-- **没验到**：真宿主、面板 UI、队长工具。这一轮没有改接线，`index.js` 行为不变；
-  Run / Knowledge 还没有工具入口，别把「类型与 fold 能跑」当成「用户能建 Run」。
-- **Next**：接工具与面板；补 `completeRun` 之前先定完成条件结构；Memory / Effect 等各自的存储端口。
+- `check-project.mjs`（dsh-plugin-creator）→ **12 pass / 0 warn / 0 fail**；第二条门禁这次跑成了。
+- **没验到**：真宿主里的工具注册与面板 UI。这一轮改了 `index.js` 接线（注入 `runs` / `knowledge` 与 3 个新成员工具），
+  但没在 `dev` 沙盒里点过；面板快照有数据，客户端还没加 Run / Knowledge 标签页。
+- **Next**：面板 UI 两个标签页；`completeRun` 之前先定完成条件结构；Memory / Effect 等各自的存储端口。

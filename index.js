@@ -32,6 +32,8 @@ export async function apply(ctx, config) {
     { createCaptainTools, createMemberTools },
     { createTaskCommands },
     { createTeamCommands },
+    { createRunCommands },
+    { createKnowledgeCommands },
     { createAgents },
     { createChangeLog },
     { createSessions },
@@ -45,6 +47,8 @@ export async function apply(ctx, config) {
     import('./src/app/tools.js'),
     import('./src/app/task-commands.js'),
     import('./src/app/team-commands.js'),
+    import('./src/app/run-commands.js'),
+    import('./src/app/knowledge-commands.js'),
     import('./src/adapters/agents.js'),
     import('./src/adapters/change-log.js'),
     import('./src/adapters/sessions.js'),
@@ -109,6 +113,8 @@ export async function apply(ctx, config) {
   const teams = createTeamCommands({ store: rt.store, roles: rt.roles, ids, clock })
   const tasks = createTaskCommands({ store: rt.store, ids, clock, changeLog })
   const member = createMemberCommands({ store: rt.store, ids, clock })
+  const runs = createRunCommands({ store: rt.store, ids, clock })
+  const knowledge = createKnowledgeCommands({ store: rt.store, ids, clock })
 
   const seqOf = async (sessionId) => sessions.currentSeq({ host: 'dsh', id: sessionId })
 
@@ -128,10 +134,10 @@ export async function apply(ctx, config) {
     }
   }
 
-  for (const tool of createMemberTools({ runtime: rt, member })) {
+  for (const tool of createMemberTools({ runtime: rt, member, knowledge })) {
     ctx.effect(() => ctx.tools.register(tool), `myteam/${tool.name}`)
   }
-  for (const tool of createCaptainTools({ runtime: rt, teams, tasks, seqOf, rootOf, agents, ids })) {
+  for (const tool of createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf, agents, ids })) {
     ctx.effect(() => ctx.tools.register(tool), `myteam/${tool.name}`)
   }
 
