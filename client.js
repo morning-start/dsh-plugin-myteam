@@ -436,6 +436,7 @@ window.__ModuleLoader__.load({
 
     function Runs({ snapshot, onOpen }) {
       const runs = snapshot.runs ?? []
+      const taskById = new Map((snapshot.board?.tasks ?? []).map((task) => [task.id ?? task.taskId, task]))
       return h(
         'div',
         null,
@@ -446,7 +447,8 @@ window.__ModuleLoader__.load({
               'div',
               { className: 'mt-runs' },
               runs.map((run) => {
-                const mapped = (run.taskMap ?? []).reduce((sum, entry) => sum + (entry.taskIds?.length ?? 0), 0)
+                const mappedIds = [...new Set((run.taskMap ?? []).flatMap((entry) => entry.taskIds ?? []))]
+                const done = mappedIds.filter((id) => taskById.get(id)?.status === 'done').length
                 return h(
                   'button',
                   {
@@ -471,7 +473,7 @@ window.__ModuleLoader__.load({
                     { className: 'mt-run-meta' },
                     h('span', null, `定义 rev ${run.workflowRevision ?? '—'}`),
                     h('span', null, `完成条件 rev ${run.completionRevision ?? '—'}`),
-                    h('span', null, `${mapped} 个任务映射`),
+                    h('span', null, `${done} / ${mappedIds.length} 完成`),
                     h('span', null, `configRev ${run.configRev ?? '—'}`),
                   ),
                 )
@@ -480,10 +482,11 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function RunDetail({ run, onBack }) {
+    function RunDetail({ run, snapshot, onBack }) {
       const row = (label, value) =>
         [h('dt', { key: `${label}-k` }, label), h('dd', { key: `${label}-v` }, value)]
       const map = run.taskMap ?? []
+      const taskById = new Map((snapshot.board?.tasks ?? []).map((task) => [task.id ?? task.taskId, task]))
       return h(
         'div',
         null,
@@ -528,7 +531,13 @@ window.__ModuleLoader__.load({
                   h(
                     'div',
                     { className: 'mt-kws' },
-                    (entry.taskIds ?? []).map((id) => h('span', { key: id, className: 'mt-kw mt-mono' }, id)),
+                    (entry.taskIds ?? []).map((id) =>
+                      h(
+                        'span',
+                        { key: id, className: 'mt-kw mt-mono' },
+                        `${id} · ${STATUS_ZH[taskById.get(id)?.status] ?? taskById.get(id)?.status ?? '未找到'}`,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -845,7 +854,7 @@ window.__ModuleLoader__.load({
         }
         if (view === 'tasks') return h(Tasks, { snapshot })
         if (view === 'runs') {
-          if (openRun) return h(RunDetail, { run: openRun, onBack: () => setOpenRunId(null) })
+          if (openRun) return h(RunDetail, { run: openRun, snapshot, onBack: () => setOpenRunId(null) })
           return h(Runs, { snapshot, onOpen: setOpenRunId })
         }
         if (view === 'knowledge') {
