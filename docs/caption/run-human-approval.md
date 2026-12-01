@@ -9,8 +9,8 @@
 ## Plan
 
 - [x] 1. `run.started` 人类入口：命令 + 面板按钮 — 检查：真机点一次，Run 从「计划中」变「进行中」，事件 actor 是 human
-- [ ] 2. 成员投递真机验证（U-7 restrict / U-14 interrupt）— 检查：成员会话真的收到工单
-- [ ] 3. Q5–Q7 口径 + Memory/Effect 适配器 — 检查：口径落进文档，适配器有测试
+- [~] 2. 成员投递真机验证（U-7 restrict / U-14 interrupt）— 真机试了，投递失败；根因定位到「成员不是可续跑子代理」，修法缺一个前置决定
+- [ ] 3. Q5–Q7 口径 + Memory/Effect 适配器 — 只记了建议口径，没有批准就写进契约会更糟；适配器未动
 
 ## 1. 人类批准：命令 + 按钮（P0）
 
@@ -34,10 +34,42 @@
   - 落盘事件 `run__run-1-1bcc0bb7__2.json`：`type: run.started`、`actor: { kind: 'human' }`、`revision: 2`、`payload: {}`。
 - Outcome: done
 
-## 2. 成员投递（P1）
+## 2. 成员投递（P1）：定位到根因，但修法要先定一件事
 
-- 待补。
+- Saw（真会话，`dev` 沙盒）：在同一会话里让队长依次调三个工具，前两个成功、第三个**半成功**：
+  - `myteam_appoint` → `成员已聘任：member-2-a7bd6082（会话 session-1-6f8a3b2a）`
+  - `myteam_task_create` → `任务已建：task-3-f8db9480`
+  - `myteam_task_assign` → `已派给 member-2-a7bd6082，attempt task-3-f8db9480#1；但**工作单没送到**：
+    could not deliver to "session-1-6f8a3b2a": subagent "session-1-6f8a3b2a" has no supported
+    continuation state and cannot be resumed; choose a different target`
+  - 面板：`5 名成员 / 4 个任务 / rev 21`，任务确实进了 `running`，但没有成员收到它。
+- Root cause（读宿主源码定位，不是猜）：
+  - `subagents.sendMessage` 只认**由 subagent 管理器建出来**的子代理：拿不到 resident activation 时它会
+    `restoreTarget`，用 `foldSubagentDescriptor(ownEvents)` 读「可续跑描述符」，读不到就抛
+    `NOT_RESUMABLE`（`dsh-subagent/src/manager.ts:1214–1225`）。
+  - 我们的成员是 `agents.create` 造的（`src/adapters/agents.js:88`），是**普通 agent**，历史里没有那个描述符。
+  - 可投递的子代理要由 `ctx.subagents.startActivation(...)` 造（`dsh-subagent/src/index.ts:267`；
+    宿主自己的 `subagent` 工具就是这么调的，`dsh-tool-subagent/src/index.ts:326`）。
+- 为什么没有立刻改：这不是"换个 API"。
+  - 现在成员工具收窄（U-7）靠 `agents.create({ setup })`；`startActivation` 的 spec 里**没有 `setup`**，
+    它只有 `provider / parent / prompt / agentOptions / agentPreset / maxDepth / delivery`。
+  - 要同时拿到「可投递」与「看不见队长工具」，得先回答：`setup` 挂到哪（`agentPreset`？provider 的
+    `agentOptions`？还是 `composition.toolFilter`）。**猜错的代价是 U-7 复发，而 U-7 复发是静默的。**
+  - 这条不猜，所以 P1 停在这里。
+- 顺带发现（记录，未改）：投递失败后任务已是 `running`、attempt 已存在，队长却没有「重送」入口；
+  事件是 append-only，回退要靠新事件而不是撤销。补不补一条重送/作废，需要单独定。
+- Evidence: 会话原文（22:27）；面板 `rev 21`；截图 `tmp/panel-knowledge-after.png`（面板侧证据）。
+- Outcome: blocked —— 根因清楚、修法缺一个前置决定
 
-## 3. Q5–Q7 与 Memory/Effect（P2）
+## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 
-- 待补。
+- Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，
+  适配器（SQLite / 回执表）一行没有。
+- Decided（建议值，等拍板；**没有写进契约**，因为没批准的口径写进契约比不写更糟）：
+  - **Q5**：v1 保持「taskMap 里每个任务都 `done`」。理由：条件表达式需要 AST + 求值器 + 失败面，
+    而当前投影里没有任务的完成条件快照；先把 v1 用起来，等真有 workflow 定义再升级。
+  - **Q6**：MemoryBank 的 `writers` 入口先**只给队长工具**（一条写路径），成员写记忆等成员投递通了再开。
+  - **Q7**：同一个 `requestKey` + 同一份 payload hash = 重复（返回第一次的回执）；同 key 不同 hash 拒绝（新码
+    `EFFECT_CONFLICT`）。理由：`requestKey` 的用途就是幂等，容忍"同 key 不同内容"等于让两条意图挤进一个键。
+- Why not now: 表结构由 Q6/Q7 决定，先写代码再定口径 = 返工 + 猜。
+- Outcome: not started（等批准）

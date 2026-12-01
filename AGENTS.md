@@ -171,13 +171,17 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 **项目根是按会话的**：`workingDirectory.get(sessions.get(id))`。
 别用 `workingDirectory.defaultDirectory`——那是**部署兜底**（真机里是 `.dsh/profiles/desktop`）。
 
-下一步：真宿主观测**已经做完了**（[real-host-observation.md](docs/caption/real-host-observation.md)）——
-面板能从会话顶栏打开，「运行 / 知识」有真实数据，队长工具真写进去过 `run-1-1bcc0bb7` /
-`knowledge-2-077ae096`。观测顺手记下一个**产品缺口**：`run.started` 只能由 `human` 触发，
-但人类没有任何入口（面板只读、会话命令只有 `myteam_panel`、队长工具故意没有它），
-于是队长建出来的 Run 永远停在「计划中」。
-下一步是先决定这条人类入口（命令还是面板按钮），顺带处理台账 §8 的四个界面细节和
-`src/app/run-commands.js` 里那句过期的头注释；之后才回到 `startActivation`（成员会话投递）。
+下一步：**人类批准已经通了**——`/myteam_run_start` + 面板「批准并开跑」，真机上把 `run-1-1bcc0bb7`
+从「计划中」点成了「进行中」，落盘事件的 actor 就是 `human`（[run-human-approval.md](docs/caption/run-human-approval.md)）。
+
+下一件事是**成员投递**，它已经真机炸过一次、根因清楚：`subagents.sendMessage` 只认
+「由 subagent 管理器造出来、带 continuation descriptor」的子代理，而我们的成员是 `agents.create` 造的普通 agent，
+所以报 `NOT_RESUMABLE`。修法是用 `ctx.subagents.startActivation(...)` 造成员，但**先要回答**
+`setup`（成员工具收窄 / U-7）往哪挂——现在的 `startActivation` spec 里没有 `setup`。
+没定之前不要动 `src/adapters/agents.js` 的 `spawn`：猜错的代价是成员看得见队长工具，而且静默。
+
+之后是 Q5–Q7（Run 完成条件结构化、MemoryBank writers 入口、Effect requestKey 重试口径），
+它们是 Memory/Effect 适配器的前置；台账里有建议值，等拍板再写进契约。
 
 每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
 **未验清单跟着走，不会自己消失**：U-7 的**修法**已落地，但"`restrict` 是否真的生效"仍没验到；
