@@ -71,8 +71,9 @@
   成员工具从 2 个加到 3 个（`knowledge_propose`）。成员的 deny 清单跟着 `CAPTAIN_TOOL_NAMES` 自动扩，
   防漂移测试同步更新。
 - **Did**：`buildPanelSnapshot` 增加 `runs` 与 `knowledge`，并列入 `unavailable` 扫描；totals 加两项。
-- **Did**：`client.js` 左侧栏加「运行 / 知识」两项；运行页显示状态、完成条件、`taskMap` 计数；
-  知识页按待采纳 / 已采纳 / 已拒绝 / 已被取代分组。没有加写动作——面板仍只读。
+- **Did**：`client.js` 左侧栏加「运行 / 知识」两项；运行页显示状态、完成条件、`taskMap` 计数，
+  知识页按待采纳 / 已采纳 / 已拒绝 / 已被取代分组；两类卡片都能点进详情（完整条件、hash、
+  `taskMap`、证据 / 来源 / 提案人 / 采纳人 / 时间）。没有加写动作——面板仍只读。
 - **Decided**：`run.started` **没有做成队长工具**——它是人类批准计划的那一步；队长工具只建 `planned` Run。
 - **Decided**：`knowledge_propose` 是成员工具，但 `prepareProposer` 允许队长也调；提案不属于破坏性动作。
 - **Evidence**：`test/captain-tools.test.js` 新增 2 条（Run 工具链、无证据采纳被拒），`test/panel.test.js` 新增 1 条。

@@ -147,6 +147,7 @@ window.__ModuleLoader__.load({
 .mt-kcard .mt-kws{margin-top:6px}
 .mt-khead{display:flex;align-items:center;gap:8px;min-width:0}
 .mt-khead .mt-nm{flex:1}
+.mt-khead .mt-kdetail{white-space:normal;overflow:visible;text-overflow:clip}
 /* 面板是**桌面窗格**：设计稿按 1280 画。窄到手机宽度时只做"不塌"的兜底，不追求好看 */
 @media (max-width:900px){
   .mt-c4{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -433,7 +434,7 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Runs({ snapshot }) {
+    function Runs({ snapshot, onOpen }) {
       const runs = snapshot.runs ?? []
       return h(
         'div',
@@ -447,8 +448,14 @@ window.__ModuleLoader__.load({
               runs.map((run) => {
                 const mapped = (run.taskMap ?? []).reduce((sum, entry) => sum + (entry.taskIds?.length ?? 0), 0)
                 return h(
-                  'div',
-                  { key: run.id, className: 'mt-card mt-run' },
+                  'button',
+                  {
+                    key: run.id,
+                    type: 'button',
+                    className: 'mt-card mt-run',
+                    onClick: () => onOpen(run.id),
+                    style: { textAlign: 'left', width: '100%' },
+                  },
                   h(
                     'div',
                     { className: 'mt-mcard-h' },
@@ -473,10 +480,71 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function KnowledgeCard({ entry }) {
+    function RunDetail({ run, onBack }) {
+      const row = (label, value) =>
+        [h('dt', { key: `${label}-k` }, label), h('dd', { key: `${label}-v` }, value)]
+      const map = run.taskMap ?? []
       return h(
         'div',
-        { className: 'mt-card mt-kcard' },
+        null,
+        h('button', { type: 'button', className: 'mt-back', onClick: onBack }, '‹ 返回运行'),
+        h(
+          'div',
+          { className: 'mt-mcard-h', style: { marginBottom: 10 } },
+          h('span', { className: statusDot(run.status) }),
+          h('span', { className: 'mt-nm', style: { fontSize: 15 } }, run.id),
+          h('span', { className: 'mt-tag' }, RUN_STATUS_ZH[run.status] ?? run.status),
+          h('span', { className: 'mt-grow' }),
+          h('span', { className: 'mt-mono', style: { opacity: 0.7 } }, `configRev ${run.configRev ?? '—'}`),
+        ),
+        h(
+          'dl',
+          { className: 'mt-dl' },
+          row('团队', run.teamId ?? '—'),
+          row('工作流', run.workflowId ?? '—'),
+          row('定义 rev', String(run.workflowRevision ?? '—')),
+          row('定义 hash', h('span', { className: 'mt-mono', style: { wordBreak: 'break-all' } }, run.workflowHash ?? '—')),
+          row('完成条件', run.completionCondition || '（未写）'),
+          row('完成条件 rev', String(run.completionRevision ?? '—')),
+          row('创建 / 更新', `${timeOf(run.createdAt)} / ${timeOf(run.updatedAt)}`),
+        ),
+        h(
+          'div',
+          { className: 'mt-layer' },
+          h('b', null, '任务映射'),
+          h('span', null, `${map.length} 个模板键`),
+          h('i'),
+        ),
+        map.length === 0
+          ? h('div', { className: 'mt-empty' }, '还没有任务映射。')
+          : h(
+              'div',
+              { className: 'mt-runs' },
+              map.map((entry) =>
+                h(
+                  'div',
+                  { key: entry.templateKey, className: 'mt-card' },
+                  h('div', { className: 'mt-mono' }, entry.templateKey),
+                  h(
+                    'div',
+                    { className: 'mt-kws' },
+                    (entry.taskIds ?? []).map((id) => h('span', { key: id, className: 'mt-kw mt-mono' }, id)),
+                  ),
+                ),
+              ),
+            ),
+      )
+    }
+
+    function KnowledgeCard({ entry, onOpen }) {
+      return h(
+        'button',
+        {
+          type: 'button',
+          className: 'mt-card mt-kcard',
+          onClick: () => onOpen(entry.id),
+          style: { textAlign: 'left', width: '100%' },
+        },
         h(
           'div',
           { className: 'mt-khead' },
@@ -495,7 +563,50 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Knowledge({ snapshot }) {
+    function KnowledgeDetail({ entry, onBack }) {
+      const row = (label, value) =>
+        [h('dt', { key: `${label}-k` }, label), h('dd', { key: `${label}-v` }, value)]
+      const who = (actor) => {
+        if (!actor) return '—'
+        if (actor.kind === 'member') return `成员 ${actor.memberId ?? '—'}`
+        if (actor.kind === 'captain') return `队长 ${actor.teamId ?? '—'}`
+        if (actor.kind === 'human') return `人类 ${actor.userId ?? '—'}`
+        return String(actor.kind ?? '—')
+      }
+      const ids = (list) => (list.length === 0 ? '（无）' : h('span', null, list.map((id) => h('span', { key: id, className: 'mt-kw mt-mono', style: { marginRight: 4 } }, id))))
+      return h(
+        'div',
+        null,
+        h('button', { type: 'button', className: 'mt-back', onClick: onBack }, '‹ 返回知识'),
+        h(
+          'div',
+          { className: 'mt-khead', style: { marginBottom: 10 } },
+          h('span', { className: 'mt-nm mt-kdetail', style: { fontSize: 15 } }, entry.title),
+          h('span', { className: 'mt-tag' }, KNOWLEDGE_STATUS_ZH[entry.status] ?? entry.status),
+          h('span', { className: 'mt-grow' }),
+          h('span', { className: 'mt-mono', style: { opacity: 0.7 } }, `rev ${entry.revision ?? '—'}`),
+        ),
+        h(
+          'dl',
+          { className: 'mt-dl' },
+          row('状态', KNOWLEDGE_STATUS_ZH[entry.status] ?? entry.status),
+          row('证据', ids(entry.evidenceIds ?? [])),
+          row('来源任务', ids(entry.sourceTaskIds ?? [])),
+          row('提案人', who(entry.proposedBy)),
+          row('采纳人', who(entry.adoptedBy)),
+          row('被谁取代', entry.supersededBy ?? '—'),
+          row('创建 / 更新', `${timeOf(entry.createdAt)} / ${timeOf(entry.updatedAt)}`),
+        ),
+        h('div', { className: 'mt-layer' }, h('b', null, '正文'), h('i')),
+        h(
+          'div',
+          { className: 'mt-card', style: { whiteSpace: 'pre-wrap', lineHeight: 1.65 } },
+          entry.body || '（没有正文）',
+        ),
+      )
+    }
+
+    function Knowledge({ snapshot, onOpen }) {
       const entries = snapshot.knowledge ?? []
       const groups = [
         ['proposed', '待采纳'],
@@ -527,7 +638,7 @@ window.__ModuleLoader__.load({
                 h(
                   'div',
                   { className: 'mt-grid mt-c2' },
-                  list.map((entry) => h(KnowledgeCard, { key: entry.id, entry })),
+                  list.map((entry) => h(KnowledgeCard, { key: entry.id, entry, onOpen })),
                 ),
               ),
             ),
@@ -591,6 +702,14 @@ window.__ModuleLoader__.load({
     }
 
     const shortId = (id) => (typeof id === 'string' && id !== '' ? id.slice(-6) : '—')
+    const timeOf = (ms) => {
+      if (!Number.isFinite(ms)) return '—'
+      try {
+        return new Date(ms).toLocaleString()
+      } catch {
+        return '—'
+      }
+    }
 
     function MemberCard({ member, onOpen }) {
       const role = member.role
@@ -708,12 +827,16 @@ window.__ModuleLoader__.load({
       const [view, setView] = useState('overview')
       // 点开的是**成员 id**，不是成员对象：轮询拿回新快照后详情要跟着刷新
       const [openMemberId, setOpenMemberId] = useState(null)
+      const [openRunId, setOpenRunId] = useState(null)
+      const [openKnowledgeId, setOpenKnowledgeId] = useState(null)
       const { status, snapshot, error, refresh } = useSnapshot(ctx, activeSessionId)
 
       const counts = snapshot?.totals ?? null
       const go = (id) => setView(id)
       const openMember = snapshot?.members?.find((member) => member.id === openMemberId) ?? null
       const openTeam = openMember ? snapshot?.teams?.find((team) => team.id === openMember.teamId) ?? null : null
+      const openRun = snapshot?.runs?.find((run) => run.id === openRunId) ?? null
+      const openKnowledge = snapshot?.knowledge?.find((entry) => entry.id === openKnowledgeId) ?? null
 
       const body = (() => {
         if (status === 'loading') return h('div', { className: 'mt-empty' }, '正在读取…')
@@ -721,8 +844,14 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'mt-err' }, error)
         }
         if (view === 'tasks') return h(Tasks, { snapshot })
-        if (view === 'runs') return h(Runs, { snapshot })
-        if (view === 'knowledge') return h(Knowledge, { snapshot })
+        if (view === 'runs') {
+          if (openRun) return h(RunDetail, { run: openRun, onBack: () => setOpenRunId(null) })
+          return h(Runs, { snapshot, onOpen: setOpenRunId })
+        }
+        if (view === 'knowledge') {
+          if (openKnowledge) return h(KnowledgeDetail, { entry: openKnowledge, onBack: () => setOpenKnowledgeId(null) })
+          return h(Knowledge, { snapshot, onOpen: setOpenKnowledgeId })
+        }
         if (view === 'team') {
           if (openMember) {
             return h(MemberDetail, {
