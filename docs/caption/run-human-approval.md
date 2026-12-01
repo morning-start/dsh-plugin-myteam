@@ -61,6 +61,27 @@
 - Evidence: 会话原文（22:27）；面板 `rev 21`；截图 `tmp/panel-knowledge-after.png`（面板侧证据）。
 - Outcome: blocked —— 根因清楚、修法缺一个前置决定
 
+### 2.1 试过 `@session-id`：它是只读引用，不是投递
+
+用户提示「有一条 `@session-id` 可以会话间相互沟通」。在 `dev` 沙盒里做了两次实验：
+
+1. 在输入框打 `@`，候选里确实列出了别的会话（含刚聘任出来的 `session-1-6f8a3b2a`，标签是会话 id）。
+   点选后发送：**目标会话文件一个字节没变**（`session.v4.jsonl.zstd` 仍是 330 B / 22:27）。
+2. 用规范写法（`@` + 方括号标签 + `(dsh-session:…)`）再发一次：宿主接受了，输入框上方出现
+   `引用会话 · session-1-6f8a3b2a`，模型也读到了快照（`capturedThroughSeq: 2`，`conversation: []`）。
+   但目标会话文件**仍然是 330 B**。
+
+结论：`@session-id` 做的是**把那个会话的当前表层作为「不受信任的只读快照」注入到发送方这条消息后面**
+（`@deepseek-ai/dsh-session-reference`，README 写得很明确），不是把消息投进目标会话。
+所以它不能当成员投递通道用；它真正有用的地方恰好相反——**队长可以借此读到成员的会话内容**（监督/排障）。
+
+顺带记两个坑（下次用得上）：
+
+- 规范 URI 的 payload 是 **base64url(JSON 字符串)**，不是 base64url(裸 id)：
+  `Buffer.from(JSON.stringify(id)).toString('base64url')`。写错会被宿主拒：
+  `invalid session reference URI ... is not valid JSON`。
+- 只读快照里的 `conversation` 可能为空（成员会话还没跑起来），此时引用「成功」但什么内容都没有。
+
 ## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 
 - Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，
