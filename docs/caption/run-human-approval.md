@@ -82,6 +82,34 @@
   `invalid session reference URI ... is not valid JSON`。
 - 只读快照里的 `conversation` 可能为空（成员会话还没跑起来），此时引用「成功」但什么内容都没有。
 
+### 2.2 也试过宿主自己的 `send_message`：同一个 `NOT_RESUMABLE`
+
+在同一个队长会话里让它直接调宿主工具 `send_message`（`agent=session-1-6f8a3b2a`）：
+
+```
+Error: subagent "session-1-6f8a3b2a" has no supported continuation state and cannot be resumed; choose a different target
+```
+
+也就是：这不是我们适配器写得不对——宿主工具走的是**同一个** `subagents.sendMessage`，
+对「不是由 subagent 管理器造出来的会话」同样拒绝。
+
+### 2.3 结论：唯一能投递的路是 `startActivation`，但它拿不到 `setup`
+
+- 可选路径只剩 `ctx.subagents.startActivation(...)`（provider `spawn`，本机已装
+  `dsh-subagent-spawn-in-process`，`capabilities.agentPreset = true`）。
+- 它的 spec（`SubagentStartRequest`）里**没有 `setup`、也没有 `toolFilter`**；
+  provider 源码注释写得直白：「The selected preset owns persona and tool composition.」
+- 因此 U-7（成员看不见队长工具）要另找落点，两个候选：
+  1. **`agent/created` 钩子**：宿主在「agent 已就绪、创建还没返回」时派发这个事件，
+     `this` 是 scoped 上下文。可以在那里按「这个会话是某成员的 sessionRef」调
+     `tools.restrict({ deny: CAPTAIN_TOOL_NAMES })`。**这条还没验**，验证点是一句话：
+     scoped 上下文里的 `restrict` 是否只影响那个 agent。
+  2. **成员 preset**：preset 决定工具组合，但它属于 profile 级 bundle，而且一个 preset 里挂的
+     还是同一个 `dsh-myteam`（18 个工具一起注册），单靠 preset **分不开**队长/成员工具。
+     除非插件按 `config.role` 只注册一半——那是产品级改动。
+
+建议先试 1（小、可单测、不动别人的 profile）；1 不通再谈 preset。
+
 ## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 
 - Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，
