@@ -248,6 +248,7 @@ export const CAPTAIN_TOOL_NAMES = Object.freeze([
   'myteam_drain',
   'myteam_review',
   'myteam_complete',
+  'myteam_interrupt',
   'myteam_run_create',
   'myteam_run_update',
   'myteam_run_cancel',
@@ -623,6 +624,29 @@ export function createCaptainTools(deps) {
         const result = await deps.tasks.completeTask(deps.runtime.projection, actor, args)
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
         return { ok: true, message: '任务已完成' }
+      },
+    }),
+
+    build({
+      name: 'myteam_interrupt',
+      description:
+        'Stop a member agent that is running right now. Use it when the member is stuck, went out of scope, ' +
+        'or the captain decided to cancel its current turn; the reason is recorded for audit.',
+      parameters: {
+        type: 'object',
+        properties: {
+          sessionId: { type: 'string', description: 'the member session id (member.sessionRef.id)' },
+          reason: { type: 'string', description: 'why the member is being stopped' },
+        },
+        required: ['sessionId', 'reason'],
+      },
+      async run(args) {
+        if (!deps.agents || typeof deps.agents.interrupt !== 'function') {
+          return { ok: false, code: 'INTERNAL', message: 'Agents.interrupt is not wired, so the member was not stopped' }
+        }
+        const result = await deps.agents.interrupt({ host: 'dsh', id: args.sessionId }, args.reason)
+        if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
+        return { ok: true, message: `已打断成员会话 ${args.sessionId}（${args.reason}）` }
       },
     }),
 

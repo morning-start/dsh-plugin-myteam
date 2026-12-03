@@ -342,7 +342,7 @@ test('every captain tool states its required parameters, so the model cannot cal
     const tools = createCaptainTools({ runtime: s.rt, teams: s.teams, tasks: s.tasks, seqOf: async () => 0, rootOf: async () => s.root })
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      ['myteam_create_team', 'myteam_appoint', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
+      ['myteam_create_team', 'myteam_appoint', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
     )
     for (const tool of tools) {
       assert.equal(tool.parameters.type, 'object')

@@ -219,6 +219,26 @@ Error: subagent "session-1-6f8a3b2a" has no supported continuation state and can
 - 未验：角色 allow 里包含**预设中不存在**的工具名时，`restrict({ allow })` 会抛错——代码会 catch 后退回
   `deny` 队长工具并告警，但这条路径没在真机上走过。
 
+### 2.10 验证两条未验项：allow 兜底 + 打断
+
+**allow 兜底（已验）**：角色 allow 写成 `read/write/no_such_tool_xyz` 后聘任，成员会话
+`request/header` 17 个工具——`restrict({ allow })` 确实对未知名字抛错，catch 分支退回 `deny`，
+成员仍有完整基础工具、**0 个队长工具**。这是「响亮失败 + 保守兜底」，不是静默放宽到队长工具。
+
+**打断（部分验）**：为此加了第 16 个队长工具 `myteam_interrupt`（`agents.interrupt` 的唯一入口，
+之前 U-14 的落点在代码里但没有工具能触发它）。真机调用返回
+`已打断成员会话 session-2-f8c9b865（测试打断）`——**但那次成员并没有在跑**，
+所以这只证明「工具接线通、回执能返回」，**没有证明真的打断了一个运行中的成员**。
+
+**顺带发现一个真 bug（未修）**：给**空闲**成员派活失败——
+`myteam_task_assign` 报 `session "session-2-f8c9b865" cannot be read, so its current seq is unknown`。
+原因：成员开场回合结束后会话被卸载，`sessions.get(id)` 只返回**已加载**的会话，而 `fromSeq` 在派活前必须读到。
+之前那次成功，是因为派活发生在成员开场回合还在跑的时候（会话仍加载）。
+候选修法（都还没做）：
+1. 派活前先唤醒成员（`sendMessage` 会让会话重新加载），再读 seq——多一次唤醒；
+2. 先送工单再写 `task.assigned`（`fromSeq` 取投递后的偏移，窗口起点略晚，但文件写发生在之后）；
+3. 把锚点持久化在成员/Attempt 上，而不是每次现读。
+
 ## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 
 - Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，
