@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { canRead, canWrite, memoryAccess } from '../src/domain/memory.js'
-import { canTransition, EFFECT_STATUSES, isDuplicateRequest, isTerminal } from '../src/domain/effect.js'
+import { canTransition, decideRequest, EFFECT_STATUSES, isDuplicateRequest, isTerminal } from '../src/domain/effect.js'
 
 const captain = { kind: 'captain', teamId: 'core', session: { host: 'dsh', id: 's-cap' }, generation: 1 }
 const member = (id, teamId = 'core') => ({ kind: 'member', teamId, memberId: id, session: { host: 'dsh', id: `s-${id}` } })
@@ -47,4 +47,22 @@ test('terminal statuses have no exit, and the same requestKey is a duplicate', (
   assert.equal(isTerminal('accepted'), false)
   assert.equal(isDuplicateRequest('member__m1__1', 'member__m1__1'), true)
   assert.equal(isDuplicateRequest('member__m1__1', 'member__m1__2'), false)
+})
+
+test('Q7: same requestKey + same payload is a duplicate, and the first receipt is returned', () => {
+  const existing = { requestKey: 'effect__e1__1', payloadHash: 'sha256:aaa' }
+  const decision = decideRequest(existing, { requestKey: 'effect__e1__1', payloadHash: 'sha256:aaa' })
+  assert.deepEqual(decision, { kind: 'duplicate' })
+})
+
+test('Q7: same requestKey with a different payload is a conflict, never a silent replay', () => {
+  const existing = { requestKey: 'effect__e1__1', payloadHash: 'sha256:aaa' }
+  const decision = decideRequest(existing, { requestKey: 'effect__e1__1', payloadHash: 'sha256:bbb' })
+  assert.deepEqual(decision, { kind: 'conflict', code: 'EFFECT_CONFLICT' })
+})
+
+test('Q7: a different requestKey is a new request, even if the payload is identical', () => {
+  const existing = { requestKey: 'effect__e1__1', payloadHash: 'sha256:aaa' }
+  assert.deepEqual(decideRequest(existing, { requestKey: 'effect__e1__2', payloadHash: 'sha256:aaa' }), { kind: 'new' })
+  assert.deepEqual(decideRequest(undefined, { requestKey: 'effect__e1__1', payloadHash: 'sha256:aaa' }), { kind: 'new' })
 })

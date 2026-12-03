@@ -45,9 +45,9 @@ export function runTransition(status, action) {
 /**
  * v1 的完成判定：**taskMap 里每个任务都 done**。
  *
- * `completionCondition` 仍是给人看的摘要，不解析（04 §8 Q5）。所以这里刻意只依赖
- * 结构化的 taskMap——只要映射存在，判定就是可重复的；映射为空时拒绝"完成"，
- * 不许把空数组当成"所有任务都完成"。
+ * `completionCondition` 仍是给人看的摘要，不解析（Q5 已于 2026-12-04 拍板：条件表达式等真有
+ * workflow 定义再做）。所以这里刻意只依赖结构化的 taskMap——只要映射存在，判定就是可重复的；
+ * 映射为空时拒绝"完成"，不许把空数组当成"所有任务都完成"。
  *
  * @param {{ taskMap?: readonly { taskIds?: readonly string[] }[] }} run
  * @param {(taskId: string) => string | null} statusOf 返回 null 表示任务不存在 / 不可读

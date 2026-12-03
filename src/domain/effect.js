@@ -39,3 +39,23 @@ export function isTerminal(status) {
 export function isDuplicateRequest(existingKey, incomingKey) {
   return typeof existingKey === 'string' && existingKey === incomingKey
 }
+
+/**
+ * Q7 的口径（2026-12-04 拍板，见 04 §8 与契约 01「非事件存储」）：
+ *
+ * - 没有同 key 的回执 → `new`，照常执行；
+ * - 同 key **且同 payload hash** → `duplicate`，返回第一次的回执、**不重放**；
+ * - 同 key **不同 hash** → `conflict`（错误码 `EFFECT_CONFLICT`）：
+ *   一个 key 只能代表一个意图，容忍"同 key 不同内容"等于让两条意图挤进一个键。
+ *
+ * 适配器负责算 `payloadHash`（规范化 JSON 的 hash）与查已有回执；这里只做判定。
+ * @param {{ requestKey: string, payloadHash: string } | undefined} existing
+ * @param {{ requestKey: string, payloadHash: string }} incoming
+ * @returns {{ kind: 'new' } | { kind: 'duplicate' } | { kind: 'conflict', code: 'EFFECT_CONFLICT' }}
+ */
+export function decideRequest(existing, incoming) {
+  if (!existing) return { kind: 'new' }
+  if (existing.requestKey !== incoming.requestKey) return { kind: 'new' }
+  if (existing.payloadHash === incoming.payloadHash) return { kind: 'duplicate' }
+  return { kind: 'conflict', code: 'EFFECT_CONFLICT' }
+}

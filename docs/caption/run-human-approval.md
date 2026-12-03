@@ -9,8 +9,8 @@
 ## Plan
 
 - [x] 1. `run.started` 人类入口：命令 + 面板按钮 — 检查：真机点一次，Run 从「计划中」变「进行中」，事件 actor 是 human
-- [~] 2. 成员投递真机验证（U-7 restrict / U-14 interrupt）— 真机试了，投递失败；根因定位到「成员不是可续跑子代理」，修法缺一个前置决定
-- [ ] 3. Q5–Q7 口径 + Memory/Effect 适配器 — 只记了建议口径，没有批准就写进契约会更糟；适配器未动
+- [x] 2. 成员投递真机验证（U-7 restrict / U-14 interrupt）— 已打通：成员由 managed subagent 创建、收得到工单、角色注入、真打断验过
+- [x] 3. Q5–Q7 口径 — 已拍板并写进契约；Memory/Effect 适配器未动
 
 ## 1. 人类批准：命令 + 按钮（P0）
 
@@ -312,15 +312,16 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 `assign → 成员写文件/submit/evidence → drain(applied+submitted) → review pass → complete`。
 **整条链（建队 → 聘任 → 派活 → 成员干活 → 裁决 → 完成 → Run 批准 → Run 完成）第一次在真机走通。**
 
-## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
+## 3. Q5–Q7 与 Memory/Effect（P2）：口径已拍板，适配器未写
 
 - Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，
   适配器（SQLite / 回执表）一行没有。
-- Decided（建议值，等拍板；**没有写进契约**，因为没批准的口径写进契约比不写更糟）：
-  - **Q5**：v1 保持「taskMap 里每个任务都 `done`」。理由：条件表达式需要 AST + 求值器 + 失败面，
-    而当前投影里没有任务的完成条件快照；先把 v1 用起来，等真有 workflow 定义再升级。
-  - **Q6**：MemoryBank 的 `writers` 入口先**只给队长工具**（一条写路径），成员写记忆等成员投递通了再开。
-  - **Q7**：同一个 `requestKey` + 同一份 payload hash = 重复（返回第一次的回执）；同 key 不同 hash 拒绝（新码
-    `EFFECT_CONFLICT`）。理由：`requestKey` 的用途就是幂等，容忍"同 key 不同内容"等于让两条意图挤进一个键。
-- Why not now: 表结构由 Q6/Q7 决定，先写代码再定口径 = 返工 + 猜。
-- Outcome: not started（等批准）
+- Decided（**2026-12-04 拍板**，已写进 [契约 01 §非事件存储](../contracts/01-事件目录.md)、[02 错误码](../contracts/02-错误码.md)、[04 §8](../architecture/04-领域模型.md)）：
+  - **Q5**：v1 保持「taskMap 里每个任务都 `done`」；`completionCondition` 字符串只是给人看的摘要，**不解析**。
+    条件表达式 / 证据门禁等更复杂的条件，等真有 workflow 定义再做。
+  - **Q6**：MemoryBank 的 `writers` **只由队长配置**（一条写路径），成员不能给自己或别人加写权限；
+    `writers` 存在 bank 记录里，改动走新的队长调用并留审计。
+  - **Q7**：同 `requestKey` + 同 `payloadHash` = 重复（返回第一次回执、不重放）；同 key 不同 hash = `EFFECT_CONFLICT`
+    （新错误码）；不同 key = 新请求。`domain/effect.js` 的 `decideRequest` 已实现，3 条单测钉住。
+- Why decide before adapters: 表结构由 Q6/Q7 决定，先写代码再定口径 = 返工 + 猜。
+- Outcome: **decided**（口径已进契约；Memory/Effect 的存储适配器仍是下一步）。

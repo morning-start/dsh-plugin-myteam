@@ -214,8 +214,11 @@ preset 的插件清单要写全必填 config——fs-search、todo、web、compa
 [09-跨会话投递与预设评估](docs/architecture/09-跨会话投递与预设评估.md)：它们分别只解决「读」和「换插件树」，
 都不是「投递 + 收窄」，但各有自己的用处。
 
-之后是 Q5–Q7（Run 完成条件结构化、MemoryBank writers 入口、Effect requestKey 重试口径），
-它们是 Memory/Effect 适配器的前置；台账里有建议值，等拍板再写进契约。
+**Q5–Q7 已拍板**（2026-12-04，口径在 [契约 01 §非事件存储](docs/contracts/01-事件目录.md)）：
+Run 完成条件保持 taskMap 判定（`completionCondition` 不解析）；MemoryBank 的 `writers` 只由队长配置；
+Effect 同 key + 同 payload hash = 重复（返第一份回执），同 key 不同 hash = `EFFECT_CONFLICT`。
+纯规则分别在 `domain/run.js` / `memory.js` / `effect.js`，都有单测。**下一步才是 Memory/Effect 的存储适配器**
+（表结构现在定了：memory 表带 writers、回执表带 requestKey + payloadHash）。
 
 每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
 **未验清单跟着走，不会自己消失**：U-7 有真机证据（成员会话只剩 3 个 `myteam_*`，队长工具一个没有）；

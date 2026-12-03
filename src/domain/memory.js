@@ -45,6 +45,9 @@ export function canRead(bank, actor) {
  * - team bank：队长可写；`writers` 里的成员可写；其他成员只读；
  * - member bank：只有本人可写；队长也只读。
  * 归档后的 bank 一律不可写（MB4/MB5：归档不删，但不再接受新记忆）。
+ *
+ * Q6（2026-12-04 定）：`writers` **只由队长配置**（一条写路径），成员不能给自己或别人加写权限；
+ * 所以这里没有"成员自授予"的分支——`writers` 只能来自队长的调用与 bank 记录。
  * @param {MemoryBankView} bank
  * @param {import('../kernel/types.js').ActorRef} actor
  */
