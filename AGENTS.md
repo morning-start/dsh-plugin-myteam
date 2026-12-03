@@ -190,7 +190,12 @@ preset 的插件清单要写全必填 config——fs-search、todo、web、compa
 - 真机（MyTeam 团队预设）：`myteam_appoint` → `session-1-38889215`；`myteam_task_assign` → **`工作单已送达成员会话`**；
   成员会话 17 个工具、`myteam_*` 只剩 report / evidence / knowledge_propose；成员随后写了
   `command.reported` 与 `evidence.recorded`。
-- 仍差 U-14：真打断一个**在跑**的成员（这次派单 6 秒就结束了）。
+- U-14 **已验证**（2026-12-04）：成员在跑 90 秒任务时调 `myteam_interrupt`，宿主回报
+  `The background subagent agent-6 was stopped before it finished`，成员会话 `turn/end` 是
+  `{"kind":"aborted","reason":{"kind":"user"}}`。这是第 16 个队长工具，`agents.interrupt` 的唯一入口。
+- 派活给**空闲**成员原来必炸（`session "…" cannot be read, so its current seq is unknown`——会话被卸载，
+  `sessions.get` 只返回已加载的）：现在先发一条「待命」唤醒、重试读 seq，再 assign 并投递正式工单。
+  **不要**兜底成 0（整段历史会变成越界窗口），也不要「先投递再落事件」（工作单里的 attemptId 由 assign 产出）。
 
 **角色注入**（2026-12-03）：聘任时读角色定义，`agent/created` 里注入人设（`systemPrompt.context`，
 落在 runtime-context，不是 system message）并按 `toolPolicy.allow` 收窄工具——**一个 `myteam` 预设就够**，
@@ -206,7 +211,8 @@ preset 的插件清单要写全必填 config——fs-search、todo、web、compa
 它们是 Memory/Effect 适配器的前置；台账里有建议值，等拍板再写进契约。
 
 每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
-**未验清单跟着走，不会自己消失**：U-7 现在有真机证据（成员会话只剩 3 个 `myteam_*`，队长工具一个没有）；
-U-14 的落点找到了（`subagents.interruptByUser`），但"真打断一个跑着的 agent"还没验过。
+**未验清单跟着走，不会自己消失**：U-7 有真机证据（成员会话只剩 3 个 `myteam_*`，队长工具一个没有）；
+U-14 也验了（真打断，`turn/end aborted/user`）。还没验的：角色 allow 里写**预设不存在**的工具名时，
+`restrict({ allow })` 抛错 → 兜底 `deny` 那条路径只在真机走过一次（17 个工具的兜底结果），没有单元测试钉住。
 
 > §8 这段只在每批收口时改一次。如果你读着觉得它旧了，**以 `docs/caption/` 里最近一份台账为准**。
