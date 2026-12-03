@@ -255,6 +255,36 @@ Error: subagent "session-1-6f8a3b2a" has no supported continuation state and can
 - 真机 smoke（重构后）：角色 allow=`read,write` → 成员会话 **5 个工具**（read / write + 三个成员工具），
   0 个队长工具，`agentPreset` 仍是 `myteam`。
 
+### 2.11 完成任务链路打通（drain/review/complete），以及一个面板回归
+
+**同一个"会话被卸载"的坑在 drain 也踩到了**：`myteam_drain` 要给提交的命令算 `toSeq`，
+而成员空闲后会话被卸载，`sessions.get` 读不到 → 整个 drain 失败（`session "…" cannot be read`），
+连带 review / complete 都做不了。修法统一成一条：
+
+- `agents.ensureLoaded(session)`：`resume` 加载会话（**不启动回合**），比发「待命」消息干净；
+- `seqOf` 先读，读不到就 `ensureLoaded` 再读一次；仍读不到就**如实失败**（绝不兜底 0）；
+- assign 里那段「发待命消息唤醒 + 重试」删掉了——上面这条更通用、也不会往成员对话里塞废话。
+
+真机（干净事件域）：
+
+```
+myteam_drain   → 已处理 2 条：command-5-596a1934=applied, command-8-b2aefd66=submitted
+myteam_review  → 已裁决：pass
+myteam_complete→ 任务已完成
+myteam_run_create → Run 已建（planned）：run-1-de34bb7e
+myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完成的 task-4-fc355e6a）
+```
+
+**新发现（未修）**：Web 面板**不见了**——浏览器里没有「团队」按钮，`myteam-panel-style`
+这个 style 节点也不存在，说明 `client.js` 根本没被加载。把插件挪进 preset 之后，客户端半边
+没有跟着 bundle 走（服务器插件在 preset 域里，客户端入口是 profile 域的）。
+后果：Run 的「批准并开跑」在面板上，而面板没了，所以闭环停在 `planned`。
+
+候选修法（都还没试）：
+1. 给客户端单独一条 **host 级入口**（一个空的 server 模块，只声明/加载 client.js）；
+2. 回到 profile 根挂载，用 `agentPreset` 或运行时门禁把工具限制在团队会话里；
+3. 确认 DSH 是否支持"preset 里的插件也带 client"——如果不支持，这就是整套 C′ 的硬代价。
+
 ## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 
 - Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，
