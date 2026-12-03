@@ -183,8 +183,14 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 **实测**（`startActivation({agentPreset:'minimal'})` 造出来的子会话）：会话头确实是 `minimal`，
 但第一次 `request/header` 里 22 个工具、19 个是 `myteam_*`——`minimal` 只关掉了它自己的 fs，
 profile 插件注册的工具一个没少。（`allowedAgentPresets` 只约束模型调 `subagent` 工具，对我们直接调服务无效。）
-现在候选是 `agent/created` 的 scoped 钩子：`this.tools.restrict({ deny })` 是否只作用于那个 agent，
-要先用一句话实验验掉；没验之前不要动 `src/adapters/agents.js` 的 `spawn`。
+现在候选是 `agent/created` 的 scoped 钩子：**已实测通过**——监听 `agent/created`，对
+`payload.agent.ctx.tools` 调 `restrict({ deny: ['myteam_create_team'] })`，子会话少一个工具（49 个，`myteam_create_team` 消失），
+队长那轮仍是 50 个、一个没少。探针已删除，沙盒已重启回干净状态。见台账 §2.6。
+
+所以成员投递的实现路线定了，下一步是：`src/adapters/agents.js` 的 `spawn` 改用
+`ctx.subagents.startActivation({ provider:'spawn', parent, prompt, signal })`（成员变成可投递的 managed subagent），
+把 U-7 的收窄从 `agents.create({ setup })` 挪到 `agent/created` 钩子（按 `member.sessionRef.id` 判定），再回真机验
+「工单送达 + 成员看不到队长工具 + 能打断」。
 
 之后是 Q5–Q7（Run 完成条件结构化、MemoryBank writers 入口、Effect requestKey 重试口径），
 它们是 Memory/Effect 适配器的前置；台账里有建议值，等拍板再写进契约。

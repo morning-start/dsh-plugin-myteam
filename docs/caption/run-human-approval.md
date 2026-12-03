@@ -147,6 +147,18 @@ Error: subagent "session-1-6f8a3b2a" has no supported continuation state and can
   （比如 minimal 的 fs），关不掉 profile 插件的工具。
 - 推论不变：U-7 只能用 per-agent 的 `tools.restrict`（候选：`agent/created` scoped 钩子）。
 
+### 2.6 实测：`agent/created` 里 `agent.ctx.tools.restrict` **只作用于新 agent**
+
+- 探针：监听 `agent/created`，在下一次创建时对 `payload.agent.ctx.tools` 调
+  `restrict({ deny: ['myteam_create_team'] })`；然后 `startActivation({ agentPreset: 'standard' })` 造一个子代理。
+- 子会话 `56fcae24-…` 的第一次 `request/header`：**49 个工具，`myteam_create_team` 不在**，其余 18 个 `myteam_*` 都在。
+- 父会话（队长）随后一轮：**50 个工具，`myteam_create_team` 还在**，19 个 `myteam_*` 一个没少。
+- 工具返回里写的是 `hook=restricted via agent.ctx` —— 走的是 `payload.agent.ctx.tools`，
+  `this.tools` 也拿得到（两条都试过），但结论一样：**只影响那个 agent**。
+- 探针已删除（`git checkout -- index.js`），沙盒已重启回干净状态。
+- 结论：U-7 的落点确定了 —— 成员用 `startActivation` 造（可投递），工具收窄放在 `agent/created` 里，
+  按「这个会话是不是某成员的 `sessionRef`」补 `restrict`。不需要 `setup`，也不需要 preset 重构。
+
 ## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 
 - Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，
