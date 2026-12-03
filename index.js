@@ -145,7 +145,20 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   const runs = createRunCommands({ store: rt.store, ids, clock })
   const knowledge = createKnowledgeCommands({ store: rt.store, ids, clock })
 
-  const seqOf = async (sessionId) => sessions.currentSeq({ host: 'dsh', id: sessionId })
+  /**
+   * 会话当前的 seq。空闲成员的会话会被宿主卸载，第一次读会抛错——先用 `agents.ensureLoaded`
+   * 把它加载回来（`resume` 不启动回合），再读一次。**不要**兜底成 0：那会把整段历史当成越界窗口。
+   * @param {string} sessionId
+   */
+  const seqOf = async (sessionId) => {
+    try {
+      return await sessions.currentSeq({ host: 'dsh', id: sessionId })
+    } catch (cause) {
+      const loaded = await agents.ensureLoaded({ host: 'dsh', id: sessionId })
+      if (!loaded.ok) throw cause
+      return await sessions.currentSeq({ host: 'dsh', id: sessionId })
+    }
+  }
 
   /**
    * 会话的项目根。**不能**用 `workingDirectory.defaultDirectory`：那是部署级兜底

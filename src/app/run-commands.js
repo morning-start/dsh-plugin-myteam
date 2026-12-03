@@ -2,8 +2,10 @@
  * Run 的用例层（04 §3.14 / 01 #24–#28）。
  *
  * 只做三件事：读投影 → 做最粗的授权 / 团队状态检查 → 写一条事件。
- * 完成条件怎么判定还没结构化（04 §8 Q5），所以**这里不提供 completeRun**；
- * 不要把「队长点完成」当成条件满足的证据。
+ *
+ * `completeRun` 是 v1 的判定：**`taskMap` 里每个任务都 `done`**（`domain/run.js` 的 `completionOf`），
+ * `completionCondition` 字符串只是给人看的摘要，不解析。所以「队长点完成」仍然不是条件满足的证据，
+ * 只是"我确认映射的任务都做完了"——别把它当成自动验收。
  */
 
 import { fail, ok } from '../kernel/result.js'

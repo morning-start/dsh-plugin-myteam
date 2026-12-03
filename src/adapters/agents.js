@@ -177,6 +177,26 @@ export function createAgents(deps) {
   return {
     spawn,
 
+    /**
+     * 确保一个会话**已经被加载**——空闲的成员会话会被宿主卸载，`sessions.get(id)` 就读不到，
+     * 而 `fromSeq` / `toSeq` 必须在那个会话里读。这里用 `resume` 把它加载回来（**不启动回合**），
+     * 比发一条「待命」消息唤醒干净：不会让成员白跑一轮，也不会把「待命」留在它的对话里。
+     * @param {unknown} session
+     */
+    async ensureLoaded(session) {
+      const id = idOf(session)
+      if (typeof id !== 'string') return fail('INVALID_PAYLOAD', 'ensureLoaded needs a session id')
+      try {
+        const live = await deps.sessions?.get?.(id)
+        if (live) return ok({ id, resumed: false })
+      } catch {
+        /* get 抛错也当作"没加载"，下面走 resume */
+      }
+      const resumed = await this.resume({ host: 'dsh', id })
+      if (!resumed.ok) return resumed
+      return ok({ id, resumed: true })
+    },
+
     /** @param {unknown} session */
     async release(session) {
       const id = idOf(session)

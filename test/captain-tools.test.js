@@ -252,29 +252,28 @@ test('assigning a task also tells the member session, because it will not poll t
   }
 })
 
-test('an idle member is woken first, because its session is unloaded and fromSeq cannot be read', async () => {
+test('assign refuses with a readable reason when the member seq cannot be read, instead of inventing a window', async () => {
   const s = await setup()
   try {
     const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
-    const appointed = await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
     await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' }, captainExec)
     s.delivered.length = 0
 
-    // 成员空闲：会话已卸载，读 seq 抛错；只有叫醒（一次 deliver）之后才读得到
+    // 会话读不到（`seqOf` 抛错）：不能兜底成 0，也不能假装派活成功
     s.idleMode.value = true
 
     const assign = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
-    assert.equal(assign.ok, true, JSON.stringify(assign))
-    assert.equal(assign.delivered, true)
-    assert.equal(s.delivered.length, 2, 'one standby wake-up, one work order')
-    assert.match(s.delivered[0].text, /待命/)
-    assert.equal(s.delivered[0].to, appointed.sessionId)
-    assert.match(s.delivered[1].text, new RegExp(assign.attemptId))
+    assert.equal(assign.ok, false)
+    assert.match(assign.message, /write window/)
+
+    await s.rt.refresh()
+    assert.equal(s.rt.projection.entities.get('task__t1').data.status, 'planned', 'nothing was assigned')
+    assert.equal(s.delivered.length, 0, 'nothing was sent to the member either')
   } finally {
     s.cleanup()
   }
 })
-
 test('a delivery that fails does not turn into a failed assignment, but it is never silent', async () => {
   const s = await setup()
   try {
