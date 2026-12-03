@@ -159,6 +159,9 @@ Error: subagent "session-1-6f8a3b2a" has no supported continuation state and can
 - 结论：U-7 的落点确定了 —— 成员用 `startActivation` 造（可投递），工具收窄放在 `agent/created` 里，
   按「这个会话是不是某成员的 `sessionRef`」补 `restrict`。不需要 `setup`，也不需要 preset 重构。
 
+两个外部提醒（`@session-id`、`agentPreset`）的收敛结论单独记在
+[09-跨会话投递与预设评估](../architecture/09-跨会话投递与预设评估.md)。
+
 ## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 
 - Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，

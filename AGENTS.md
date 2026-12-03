@@ -190,7 +190,9 @@ profile 插件注册的工具一个没少。（`allowedAgentPresets` 只约束�
 所以成员投递的实现路线定了，下一步是：`src/adapters/agents.js` 的 `spawn` 改用
 `ctx.subagents.startActivation({ provider:'spawn', parent, prompt, signal })`（成员变成可投递的 managed subagent），
 把 U-7 的收窄从 `agents.create({ setup })` 挪到 `agent/created` 钩子（按 `member.sessionRef.id` 判定），再回真机验
-「工单送达 + 成员看不到队长工具 + 能打断」。
+「工单送达 + 成员看不到队长工具 + 能打断」。两条外部提醒（`@session-id`、`agentPreset`）的评估见
+[09-跨会话投递与预设评估](docs/architecture/09-跨会话投递与预设评估.md)：它们分别只解决「读」和「换插件树」，
+都不是「投递 + 收窄」，但各有自己的用处。
 
 之后是 Q5–Q7（Run 完成条件结构化、MemoryBank writers 入口、Effect requestKey 重试口径），
 它们是 Memory/Effect 适配器的前置；台账里有建议值，等拍板再写进契约。
