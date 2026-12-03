@@ -39,6 +39,7 @@ export async function apply(ctx, config) {
     { createSessions },
     { CAPTAIN_TOOL_NAMES, MEMBER_TOOL_NAMES },
     { createMemberSetup },
+    { applyMemberRole },
     { createClock, createIds },
     { handlePanelRequest },
     { createRunStartCommand },
@@ -55,6 +56,7 @@ export async function apply(ctx, config) {
     import('./src/adapters/sessions.js'),
     import('./src/app/tools.js'),
     import('./src/app/member-setup.js'),
+    import('./src/app/member-role.js'),
     import('./src/kernel/ids.js'),
     import('./src/app/panel.js'),
     import('./src/app/run-start-command.js'),
@@ -97,27 +99,11 @@ export async function apply(ctx, config) {
   })
   const changeLog = createChangeLog({ service: ctx.workspaceChanges })
 
-  const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? String(warning), warning)
+const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? String(warning), warning)
   // 成员的父会话（队长）活着时，成员由 subagent 管理器创建——那才是**可投递**的。
   // 创建是同步发布的，`agent/created` 在 `startActivation` 返回之前就派发，
-  // 所以这里先登记 id，等事件到了再收窄工具面（U-7）。
+  // 所以这里先登记 id，等事件到了再注入角色（人设 + 工具面）。
   const pendingMembers = new Map()
-  /**
-   * 角色 → 一段系统提示。成员的人设来自**角色定义**（`profile`），不是来自一个专属预设：
-   * 一个团队预设，每个成员在创建时注入自己的设定。
-   * @param {any} role
-   * @returns {string | null}
-   */
-  const rolePromptOf = (role) => {
-    const profile = role?.profile
-    if (!profile) return null
-    const name = typeof profile.name === 'string' ? profile.name.trim() : ''
-    const purpose = typeof profile.purpose === 'string' ? profile.purpose.trim() : ''
-    const instructions = typeof profile.instructions === 'string' ? profile.instructions.trim() : ''
-    if (name === '' && purpose === '' && instructions === '') return null
-    const head = `你在 MyTeam 里担任「${name || role.id}」${purpose === '' ? '' : `：${purpose}`}`
-    return instructions === '' ? head : `${head}\n${instructions}`
-  }
 
   ctx.effect(
     () =>
@@ -126,72 +112,16 @@ export async function apply(ctx, config) {
         if (typeof id !== 'string' || !pendingMembers.has(id)) return
         const role = pendingMembers.get(id)
         pendingMembers.delete(id)
-        const agentCtx = payload.agent?.ctx
-
-        // 1) 人设：角色的 purpose / instructions 注入到这个 agent 的运行时上下文
-        //    （`systemPrompt.context` 落在 runtime-context 里，不是 system message——实测成员读得到）
-        const roleText = rolePromptOf(role)
-        if (roleText !== null) {
-          try {
-            const systemPrompt = agentCtx?.systemPrompt
-            if (systemPrompt && typeof systemPrompt.context === 'function') {
-              systemPrompt.context({ name: 'myteam:role', order: 120, text: roleText })
-            } else {
-              warn({
-                code: 'MEMBER_ROLE_NO_PROMPT',
-                message: `the member agent ${id} has no systemPrompt service, so its role text was not applied`,
-              })
-            }
-          } catch (cause) {
-            warn({
-              code: 'MEMBER_ROLE_PROMPT_FAILED',
-              message: `could not apply the role text to member ${id}: ${
-                cause instanceof Error ? cause.message : String(cause)
-              }`,
-            })
-          }
-        }
-
-        // 2) 工具面：角色的 allow 非空 → 只留 allow + 三个成员工具；否则只 deny 队长工具
-        const allow = Array.isArray(role?.toolPolicy?.allow)
-          ? role.toolPolicy.allow.filter((name) => typeof name === 'string' && name !== '')
-          : []
-        const deny = [
-          ...CAPTAIN_TOOL_NAMES,
-          ...(Array.isArray(role?.toolPolicy?.deny) ? role.toolPolicy.deny.filter((n) => typeof n === 'string') : []),
-        ]
-        try {
-          const tools = agentCtx?.tools
-          if (!tools || typeof tools.restrict !== 'function') {
-            warn({
-              code: 'MEMBER_RESTRICT_NO_TOOLS',
-              message: `the member agent ${id} has no tools service, so the captain tools were not removed`,
-            })
-            return
-          }
-          if (allow.length > 0) {
-            tools.restrict({ allow: [...new Set([...allow, ...MEMBER_TOOL_NAMES])] })
-          } else {
-            tools.restrict({ deny })
-          }
-        } catch (cause) {
-          warn({
-            code: 'MEMBER_RESTRICT_FAILED',
-            message: `could not narrow the tools of member ${id}: ${
-              cause instanceof Error ? cause.message : String(cause)
-            }`,
-          })
-          // 失败时退回最保守的一条：至少把队长工具摘掉
-          try {
-            agentCtx?.tools?.restrict?.({ deny: CAPTAIN_TOOL_NAMES })
-          } catch {
-            /* 已经告警过了 */
-          }
-        }
+        applyMemberRole({
+          agentCtx: payload.agent?.ctx,
+          role,
+          captainToolNames: CAPTAIN_TOOL_NAMES,
+          memberToolNames: MEMBER_TOOL_NAMES,
+          onWarn: warn,
+        })
       }),
-    'myteam/member-tool-scope',
+    'myteam/member-role',
   )
-
   // 成员的作用域要**看不到队长工具**（U-7 的修法）。名字来自单一来源，见 tools.js。
   const memberSetup = createMemberSetup({ captainToolNames: CAPTAIN_TOOL_NAMES, onWarn: warn })
   const agents = createAgents({

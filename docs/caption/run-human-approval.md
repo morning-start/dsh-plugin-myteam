@@ -246,6 +246,15 @@ Error: subagent "session-1-6f8a3b2a" has no supported continuation state and can
 - 真机：同一个空闲成员，修复后 `已派给 member-3-0485300c，attempt task-4-ef992a9e#1；工作单已送达成员会话`。
 - 单元测试：`an idle member is woken first…`（两次 deliver：待命 + 工单；第一次的文本含「待命」）。
 
+**角色注入抽成 `src/app/member-role.js`**（原来埋在 `index.js` 的钩子里，只能靠真机验）：
+
+- `rolePromptOf(role)` + `applyMemberRole({ agentCtx, role, captainToolNames, memberToolNames, onWarn })`；
+  返回值写明人设 `applied/absent/unavailable/failed`、工具 `allow/deny/unavailable/failed`，测试直接断言。
+- `test/member-role.test.js` 9 条：allow 注入（含去重）、**allow 里有未知工具 → 抛错 → 兜底 deny 队长工具 + 告警**、
+  角色 deny 合并、人设注入、没有 `systemPrompt` 时告警但仍收窄工具、没有 `tools` 时响亮告警。
+- 真机 smoke（重构后）：角色 allow=`read,write` → 成员会话 **5 个工具**（read / write + 三个成员工具），
+  0 个队长工具，`agentPreset` 仍是 `myteam`。
+
 ## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 
 - Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，

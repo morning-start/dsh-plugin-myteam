@@ -212,7 +212,8 @@ preset 的插件清单要写全必填 config——fs-search、todo、web、compa
 
 每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
 **未验清单跟着走，不会自己消失**：U-7 有真机证据（成员会话只剩 3 个 `myteam_*`，队长工具一个没有）；
-U-14 也验了（真打断，`turn/end aborted/user`）。还没验的：角色 allow 里写**预设不存在**的工具名时，
-`restrict({ allow })` 抛错 → 兜底 `deny` 那条路径只在真机走过一次（17 个工具的兜底结果），没有单元测试钉住。
+U-14 也验了（真打断，`turn/end aborted/user`）。角色注入（人设 + 工具面）已抽到
+`src/app/member-role.js`，9 条单测钉住 allow / 兜底 deny / 角色 deny / 人设缺失 / 无 tools 五条路径；
+真机再验了一次（allow=`read,write` → 会话 5 个工具）。
 
 > §8 这段只在每批收口时改一次。如果你读着觉得它旧了，**以 `docs/caption/` 里最近一份台账为准**。
