@@ -367,3 +367,13 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   `团队经验（hindsight，开工前先看）：\n- 第一条团队记忆`；它的思考里也明确引用了这段。
 - 单测：`the work order carries the team hindsight entries, newest first`、
   `a memory store that cannot be listed never blocks the assignment`。
+
+### 3.5 完成时顺手记经验（2026-12-04）
+
+- `myteam_complete` 加了两个**可选**参数：`lesson`（下次该记住什么）与 `memoryBankId`（默认取本团队第一个
+  未归档的 team bank；一个都没有就自动开一个）。
+- 顺序不变：先 `completeTask`，再写经验。**经验写失败不影响完成**（完成是事实，经验是加分项），
+  返回里会明写「经验未保存：…」。
+- 真机：`任务已完成；经验已记入 bank-smoke`；磁盘上 `entry-1-b327e743.json` 的
+  `body = 派活前先把团队经验读一遍`、`source = task-4-8ec07cff`。
+- 单测：ACCEPTANCE 流程的完成步骤带 `lesson`，断言 `writeEntry` 收到 `source = t1`。

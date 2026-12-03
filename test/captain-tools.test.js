@@ -166,8 +166,16 @@ test('ACCEPTANCE: the captain drives a task from creation to done through the to
     assert.equal(review.ok, true, JSON.stringify(review))
 
     // 9. 完成（越界核对由 ChangeLog 真跑：这次没有改文件，所以干净）
-    const done = await s.captainTools.myteam_complete.execute({ taskId: 't1', attemptId }, captainExec)
+    const done = await s.captainTools.myteam_complete.execute(
+      { taskId: 't1', attemptId, lesson: '下次先把测试跑一遍' },
+      captainExec,
+    )
     assert.equal(done.ok, true, JSON.stringify(done))
+    assert.equal(typeof done.lessonEntryId, 'string', 'the lesson was stored')
+    const lessonWrite = s.memoryCalls.find(([name]) => name === 'writeEntry')
+    assert.ok(lessonWrite, 'the lesson went through writeEntry')
+    assert.equal(lessonWrite[1].source, 't1', 'the lesson is tagged with the task it came from')
+    assert.match(lessonWrite[1].body, /测试/)
 
     await s.rt.refresh()
     assert.equal(s.rt.projection.entities.get('task__t1').data.status, 'done')

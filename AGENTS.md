@@ -232,6 +232,10 @@ Effect 同 key + 同 payload hash = 重复（返第一份回执），同 key 不
 （hindsight 闭环：下一个人开工前先看）。记忆读不到不影响派活。真机成员收到的工单末尾就是
 `团队经验（hindsight，开工前先看）：- 第一条团队记忆`。
 
+**完成时顺手记经验**（2026-12-04）：`myteam_complete` 的可选参数 `lesson` 会在完成后写进团队 bank
+（`source` = 这条任务）。先完成、再写经验，**写失败不影响完成**；没有 bank 会自动开一个。
+真机：`任务已完成；经验已记入 bank-smoke`（entry 的 source 是 `task-4-8ec07cff`）。
+
 每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
 **未验清单跟着走，不会自己消失**：U-7 有真机证据（成员会话只剩 3 个 `myteam_*`，队长工具一个没有）；
 U-14 也验了（真打断，`turn/end aborted/user`）。角色注入（人设 + 工具面）已抽到

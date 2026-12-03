@@ -706,13 +706,69 @@ export function createCaptainTools(deps) {
         'Complete a reviewed task. Refused when there is no pass verdict, no evidence, or an out-of-scope write.',
       parameters: {
         type: 'object',
-        properties: { taskId: { type: 'string' }, attemptId: { type: 'string' } },
+        properties: {
+          taskId: { type: 'string' },
+          attemptId: { type: 'string' },
+          lesson: {
+            type: 'string',
+            description:
+              'what the team should remember next time (hindsight). Written into the team memory bank, ' +
+              'tagged with this task as its source. Optional: completing never depends on it.',
+          },
+          memoryBankId: {
+            type: 'string',
+            description: 'which bank the lesson goes into; defaults to the team\'s first non-archived team bank',
+          },
+        },
         required: ['taskId', 'attemptId'],
       },
       async run(args, actor, sessionId) {
         const result = await deps.tasks.completeTask(deps.runtime.projection, actor, args)
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
-        return { ok: true, message: '任务已完成' }
+
+        // 任务完成时顺手记一条经验（hindsight）。**失败不影响完成**：完成是事实，经验是加分项。
+        const lesson = typeof args.lesson === 'string' ? args.lesson.trim() : ''
+        if (lesson === '') return { ok: true, message: '任务已完成' }
+        if (!deps.memory || typeof deps.memory.writeEntry !== 'function') {
+          return { ok: true, message: '任务已完成（经验未保存：记忆存储未打开）' }
+        }
+
+        try {
+          let bankId = typeof args.memoryBankId === 'string' && args.memoryBankId !== '' ? args.memoryBankId : null
+          if (bankId === null) {
+            const banks = await deps.memory.listBanks()
+            const teamBanks = banks?.ok
+              ? banks.value.filter((bank) => bank.scope === 'team' && bank.teamId === actor.teamId && bank.archivedAt === undefined)
+              : []
+            if (teamBanks.length > 0) {
+              bankId = teamBanks[0].id
+            } else {
+              const opened = await deps.memory.openBank({
+                id: deps.ids.next('bank'),
+                scope: 'team',
+                teamId: actor.teamId,
+                ownerId: actor.teamId,
+                writers: [],
+                actor,
+              })
+              bankId = opened.ok ? opened.value.id : null
+            }
+          }
+          if (bankId === null) return { ok: true, message: '任务已完成（经验未保存：没有可用的记忆库）' }
+
+          const written = await deps.memory.writeEntry({
+            id: deps.ids.next('entry'),
+            bankId,
+            body: lesson,
+            source: args.taskId,
+            actor,
+          })
+          return written.ok
+            ? { ok: true, lessonEntryId: written.value?.id ?? null, message: `任务已完成；经验已记入 ${bankId}` }
+            : { ok: true, message: `任务已完成（经验未保存：${written.error.message}）` }
+        } catch (cause) {
+          return { ok: true, message: `任务已完成（经验未保存：${cause instanceof Error ? cause.message : String(cause)}）` }
+        }
       },
     }),
 
