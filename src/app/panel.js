@@ -33,7 +33,33 @@ import { ENTITY_STATE, listOf } from '../domain/projection/core.js'
  * @param {{ now?: number }} [options]
  * @returns {{ kind: 'success', text: string } | { kind: 'error', text: string }}
  */
-export function handlePanelRequest(projection, rawInput, options = {}) {
+/**
+ * 记忆（hindsight 口径）：bank + 最近的"经验"条目。
+ *
+ * 记忆不进事件流，所以它**不在投影里**——这里现读存储。读失败不拖垮面板：
+ * 给一个 `error` 字段，让 UI 写"记忆读不到"，而不是假装没有记忆。
+ * @param {{ listBanks: () => Promise<any>, listEntries: (bankId: string) => Promise<any> }} memory
+ */
+async function memoryView(memory) {
+  try {
+    const banks = await memory.listBanks()
+    if (!banks?.ok) {
+      return { banks: [], entries: [], error: banks?.error?.message ?? 'memory banks could not be read' }
+    }
+    /** @type {any[]} */
+    const entries = []
+    for (const bank of banks.value) {
+      const list = await memory.listEntries(bank.id)
+      if (list?.ok) entries.push(...list.value)
+    }
+    entries.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+    return { banks: banks.value, entries: entries.slice(0, 100) }
+  } catch (cause) {
+    return { banks: [], entries: [], error: cause instanceof Error ? cause.message : String(cause) }
+  }
+}
+
+export async function handlePanelRequest(projection, rawInput, options = {}) {
   let request = {}
   const raw = typeof rawInput === 'string' ? rawInput.trim() : ''
   if (raw !== '') {
@@ -53,7 +79,9 @@ export function handlePanelRequest(projection, rawInput, options = {}) {
     return { kind: 'error', text: `不认识的 op：${op}（目前只有 snapshot）` }
   }
 
-  return { kind: 'success', text: JSON.stringify(buildPanelSnapshot(projection, options)) }
+  const snapshot = buildPanelSnapshot(projection, options)
+  if (options.memory) snapshot.memory = await memoryView(options.memory)
+  return { kind: 'success', text: JSON.stringify(snapshot) }
 }
 /**
  * 一次给全的面板快照。坏实体在 `unavailable` 里而非被过滤掉（P4）。

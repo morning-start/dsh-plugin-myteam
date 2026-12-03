@@ -225,7 +225,8 @@ Effect 同 key + 同 payload hash = 重复（返第一份回执），同 key 不
 真机 smoke 确认宿主接受 spec 并写入成功。**记忆工具已接**：队长 `myteam_memory_open/write/archive`、
 成员 **`myteam_memory_note`**——成员入口不能与队长工具重名，否则成员作用域的 `deny` 会把成员自己的入口也摘掉
 （`test/member-setup.test.js` 钉住）。真机开过 `bank-smoke` 并写入 `entry-1-fd6f5723`。
-**Effect 工具按约定先不开**；面板「记忆」标签页也还没接。
+**Effect 工具按约定先不开**；面板「记忆」标签页已接（快照 `memory` 段现读存储，读失败给 `error`，
+成员/队长写记忆都能带 `source`，所以"这条经验来自哪条任务"可追）。
 
 每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
 **未验清单跟着走，不会自己消失**：U-7 有真机证据（成员会话只剩 3 个 `myteam_*`，队长工具一个没有）；

@@ -240,7 +240,8 @@ export function createMemberTools(deps) {
       type: 'object',
       properties: {
         bankId: { type: 'string' },
-        body: { type: 'string' },
+        body: { type: 'string', description: 'the lesson, in the form "what happened / what to do next time"' },
+        source: { type: 'string', description: 'what this came from, e.g. a task id (hindsight)' },
         entryId: { type: 'string', description: 'omit to let the plugin mint one' },
       },
       required: ['bankId', 'body'],
@@ -261,6 +262,7 @@ export function createMemberTools(deps) {
         id: input.entryId ?? deps.ids.next('entry'),
         bankId: input.bankId,
         body: input.body,
+        source: input.source,
         actor: ready.actor,
       })
       if (!result.ok) return failure(result.error.code, result.error.message)
@@ -750,6 +752,7 @@ export function createCaptainTools(deps) {
         properties: {
           bankId: { type: 'string' },
           body: { type: 'string' },
+          source: { type: 'string', description: 'what this came from, e.g. a task id (hindsight)' },
           entryId: { type: 'string', description: 'omit to let the plugin mint one' },
         },
         required: ['bankId', 'body'],
@@ -762,6 +765,7 @@ export function createCaptainTools(deps) {
           id: args.entryId ?? deps.ids.next('entry'),
           bankId: args.bankId,
           body: args.body,
+          source: args.source,
           actor,
         })
         if (!result.ok) return failure(result.error.code, result.error.message)

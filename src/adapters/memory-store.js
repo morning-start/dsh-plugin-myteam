@@ -135,6 +135,19 @@ export function createMemoryStore(deps) {
     return ok(found)
   }
 
+  /** 面板要列 bank：按 team / owner 过滤交给调用方，这里只如实返回全部。 */
+  async function listBanks() {
+    const keys = await deps.banks.keys()
+    /** @type {any[]} */
+    const found = []
+    for (const key of keys) {
+      const bank = await deps.banks.get(key)
+      if (bank) found.push(bank)
+    }
+    found.sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0) || String(a.id).localeCompare(String(b.id)))
+    return ok(found)
+  }
+
   /**
    * 归档（不删：MB4/MB5 说归档后不删，但不再接受新记忆）。
    * @param {{ bankId: string, actor: any }} spec
@@ -150,7 +163,7 @@ export function createMemoryStore(deps) {
     return ok(next)
   }
 
-  return { readBank, openBank, setWriters, writeEntry, listEntries, archiveBank }
+  return { readBank, openBank, setWriters, writeEntry, listEntries, listBanks, archiveBank }
 }
 
 /**

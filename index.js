@@ -233,7 +233,11 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
           } catch {
             /* 定义读不到不是面板的失败：卡片会写"定义未读到" */
           }
-          return handlePanelRequest(rt.projection, invocation.rawInput, { now: clock.now(), roles })
+          return handlePanelRequest(rt.projection, invocation.rawInput, {
+            now: clock.now(),
+            roles,
+            memory: memoryStore.ok ? memoryStore.value : null,
+          })
         },
       }),
     'myteam/panel-command',

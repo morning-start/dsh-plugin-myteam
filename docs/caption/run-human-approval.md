@@ -346,3 +346,14 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 真机：`myteam_memory_open` → `记忆库已开：bank-smoke`；`myteam_memory_write` → `记忆已写入：entry-1-fd6f5723`；
   磁盘上 `myteam_memory/banks/bank-smoke.json` 与 `entries/entry-1-fd6f5723.json` 都在。
 - **未做**：面板「记忆」标签页（`p-memory`）还没接进面板快照；Effect 工具按约定先不开。
+
+### 3.3 面板「记忆」标签页（2026-12-04）
+
+- 快照多一段 `memory`：`/myteam_panel` 现读存储（`listBanks` + 每个 bank 的 `listEntries`），
+  读失败时给 `error` 字段——UI 写"记忆读不到"，**不显示成空集**。
+- 客户端加了「记忆」标签：上半是记忆库（scope / writers / 是否归档），下半是**经验（hindsight）**：
+  正文 + 时间 + 谁写的 + `source`（哪条任务来的）。
+- 写入工具也加了 `source` 参数（成员 `myteam_memory_note` / 队长 `myteam_memory_write`），
+  这样"这条经验来自哪次任务"能追。
+- 真机：面板「记忆」页显示 2 个 bank（`probe-bank` / `bank-smoke`）与 2 条经验（含 `第一条团队记忆`），
+  `bank-smoke` 的可写成员是 `member-3-f6d3103b`。

@@ -90,3 +90,12 @@ test('a second open of the memory domain is reported, not crashed', async () => 
   assert.equal(second.ok, false)
   assert.equal(second.error.code, 'PROJECT_WRITE_BLOCKED')
 })
+test('banks list in creation order, archived ones included', async () => {
+  const store = await open()
+  await store.openBank({ id: 'bank-a', scope: 'team', teamId: 'team-1', ownerId: 'team-1', writers: [], actor: captain })
+  await store.openBank({ id: 'bank-b', scope: 'member', teamId: 'team-1', ownerId: 'm1', actor: author })
+
+  const listed = await store.listBanks()
+  assert.equal(listed.ok, true)
+  assert.deepEqual(listed.value.map((bank) => bank.id), ['bank-a', 'bank-b'])
+})

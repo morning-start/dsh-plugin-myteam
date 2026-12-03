@@ -45,6 +45,7 @@ window.__ModuleLoader__.load({
       { id: 'team', label: '团队', icon: 'M9 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5M17 14a6 6 0 0 1 4 6' },
       { id: 'runs', label: '运行', icon: 'M4 7h12a3 3 0 0 1 3 3v7M7 4l-3 3 3 3M20 17l-3 3-3-3' },
       { id: 'knowledge', label: '知识', icon: 'M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h6' },
+      { id: 'memory', label: '记忆', icon: 'M12 3a7 7 0 0 0-7 7c0 3 2 5 4 6v3h6v-3c2-1 4-3 4-6a7 7 0 0 0-7-7z' },
     ]
 
     const BUCKETS = [
@@ -762,6 +763,64 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /**
+     * 记忆（hindsight：记的是"这件事发生过什么、下次别再踩"）。
+     *
+     * 数据不在投影里：`/myteam_panel` 的快照带 `memory` 段（现读存储）。读不到时写字，
+     * 不显示成"没有记忆"——那正是这套设计反复避免的假象。
+     */
+    function Memory({ snapshot }) {
+      const memory = snapshot.memory
+      if (!memory) return h('div', { className: 'mt-empty' }, '记忆存储没有打开，面板读不到记忆。')
+      if (memory.error) return h('div', { className: 'mt-empty' }, `记忆读不到：${memory.error}`)
+
+      const banks = memory.banks ?? []
+      const entries = memory.entries ?? []
+      return h(
+        'div',
+        null,
+        h(Unavailable, { snapshot }),
+        h('div', { className: 'mt-layer' }, h('b', null, '记忆库'), h('span', null, `${banks.length} 个`), h('i')),
+        banks.length === 0
+          ? h('div', { className: 'mt-empty' }, '还没有记忆库。队长可以用 myteam_memory_open 开一个。')
+          : h(
+              'div',
+              { className: 'mt-grid mt-c2' },
+              banks.map((bank) =>
+                h(
+                  'div',
+                  { key: bank.id, className: 'mt-card' },
+                  h('div', { className: 'mt-layer' }, h('b', null, bank.id), h('span', null, bank.scope === 'team' ? '团队' : '个人'), h('i')),
+                  h(
+                    'p',
+                    { className: 'mt-sub' },
+                    bank.archivedAt ? '已归档（只读）' : bank.writers?.length ? `可写：${bank.writers.join('、')}` : '只有队长可写',
+                  ),
+                ),
+              ),
+            ),
+        h('div', { className: 'mt-layer', style: { marginTop: '18px' } }, h('b', null, '经验'), h('span', null, `${entries.length} 条`), h('i')),
+        entries.length === 0
+          ? h('div', { className: 'mt-empty' }, '还没有经验条目。成员可以用 myteam_memory_note 写一条。')
+          : entries.slice(0, 40).map((entry) =>
+              h(
+                'div',
+                { key: entry.id, className: 'mt-row', style: { display: 'block' } },
+                h('p', { style: { margin: '0 0 6px', whiteSpace: 'pre-wrap', lineHeight: 1.6 } }, entry.body),
+                h(
+                  'div',
+                  { className: 'mt-sub' },
+                  h('span', null, timeOf(entry.createdAt)),
+                  h('i'),
+                  h('span', null, entry.actorKind === 'member' ? '成员' : '队长'),
+                  entry.source ? h('i') : null,
+                  entry.source ? h('span', null, `来源 ${entry.source}`) : null,
+                ),
+              ),
+            ),
+      )
+    }
+
     function MemberCard({ member, onOpen }) {
       const role = member.role
       const name = member.instanceName || member.roleId
@@ -961,6 +1020,9 @@ window.__ModuleLoader__.load({
         if (view === 'knowledge') {
           if (openKnowledge) return h(KnowledgeDetail, { entry: openKnowledge, onBack: () => setOpenKnowledgeId(null) })
           return h(Knowledge, { snapshot, onOpen: setOpenKnowledgeId })
+        }
+        if (view === 'memory') {
+          return h(Memory, { snapshot })
         }
         if (view === 'team') {
           if (openMember) {
