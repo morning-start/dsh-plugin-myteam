@@ -285,6 +285,33 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 2. 回到 profile 根挂载，用 `agentPreset` 或运行时门禁把工具限制在团队会话里；
 3. 确认 DSH 是否支持"preset 里的插件也带 client"——如果不支持，这就是整套 C′ 的硬代价。
 
+### 2.12 客户端入口修好，Run 闭环真机走通
+
+试过两种 host 级入口：
+
+- `client-host.js`（**另一个模块路径**，同一个包）：**无效**——`myteam-panel-style` 仍然不存在。
+  说明客户端的挂载认的是**包的主模块**，不是"包里任意模块"。
+- 主模块 + `config.clientOnly: true`（`apply` 第一行就 return）：**有效**。
+  面板回来：`myteam-panel-style` 存在、侧栏出现「MyTeam」、会话顶栏出现「团队视图」。
+
+`cordis.patch.yml` 现在是两行：profile 根的 `myteam-client`（只加载客户端，不注册任何东西）
++ preset 里的 `myteam`（工具与命令）。
+注意：客户端这一行仍声明了那 8 个 `inject`——某个 profile 少一个服务，这一行就不 apply，客户端也不会加载。
+如果以后出现"面板不见了"，先查这里。
+
+**Run 闭环真机结果**（`run-1-de34bb7e`）：
+
+| 事件 | actor | 来源 |
+|---|---|---|
+| `run.created` | captain | `myteam_run_create` |
+| `run.updated` | captain | `myteam_run_update`（taskMap → 已完成的 `task-4-fc355e6a`） |
+| `run.started` | **human** | 面板「批准并开跑」→「确认批准（不可撤回）」 |
+| `run.completed` | captain | `myteam_run_complete` → `Run 已完成：run-1-de34bb7e` |
+
+面板状态：`计划中` → `进行中`（rev 15）→ `已完成`。任务侧同一轮里走完了
+`assign → 成员写文件/submit/evidence → drain(applied+submitted) → review pass → complete`。
+**整条链（建队 → 聘任 → 派活 → 成员干活 → 裁决 → 完成 → Run 批准 → Run 完成）第一次在真机走通。**
+
 ## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 
 - Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，

@@ -9,6 +9,12 @@
 # 但它会显示「命令未解析」。见 docs/architecture/09-跨会话投递与预设评估.md §3.10。
 
 - insert:
+    # 客户端入口：profile 根上的同一个包，`apply` 立刻返回（config.clientOnly），
+    # 唯一的职责是让宿主/Web 端把本包的 client.js 挂上——preset 里的插件行不会带客户端。
+    - id: myteam-client
+      name: '@morning-start/dsh-plugin-myteam'
+      config:
+        clientOnly: true
     - id: preset-myteam
       name: '@deepseek-ai/dsh-agent-preset'
       config:

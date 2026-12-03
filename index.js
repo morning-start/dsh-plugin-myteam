@@ -26,6 +26,10 @@ export const inject = ['storageDomain', 'tools', 'commands', 'workingDirectory',
  * @param {unknown} config
  */
 export async function apply(ctx, config) {
+  // 「客户端入口」行：profile 根上挂的同一个包，只为了让宿主加载本包的 `dsh.client`。
+  // 真正的工具/命令/面板数据都在 preset 里的那一行；这一行**什么都不注册**。
+  if (config?.clientOnly === true) return
+
   const [
     { createRuntime },
     { createMemberCommands },

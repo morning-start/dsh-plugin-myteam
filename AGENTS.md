@@ -177,8 +177,15 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 这个代价已接受（见 [09 §3.10](docs/architecture/09-跨会话投递与预设评估.md) 与台账 §2.7）。
 preset 的插件清单要写全必填 config——fs-search、todo、web、compaction 的 isolate 都会在会话创建时报错。
 
-下一步：**人类批准已经通了**——`/myteam_run_start` + 面板「批准并开跑」，真机上把 `run-1-1bcc0bb7`
-从「计划中」点成了「进行中」，落盘事件的 actor 就是 `human`（[run-human-approval.md](docs/caption/run-human-approval.md)）。
+**客户端的入口单独一行**（2026-12-04）：`cordis.patch.yml` 里还有一条 profile 级的 `myteam-client`，
+用的是**同一个包的主模块** + `config.clientOnly: true`（`apply` 第一行 `return`）。它不注册任何东西，
+只负责让 Web 端加载 `client.js`——preset 里的插件行**不会**把客户端带上去（实测：面板整个消失，
+`myteam-panel-style` 节点不存在）。试过「包里另一个模块路径」当入口，**无效**；必须是主模块。
+副作用：这一行也带着那 8 个 `inject`，profile 少一个服务时客户端也不会加载——面板不见先查这里。
+
+**Run 闭环真机走通**（2026-12-04，`run-1-de34bb7e`）：`run.created`(captain) → `run.updated`(captain)
+→ `run.started`(**human**，面板「批准并开跑」→「确认批准」) → `run.completed`(captain)。
+同一轮里任务侧也走完：assign → 成员写文件/submit/evidence → drain(applied+submitted) → review pass → complete。
 
 **成员投递已经打通**（2026-12-03）：
 
@@ -194,8 +201,8 @@ preset 的插件清单要写全必填 config——fs-search、todo、web、compa
   `The background subagent agent-6 was stopped before it finished`，成员会话 `turn/end` 是
   `{"kind":"aborted","reason":{"kind":"user"}}`。这是第 16 个队长工具，`agents.interrupt` 的唯一入口。
 - 派活给**空闲**成员原来必炸（`session "…" cannot be read, so its current seq is unknown`——会话被卸载，
-  `sessions.get` 只返回已加载的）：现在先发一条「待命」唤醒、重试读 seq，再 assign 并投递正式工单。
-  **不要**兜底成 0（整段历史会变成越界窗口），也不要「先投递再落事件」（工作单里的 attemptId 由 assign 产出）。
+  `sessions.get` 只返回已加载的）：现在 `seqOf` 读不到就 `agents.ensureLoaded`（`resume` 加载，**不启动回合**），
+  再读一次；仍读不到就如实失败。`myteam_drain` 也走同一条。**不要**兜底成 0（整段历史会变成越界窗口）。
 
 **角色注入**（2026-12-03）：聘任时读角色定义，`agent/created` 里注入人设（`systemPrompt.context`，
 落在 runtime-context，不是 system message）并按 `toolPolicy.allow` 收窄工具——**一个 `myteam` 预设就够**，
