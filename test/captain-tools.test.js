@@ -80,13 +80,28 @@ async function setup() {
       return { ok: true, value: undefined }
     },
   }
+  const memoryCalls = []
+  const memory = {
+    async openBank(spec) {
+      memoryCalls.push(['openBank', spec])
+      return { ok: true, value: { id: spec.id } }
+    },
+    async writeEntry(spec) {
+      memoryCalls.push(['writeEntry', spec])
+      return { ok: true, value: { id: spec.id } }
+    },
+    async archiveBank(spec) {
+      memoryCalls.push(['archiveBank', spec])
+      return { ok: true, value: { id: spec.bankId } }
+    },
+  }
   const captainTools = Object.fromEntries(
-    createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf: async () => root, agents, ids }).map((tool) => [tool.name, tool]),
+    createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf: async () => root, agents, ids, memory }).map((tool) => [tool.name, tool]),
   )
-  const memberTools = Object.fromEntries(createMemberTools({ runtime: rt, member, knowledge }).map((tool) => [tool.name, tool]))
+  const memberTools = Object.fromEntries(createMemberTools({ runtime: rt, member, knowledge, memory, ids }).map((tool) => [tool.name, tool]))
 
   const cleanup = () => rmSync(root, { recursive: true, force: true })
-  return { rt, root, teams, tasks, runs, knowledge, member, captainTools, memberTools, changeLog, delivered, agents, cleanup, idleMode }
+  return { rt, root, teams, tasks, runs, knowledge, member, captainTools, memberTools, changeLog, delivered, agents, cleanup, idleMode, memory, memoryCalls }
 }
 
 const captainExec = { callId: 'c1', name: 'x', agent: { id: CAPTAIN_SESSION } }
@@ -369,13 +384,47 @@ test('every captain tool states its required parameters, so the model cannot cal
     const tools = createCaptainTools({ runtime: s.rt, teams: s.teams, tasks: s.tasks, seqOf: async () => 0, rootOf: async () => s.root })
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      ['myteam_create_team', 'myteam_appoint', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
+      ['myteam_create_team', 'myteam_appoint', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
     )
     for (const tool of tools) {
       assert.equal(tool.parameters.type, 'object')
       assert.ok(tool.description.length > 20, `${tool.name} needs a real description`)
       assert.equal(typeof tool.output.render, 'function')
     }
+  } finally {
+    s.cleanup()
+  }
+})
+test('the captain opens a team bank, and its writers come from the captain alone', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    const opened = await s.captainTools.myteam_memory_open.execute({ writers: ['m1'] }, captainExec)
+    assert.equal(opened.ok, true, JSON.stringify(opened))
+
+    assert.equal(s.memoryCalls[0][0], 'openBank')
+    assert.equal(s.memoryCalls[0][1].teamId, team.teamId, 'the bank belongs to the captain team')
+    assert.deepEqual(s.memoryCalls[0][1].writers, ['m1'])
+    assert.equal(s.memoryCalls[0][1].actor.kind, 'captain')
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('a member writes memory through myteam_memory_note, so the captain deny list never hides it', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    const appointed = await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+
+    const note = await s.memberTools.myteam_memory_note.execute(
+      { bankId: 'bank-1', body: '记得先跑测试' },
+      memberExecFor(appointed.sessionId),
+    )
+    assert.equal(note.ok, true, JSON.stringify(note))
+    assert.equal(s.memoryCalls[0][0], 'writeEntry')
+    assert.equal(s.memoryCalls[0][1].actor.kind, 'member')
+    assert.equal(s.memoryCalls[0][1].actor.memberId, 'm1')
   } finally {
     s.cleanup()
   }

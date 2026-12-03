@@ -337,3 +337,12 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - **真机 smoke**（临时探针，验完已删）：`memoryOk:true, effectOk:true`；队长开 bank + 写 entry 成功；
   `request()` 返回 `kind:"new"`；宿主 `storages/` 下出现 `myteam_memory` 与 `myteam_effects` 两个目录。
 - **未接工具**：往记忆里写、触发 effect 的**工具**还没写；现在只是"存储与规则可用"。
+
+### 3.2 记忆工具（2026-12-04）
+
+- 队长三个：`myteam_memory_open`（开 team bank，writers 只能队长给）、`myteam_memory_write`、`myteam_memory_archive`。
+- 成员一个：**`myteam_memory_note`**——特意不叫 `memory_write`：成员作用域会 `deny` 整份队长工具清单，
+  重名等于把成员自己的入口也摘掉。`test/member-setup.test.js` 的 "成员工具永远不在 deny 列表里" 就是钉这个。
+- 真机：`myteam_memory_open` → `记忆库已开：bank-smoke`；`myteam_memory_write` → `记忆已写入：entry-1-fd6f5723`；
+  磁盘上 `myteam_memory/banks/bank-smoke.json` 与 `entries/entry-1-fd6f5723.json` 都在。
+- **未做**：面板「记忆」标签页（`p-memory`）还没接进面板快照；Effect 工具按约定先不开。

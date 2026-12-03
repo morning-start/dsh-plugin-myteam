@@ -45,7 +45,7 @@ test('the deny list is exactly the captain tools - adding one without listing it
   // 这条是防漂移的：有人加了一个队长工具却忘了放进 CAPTAIN_TOOL_NAMES，
   // 成员的子会话就又能"看见"建队
   assert.deepEqual([...captainNames].sort(), [...CAPTAIN_TOOL_NAMES].sort())
-  assert.equal(captainNames.length, 16)
+  assert.equal(captainNames.length, 19)
 })
 
 test('the member tools are never in the deny list: a member must still be able to report', () => {
@@ -53,7 +53,7 @@ test('the member tools are never in the deny list: a member must still be able t
   for (const name of memberNames) {
     assert.ok(!captainNames.includes(name), `${name} must survive the restriction`)
   }
-  assert.deepEqual(memberNames, ['myteam_report', 'myteam_evidence', 'myteam_knowledge_propose'])
+  assert.deepEqual(memberNames, ['myteam_report', 'myteam_evidence', 'myteam_knowledge_propose', 'myteam_memory_note'])
 })
 
 test('a missing tools service is a warning, not a crash: spawn must not die for this', () => {

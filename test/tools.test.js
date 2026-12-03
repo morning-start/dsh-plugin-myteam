@@ -59,9 +59,9 @@ async function setup() {
   return { runtime: runtime.value, store, tools, byName }
 }
 
-test('the member tools are the three definitions the host can register', async () => {
+test('the member tools are the four definitions the host can register', async () => {
   const { tools } = await setup()
-  assert.deepEqual(tools.map((tool) => tool.name), ['myteam_report', 'myteam_evidence', 'myteam_knowledge_propose'])
+  assert.deepEqual(tools.map((tool) => tool.name), ['myteam_report', 'myteam_evidence', 'myteam_knowledge_propose', 'myteam_memory_note'])
 
   for (const tool of tools) {
     assert.equal(typeof tool.description, 'string')
