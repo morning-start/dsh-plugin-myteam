@@ -259,6 +259,18 @@ export const CAPTAIN_TOOL_NAMES = Object.freeze([
 ])
 
 /**
+ * 成员工具的名字（与 `createMemberTools` 的输出一致）。
+ *
+ * 用途：成员被创建时按角色 `toolPolicy.allow` 收窄工具面——角色只声明"它允许什么"，
+ * 而成员**永远**得留着这三个，否则它没法回报、没法记证据，任务也永远完不成。
+ */
+export const MEMBER_TOOL_NAMES = Object.freeze([
+  'myteam_report',
+  'myteam_evidence',
+  'myteam_knowledge_propose',
+])
+
+/**
  * 队长工具（F2–F14 的入口）。
  *
  * 与成员工具同构：刷新投影 → 解析主体 → 断言是队长 → 调用例 → 返回结构化结果。
@@ -403,10 +415,29 @@ export function createCaptainTools(deps) {
         if (!zones.ok) return { ok: false, code: zones.error.code, message: zones.error.message }
 
         // 聘任要带上**真会话**，否则这个成员没法接活（分配时会被"没有会话"拦住）。
+        // 成员的工具面与人设来自**角色定义**，不是来自一个专属预设：
+        // 聘任时把角色的 profile / toolPolicy 读出来，交给创建钩子注入。
+        const roles = deps.runtime.rolesFor(root)
+        const loadedRole = roles ? await roles.read(args.roleId) : null
+        if (loadedRole && !loadedRole.ok) {
+          return { ok: false, code: loadedRole.error.code, message: loadedRole.error.message }
+        }
+        const role = loadedRole?.ok
+          ? {
+              id: loadedRole.value.id,
+              profile: loadedRole.value.profile,
+              toolPolicy: loadedRole.value.capability?.toolPolicy ?? { allow: [], deny: [] },
+            }
+          : null
+
         // 没有 Agents 端口时仍然允许聘任，但要在返回里说清楚——**不能让人以为成员能干活了**。
         let sessionRef = null
         if (deps.agents && deps.ids) {
-          const spawned = await deps.agents.spawn({ sessionId: deps.ids.next('session'), parentSessionId: sessionId })
+          const spawned = await deps.agents.spawn({
+            sessionId: deps.ids.next('session'),
+            parentSessionId: sessionId,
+            role,
+          })
           if (!spawned.ok) return { ok: false, code: spawned.error.code, message: spawned.error.message }
           sessionRef = spawned.value.session
         }
@@ -419,7 +450,7 @@ export function createCaptainTools(deps) {
           memberId: args.memberId,
           zoneMap: zones.value,
           // 角色库也是**按根**的：同一个进程里不同会话可能在不同项目
-          roles: deps.runtime.rolesFor(root),
+          roles,
           sessionRef,
         })
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }

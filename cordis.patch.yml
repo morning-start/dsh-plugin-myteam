@@ -20,7 +20,7 @@
           - id: persona
             name: '@deepseek-ai/dsh-persona'
             config:
-              prefix: 你是 MyTeam 的队长会话。
+              prefix: 你是 MyTeam 的会话。
           - id: agent-instructions
             name: '@deepseek-ai/dsh-agent-instructions'
             config:

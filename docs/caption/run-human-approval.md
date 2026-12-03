@@ -199,6 +199,26 @@ Error: subagent "session-1-6f8a3b2a" has no supported continuation state and can
     与 `evidence.recorded`（同一 attempt），正文写明它读到的工单内容。
 - Outcome: done（投递 + U-7 收窄都通了）；U-14「真打断一个在跑的成员」仍未验（这次派单 6 秒就结束了）。
 
+### 2.9 角色注入：一个预设，成员自己的设定与工具面
+
+- 改法（不再需要「每个角色一个预设」）：
+  - `myteam_appoint` 聘任前读角色定义（`profile` + `capability.toolPolicy`），随 spawn 传给适配器；
+  - `agents.spawn` 通过 `onSpawnStart(id, role)` 交给创建钩子；
+  - `agent/created` 里：`systemPrompt.context({ name:'myteam:role', text: 角色的 purpose+instructions })`；
+    `toolPolicy.allow` 非空 → `restrict({ allow: allow ∪ 成员工具 })`，否则 `restrict({ deny: 队长工具 })`。
+- 真机（同一个 `myteam` 预设，角色 `code-front` 的 allow = read/write/pwsh/glob/grep）：
+  - 成员会话 `request/header`：**8 个工具** = `read / write / pwsh / glob / grep` + `myteam_report / evidence / knowledge_propose`，
+    **0 个队长工具**；
+  - 会话头 `agentPreset` 仍是 `myteam`——一个预设，没有每角色一个；
+  - 成员的 runtime-context 里出现「你在 MyTeam 里担任「前端专家」：把界面做到能交付 / 你负责 Web 前端。」，
+    它的思考里也引用了这段。
+- 注意：人设落在 **runtime-context**（`systemPrompt.context` 的语义），不是 system message；
+  验证时要看会话的 `user/message` 里 `source.kind = runtime-context` 那条。
+- 演示数据说明：为了避开已有成员的写集冲突，临时把 `tmp/` 里的角色 `writeZones` 改成 `extra`、
+  `project.json` 加了 `extra` 区；都是沙盒数据，不进仓库。
+- 未验：角色 allow 里包含**预设中不存在**的工具名时，`restrict({ allow })` 会抛错——代码会 catch 后退回
+  `deny` 队长工具并告警，但这条路径没在真机上走过。
+
 ## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 
 - Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，

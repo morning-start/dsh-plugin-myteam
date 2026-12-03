@@ -192,6 +192,12 @@ preset 的插件清单要写全必填 config——fs-search、todo、web、compa
   `command.reported` 与 `evidence.recorded`。
 - 仍差 U-14：真打断一个**在跑**的成员（这次派单 6 秒就结束了）。
 
+**角色注入**（2026-12-03）：聘任时读角色定义，`agent/created` 里注入人设（`systemPrompt.context`，
+落在 runtime-context，不是 system message）并按 `toolPolicy.allow` 收窄工具——**一个 `myteam` 预设就够**，
+不需要每角色一个预设。实测角色 allow=`read/write/pwsh/glob/grep` 的成员会话只有 8 个工具
+（5 个 allow + 三个成员工具），0 个队长工具；会话头 `agentPreset` 仍是 `myteam`。
+约束：allow 只能收窄、不能新增，所以预设要按「所有角色可能用到的工具并集」配。
+
 两条外部提醒（`@session-id`、`agentPreset`）的评估见
 [09-跨会话投递与预设评估](docs/architecture/09-跨会话投递与预设评估.md)：它们分别只解决「读」和「换插件树」，
 都不是「投递 + 收窄」，但各有自己的用处。

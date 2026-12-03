@@ -258,11 +258,12 @@ test('a member with a live parent goes through startActivation, so it can be del
       },
     },
     cwd,
-    onSpawnStart: (id) => activated.push('start:' + id),
-    onSpawnFail: (id) => activated.push('fail:' + id),
+    onSpawnStart: (id, role) => activated.push({ id, role }),
+    onSpawnFail: (id) => activated.push({ fail: id }),
   })
 
-  const result = await agents.spawn({ sessionId: 'session-m1', parentSessionId: 'session-cap' })
+  const role = { id: 'code-front', profile: { name: '前端专家', purpose: '把界面做到能交付', instructions: '你负责 Web 前端。' } }
+  const result = await agents.spawn({ sessionId: 'session-m1', parentSessionId: 'session-cap', role })
 
   assert.equal(result.ok, true, JSON.stringify(result))
   assert.equal(result.value.managed, true)
@@ -274,7 +275,7 @@ test('a member with a live parent goes through startActivation, so it can be del
   assert.equal(spec.parent, live)
   assert.equal(spec.delivery, 'caller')
   assert.equal(Array.isArray(spec.prompt), true)
-  assert.deepEqual(activated, ['start:session-m1'])
+  assert.deepEqual(activated, [{ id: 'session-m1', role }], '创建前把成员的角色交给钩子，人设与工具面按角色注入')
 })
 
 test('without a live parent the spawn falls back to agents.create and says it is not managed', async () => {

@@ -49,7 +49,7 @@ import { fail, ok } from '../kernel/result.js'
  *   signalFor?: () => AbortSignal,
  *   // 成员的父会话（队长）活着时，走 subagent 管理器造成员；这两个回调让调用方
  *   // 在「创建前」登记、失败时撤销——工具收窄就挂在 `agent/created` 上。
- *   onSpawnStart?: (sessionId: string) => void,
+ *   onSpawnStart?: (sessionId: string, role: unknown) => void,
  *   onSpawnFail?: (sessionId: string) => void,
  *   subagentProvider?: string,
  *   openingPrompt?: string,
@@ -67,7 +67,7 @@ export function createAgents(deps) {
   const idOf = (session) => (typeof session === 'string' ? session : /** @type {any} */ (session)?.id)
 
   /**
-   * @param {{ sessionId: string, preset?: string, inheritFrom?: string, agentOptions?: object }} spec
+   * @param {{ sessionId: string, preset?: string, inheritFrom?: string, agentOptions?: object, role?: unknown }} spec
    * @returns {Promise<import('../kernel/result.js').Result<{ session: object, presetApplied: boolean, inheritedContext: boolean }>>}
    */
   async function spawn(spec) {
@@ -88,7 +88,7 @@ export function createAgents(deps) {
       typeof deps.subagents?.startActivation === 'function'
 
     if (useManager) {
-      deps.onSpawnStart?.(spec.sessionId)
+      deps.onSpawnStart?.(spec.sessionId, /** @type {any} */ (spec).role ?? null)
       try {
         const activation = await deps.subagents.startActivation({
           provider: deps.subagentProvider ?? 'spawn',
