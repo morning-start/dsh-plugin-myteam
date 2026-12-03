@@ -520,7 +520,57 @@ export function createCaptainTools(deps) {
         if (typeof memberSessionId !== 'string') {
           return { ok: false, code: 'NOT_FOUND', message: `member "${args.memberId}" has no session, so there is nothing to run the task in` }
         }
-        const fromSeq = await deps.seqOf(memberSessionId)
+
+        // 成员空闲时会话会被卸载，`sessions.get(id)` 就读不到——而 `fromSeq` 必须在这个会话里拿。
+        // 不能兜底成 0：那会把成员的整段历史当成一次改动，越界核对会误报。
+        // 正确做法是先把它唤醒（`sendMessage` 会重新加载会话），再读；读不到就如实失败。
+        /** @type {number} */
+        let fromSeq
+        try {
+          fromSeq = await deps.seqOf(memberSessionId)
+        } catch (cause) {
+          if (!deps.agents || typeof deps.agents.deliver !== 'function') {
+            return {
+              ok: false,
+              code: 'INTERNAL',
+              message: `member "${args.memberId}" session is not loaded and cannot be woken: ${
+                cause instanceof Error ? cause.message : String(cause)
+              }`,
+            }
+          }
+          const woke = await deps.agents.deliver({
+            from: sessionId,
+            to: memberSessionId,
+            text: '队长马上派工单，先待命，不要开始别的工作。',
+          })
+          if (!woke.ok) {
+            return {
+              ok: false,
+              code: 'INTERNAL',
+              message: `member "${args.memberId}" session is not loaded, and waking it failed: ${woke.error.message}`,
+            }
+          }
+          // 唤醒是异步的：会话加载完之前 seq 仍然读不到，所以重试几次，每次都重新问。
+          let lastError = null
+          for (let attempt = 0; attempt < 20; attempt += 1) {
+            await new Promise((resolve) => setTimeout(resolve, 150))
+            try {
+              fromSeq = await deps.seqOf(memberSessionId)
+              break
+            } catch (retryCause) {
+              lastError = retryCause
+            }
+          }
+          if (fromSeq === undefined) {
+            return {
+              ok: false,
+              code: 'INTERNAL',
+              message: `member "${args.memberId}" was woken but its seq still cannot be read: ${
+                lastError instanceof Error ? lastError.message : String(lastError)
+              }`,
+            }
+          }
+        }
 
         const result = await deps.tasks.assignTask(deps.runtime.projection, actor, {
           taskId: args.taskId,

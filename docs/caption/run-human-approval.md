@@ -225,19 +225,26 @@ Error: subagent "session-1-6f8a3b2a" has no supported continuation state and can
 `request/header` 17 个工具——`restrict({ allow })` 确实对未知名字抛错，catch 分支退回 `deny`，
 成员仍有完整基础工具、**0 个队长工具**。这是「响亮失败 + 保守兜底」，不是静默放宽到队长工具。
 
-**打断（部分验）**：为此加了第 16 个队长工具 `myteam_interrupt`（`agents.interrupt` 的唯一入口，
-之前 U-14 的落点在代码里但没有工具能触发它）。真机调用返回
-`已打断成员会话 session-2-f8c9b865（测试打断）`——**但那次成员并没有在跑**，
-所以这只证明「工具接线通、回执能返回」，**没有证明真的打断了一个运行中的成员**。
+**打断（已验，含真机证据）**：为此加了第 16 个队长工具 `myteam_interrupt`（`agents.interrupt` 的唯一入口，
+之前 U-14 的落点在代码里但没有工具能触发它）。真机过程：
 
-**顺带发现一个真 bug（未修）**：给**空闲**成员派活失败——
-`myteam_task_assign` 报 `session "session-2-f8c9b865" cannot be read, so its current seq is unknown`。
-原因：成员开场回合结束后会话被卸载，`sessions.get(id)` 只返回**已加载**的会话，而 `fromSeq` 在派活前必须读到。
-之前那次成功，是因为派活发生在成员开场回合还在跑的时候（会话仍加载）。
-候选修法（都还没做）：
-1. 派活前先唤醒成员（`sendMessage` 会让会话重新加载），再读 seq——多一次唤醒；
-2. 先送工单再写 `task.assigned`（`fromSeq` 取投递后的偏移，窗口起点略晚，但文件写发生在之后）；
-3. 把锚点持久化在成员/Attempt 上，而不是每次现读。
+1. 成员正在跑一个 90 秒任务时侧栏显示「1 个子智能体运行中」；
+2. 调 `myteam_interrupt` → `已打断成员会话 session-2-f8c9b865（验证真打断）`；
+3. 宿主随即回报：`The background subagent agent-6 was stopped before it finished and left no closing message.`；
+4. 成员会话日志 `turn/end`：`{"turn":2,"reason":{"kind":"aborted","reason":{"kind":"user"}}}`。
+
+这是「真的停了一个运行中的成员」，不是回执。
+
+**顺带修掉的 bug：给空闲成员派活必炸**（原报错 `session "…" cannot be read, so its current seq is unknown`）：
+成员开场回合结束后会话被卸载，`sessions.get(id)` 只返回已加载的会话，而 `fromSeq` 必须在派活前读到。
+修法**不是**简单兜底成 0（那会把整段历史当成越界窗口），也不是「先投递再落事件」——工作单里要带
+`attemptId`，而 attempt 是 `assignTask` 才产出的，顺序上做不到。最终实现：
+
+- 读 seq 失败 → 先发一条「待命」唤醒成员（`sendMessage` 会重新加载会话）；
+- 每 150ms 重试读 seq，最多 20 次；
+- 读到再走原来的 `assignTask` → 投递正式工作单；仍读不到就**如实失败**并说明。
+- 真机：同一个空闲成员，修复后 `已派给 member-3-0485300c，attempt task-4-ef992a9e#1；工作单已送达成员会话`。
+- 单元测试：`an idle member is woken first…`（两次 deliver：待命 + 工单；第一次的文本含「待命」）。
 
 ## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 

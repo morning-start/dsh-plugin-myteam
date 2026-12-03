@@ -60,7 +60,12 @@ async function setup() {
   const runs = createRunCommands({ store: rt.store, ids, clock })
   const knowledge = createKnowledgeCommands({ store: rt.store, ids, clock })
 
-  const seqOf = async () => 0
+  const idleMode = { value: false }
+  // 会话被卸载时读 seq 会抛错；空闲成员就是这种状态（回归：派活前要先把会话叫醒）
+  const seqOf = async () => {
+    if (idleMode.value && delivered.length === 0) throw new Error('session "m1" cannot be read')
+    return 0
+  }
   // 假的 Agents：只要我们给 sessionId，就给回一个 SessionRef（真实现是 agents.create）
   const delivered = []
   const agents = {
@@ -81,7 +86,7 @@ async function setup() {
   const memberTools = Object.fromEntries(createMemberTools({ runtime: rt, member, knowledge }).map((tool) => [tool.name, tool]))
 
   const cleanup = () => rmSync(root, { recursive: true, force: true })
-  return { rt, root, teams, tasks, runs, knowledge, member, captainTools, memberTools, changeLog, delivered, agents, cleanup }
+  return { rt, root, teams, tasks, runs, knowledge, member, captainTools, memberTools, changeLog, delivered, agents, cleanup, idleMode }
 }
 
 const captainExec = { callId: 'c1', name: 'x', agent: { id: CAPTAIN_SESSION } }
@@ -242,6 +247,29 @@ test('assigning a task also tells the member session, because it will not poll t
     assert.match(sent.text, /myteam_report/)
     assert.match(sent.text, /myteam_evidence/)
     assert.match(sent.text, /frontend/)
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('an idle member is woken first, because its session is unloaded and fromSeq cannot be read', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    const appointed = await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' }, captainExec)
+    s.delivered.length = 0
+
+    // 成员空闲：会话已卸载，读 seq 抛错；只有叫醒（一次 deliver）之后才读得到
+    s.idleMode.value = true
+
+    const assign = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(assign.ok, true, JSON.stringify(assign))
+    assert.equal(assign.delivered, true)
+    assert.equal(s.delivered.length, 2, 'one standby wake-up, one work order')
+    assert.match(s.delivered[0].text, /待命/)
+    assert.equal(s.delivered[0].to, appointed.sessionId)
+    assert.match(s.delivered[1].text, new RegExp(assign.attemptId))
   } finally {
     s.cleanup()
   }
