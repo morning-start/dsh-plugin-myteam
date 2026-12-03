@@ -160,7 +160,7 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 用例层在 `src/app/run-commands.js` / `knowledge-commands.js`；队长工具加到 15 个、成员工具 3 个，
 面板快照带 `runs` / `knowledge`，客户端也加了「运行 / 知识」两个标签页。`test/run-knowledge.test.js` 7 条 +
 `test/run-knowledge-commands.test.js` 8 条（含负例）；`memory` / `effect` 是非事件存储，纯策略在
-`src/domain/memory.js` / `effect.js`（`test/memory-effect.test.js`），SQLite / 回执表适配器还没写，
+`src/domain/memory.js` / `effect.js`（`test/memory-effect.test.js`），存储适配器见下面的 2026-12-04 那一段，
 **不要**为了「补全」给它们造事件。
 
 **客户端的三个坑**（都在 `docs/caption/panel-client.md` §6–§7 里）：
@@ -219,6 +219,10 @@ Run 完成条件保持 taskMap 判定（`completionCondition` 不解析）；Mem
 Effect 同 key + 同 payload hash = 重复（返第一份回执），同 key 不同 hash = `EFFECT_CONFLICT`。
 纯规则分别在 `domain/run.js` / `memory.js` / `effect.js`，都有单测。**下一步才是 Memory/Effect 的存储适配器**
 （表结构现在定了：memory 表带 writers、回执表带 requestKey + payloadHash）。
+
+**Memory / Effect 适配器已写**（2026-12-04）：`src/adapters/memory-store.js`（`myteam_memory` 域，banks + entries）
+与 `src/adapters/effect-receipts.js`（`myteam_effects` 域，receipts）。两个域在 `index.js` 里**只打开**；
+真机 smoke 确认宿主接受 spec 并写入成功。**工具还没接**——队长/成员写记忆、触发 effect 的入口是下一步。
 
 每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
 **未验清单跟着走，不会自己消失**：U-7 有真机证据（成员会话只剩 3 个 `myteam_*`，队长工具一个没有）；

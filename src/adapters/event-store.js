@@ -58,7 +58,7 @@ export const EVENTS_TABLE = 'events'
  * 的 `validateEvent` 里，那里有完整的语义（类型、动作、写入集）。所以这里给一个
  * **全放行**的 schema 对象（形状取自 08 的探针实测：`parse`/`safeParse`/`optional`）。
  */
-const PERMISSIVE_SCHEMA = Object.freeze({
+export const PERMISSIVE_SCHEMA = Object.freeze({
   parse: (value) => value,
   safeParse: (value) => ({ success: true, data: value }),
   optional: () => PERMISSIVE_SCHEMA,

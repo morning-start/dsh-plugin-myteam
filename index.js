@@ -47,6 +47,8 @@ export async function apply(ctx, config) {
     { createClock, createIds },
     { handlePanelRequest },
     { createRunStartCommand },
+    { openMemoryStore },
+    { openEffectReceipts },
   ] = await Promise.all([
     import('./src/adapters/runtime.js'),
     import('./src/app/member-commands.js'),
@@ -64,6 +66,8 @@ export async function apply(ctx, config) {
     import('./src/kernel/ids.js'),
     import('./src/app/panel.js'),
     import('./src/app/run-start-command.js'),
+    import('./src/adapters/memory-store.js'),
+    import('./src/adapters/effect-receipts.js'),
   ])
 
   const ids = createIds()
@@ -104,6 +108,13 @@ export async function apply(ctx, config) {
   const changeLog = createChangeLog({ service: ctx.workspaceChanges })
 
 const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? String(warning), warning)
+
+  // 两个非事件存储域（Q6/Q7 定了表结构）：记忆与回执。
+  // 现在只**打开**——真机验证宿主接受这两个 spec；写入口等对应的工具接进来。
+  const memoryStore = await openMemoryStore(ctx.storageDomain)
+  if (!memoryStore.ok) warn({ code: memoryStore.error.code, message: memoryStore.error.message })
+  const effectReceipts = await openEffectReceipts(ctx.storageDomain)
+  if (!effectReceipts.ok) warn({ code: effectReceipts.error.code, message: effectReceipts.error.message })
   // 成员的父会话（队长）活着时，成员由 subagent 管理器创建——那才是**可投递**的。
   // 创建是同步发布的，`agent/created` 在 `startActivation` 返回之前就派发，
   // 所以这里先登记 id，等事件到了再注入角色（人设 + 工具面）。

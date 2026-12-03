@@ -325,3 +325,15 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
     （新错误码）；不同 key = 新请求。`domain/effect.js` 的 `decideRequest` 已实现，3 条单测钉住。
 - Why decide before adapters: 表结构由 Q6/Q7 决定，先写代码再定口径 = 返工 + 猜。
 - Outcome: **decided**（口径已进契约；Memory/Effect 的存储适配器仍是下一步）。
+
+### 3.1 两个适配器（2026-12-04）
+
+- `src/adapters/memory-store.js`：`banks` / `entries` 两张表，建在宿主的 `storageDomain` 上（独立域
+  `myteam_memory`，单开）；`openBank` / `setWriters` / `archiveBank` 要队长，`writeEntry` 先过 `canWrite`
+  —— Q6 的那条"只由队长配置"落在代码里，不是注释。
+- `src/adapters/effect-receipts.js`：`receipts` 表（域 `myteam_effects`），`request()` 用
+  `decideRequest` 判新请求 / 重复 / 冲突，`transition()` 走 `canTransition` 的四条边。
+- 单测 13 条（memory 7 / effect 6），替身是 `test/fakes/kv.js`（它复刻真宿主的单开、key 正则、last-wins）。
+- **真机 smoke**（临时探针，验完已删）：`memoryOk:true, effectOk:true`；队长开 bank + 写 entry 成功；
+  `request()` 返回 `kind:"new"`；宿主 `storages/` 下出现 `myteam_memory` 与 `myteam_effects` 两个目录。
+- **未接工具**：往记忆里写、触发 effect 的**工具**还没写；现在只是"存储与规则可用"。
