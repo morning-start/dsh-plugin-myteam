@@ -110,6 +110,27 @@ Error: subagent "session-1-6f8a3b2a" has no supported continuation state and can
 
 建议先试 1（小、可单测、不动别人的 profile）；1 不通再谈 preset。
 
+### 2.4 查了 0.2.2 的 `agentPreset` / `allowedAgentPresets`
+
+用户提示「0.2.2 的 subagent 支持 agentPreset，但需要 profile 配 `allowedAgentPresets`，官方 preset 默认不启用」。
+逐条核对（安装版本 `@deepseek-ai/dsh` **0.2.2-rc.5**）：
+
+- `allowedAgentPresets` 只出现在 `dsh-tool-subagent`（README、config schema、`preset-selection.ts`）。
+  语义是**模型可见的 `agent_preset` 枚举白名单**，非空数组；与 `agentPreset` 同时配置时必须包含后者，
+  否则启动即报错。默认 `undefined` → 模型不能覆盖配置里的选择。**说法成立。**
+- 官方 preset（`standard` / `ptc` / `cordis`）的 `tool-subagent` 行只有
+  `provider / toolName / modelSelection / modelDiscovery`，**没有** `agentPreset`，也没有 `allowedAgentPresets`。
+  **「官方默认不启用」成立。**
+- 但**我们的路径不看这个白名单**：我们直接调 `ctx.subagents.startActivation`，而 `dsh-subagent` 里
+  没有任何 `allowedAgentPresets` 引用（全仓只有 `dsh-tool-subagent` 有）。所以「需要 profile 配置」这一条
+  只对**模型调 `subagent` 工具**时成立，对我们**不成立**。
+- `startActivation` 传 `agentPreset` 会走 `presets.mount(childCtx, id)`（`dsh-subagent/src/child-agent.ts:192`），
+  不传则 `composeFrom(parent)` 继承父组合。两条路都**不会摘掉 profile 级插件**——我们的 18 个工具照样在，
+  所以 **`agentPreset` 解决不了 U-7**。
+- 结论：成员仍走「不传 agentPreset、继承父组合」的 `startActivation`；U-7 用 `agent/created` 的 scoped 钩子补
+  `tools.restrict({ deny })`；`allowedAgentPresets` 不用配。
+- 仍未验：`agent/created` 的 `this.tools.restrict` 是否只作用于那个 agent（下一步一句话实验）。
+
 ## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 
 - Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，

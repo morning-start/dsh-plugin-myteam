@@ -17,9 +17,9 @@
 | 门禁 | 怎么跑 |
 |---|---|
 | 单元测试 | `npm test`（即 `node --test "test/**/*.test.js"`） |
-| 项目规则（12 条：分层、断链、locale、清单…） | DSH 里：`dsh_project_check({ path: "." })`；命令行：`node <dsh-plugin-creator>/scripts/check-project.mjs .` |
+| 项目规则（12 条：分层、断链、locale、清单…） | DSH 里：`dsh_project_check({ path: "." })`；命令行：`node <dsh-plugin-creator>/scripts/check-project.mjs <本目录>`（偶尔会报「需要绝对 workdir」，那就改传绝对路径） |
 
-只跑一条规则：`node <dsh-plugin-creator>/scripts/check-project.mjs . --only arch:layers`。
+只跑一条规则：`node <dsh-plugin-creator>/scripts/check-project.mjs <本目录的绝对路径> --only arch:layers`。
 
 ### 只跑一个文件 / 边改边跑
 
@@ -178,7 +178,11 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 「由 subagent 管理器造出来、带 continuation descriptor」的子代理，而我们的成员是 `agents.create` 造的普通 agent，
 所以报 `NOT_RESUMABLE`。修法是用 `ctx.subagents.startActivation(...)` 造成员，但**先要回答**
 `setup`（成员工具收窄 / U-7）往哪挂——现在的 `startActivation` spec 里没有 `setup`。
-没定之前不要动 `src/adapters/agents.js` 的 `spawn`：猜错的代价是成员看得见队长工具，而且静默。
+
+`agentPreset` 试过了，不是答案：它只决定子级挂哪套 preset，摘不掉 profile 级的插件，
+我们的 18 个工具照样在（`allowedAgentPresets` 只约束模型调 `subagent` 工具，对我们直接调服务无效）。
+现在候选是 `agent/created` 的 scoped 钩子：`this.tools.restrict({ deny })` 是否只作用于那个 agent，
+要先用一句话实验验掉；没验之前不要动 `src/adapters/agents.js` 的 `spawn`。
 
 之后是 Q5–Q7（Run 完成条件结构化、MemoryBank writers 入口、Effect requestKey 重试口径），
 它们是 Memory/Effect 适配器的前置；台账里有建议值，等拍板再写进契约。
