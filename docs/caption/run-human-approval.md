@@ -181,6 +181,24 @@ Error: subagent "session-1-6f8a3b2a" has no supported continuation state and can
   代价同样坐实：任何没切到该预设的会话（包括旧会话）**完全失去** myteam 工具与命令，而且顶栏「团队」按钮还在。
 - 未验：成员继承该 preset 时是否复用同一插件实例（预期是）；两个 preset 各挂一次是否撞「域单开」（预期撞，需单例）。
 
+### 2.8 成员投递打通（spawn → startActivation，收窄 → agent/created）
+
+- 改法：
+  - `src/adapters/agents.js`：父会话（队长）活着且 `subagents.startActivation` 可用时，用
+    `startActivation({ provider:'spawn', childId: 预留 id, parent, prompt: 待命语, delivery:'caller' })` 造成员；
+    父会话不在/没有管理器时退回 `agents.create`，返回 `managed:false`（投递会明确失败，不假装）。
+  - `index.js`：`onSpawnStart` 登记预留 id；`agent/created` 里命中就
+    `payload.agent.ctx.tools.restrict({ deny: CAPTAIN_TOOL_NAMES })`（U-7 的落点换成这里）。
+- 真机结果（`dev` 沙盒，MyTeam 团队预设）：
+  - `myteam_appoint` → `成员已聘任：member-2-e9204d68（会话 session-1-38889215）`；
+  - `myteam_task_create` → `task-3-15244a1f`；
+  - `myteam_task_assign` → **`工作单已送达成员会话`**（上一轮这里是 `NOT_RESUMABLE`）。
+  - 成员会话 `request/header`：**17 个工具，`myteam_*` 只剩 3 个**（report / evidence / knowledge_propose），
+    队长工具一个都没有。
+  - 成员真的干了活：事件库里出现 `command.reported`（actor=member，task-3-15244a1f#1，kind=progress）
+    与 `evidence.recorded`（同一 attempt），正文写明它读到的工单内容。
+- Outcome: done（投递 + U-7 收窄都通了）；U-14「真打断一个在跑的成员」仍未验（这次派单 6 秒就结束了）。
+
 ## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 
 - Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，

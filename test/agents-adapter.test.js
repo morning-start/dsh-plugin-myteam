@@ -243,3 +243,76 @@ test('spawn without a sessionId is a payload error, so a caller cannot create an
   assert.equal(result.error.code, 'INVALID_PAYLOAD')
   assert.equal(service.created.length, 0)
 })
+test('a member with a live parent goes through startActivation, so it can be delivered to', async () => {
+  const service = new FakeAgentsService()
+  const live = { id: 'session-cap' }
+  const calls = []
+  const activated = []
+  const agents = createAgents({
+    service,
+    agents: { get: (id) => (id === 'session-cap' ? live : undefined) },
+    subagents: {
+      startActivation: async (spec) => {
+        calls.push(spec)
+        return { childId: 'session-m1', dispose: async () => {} }
+      },
+    },
+    cwd,
+    onSpawnStart: (id) => activated.push('start:' + id),
+    onSpawnFail: (id) => activated.push('fail:' + id),
+  })
+
+  const result = await agents.spawn({ sessionId: 'session-m1', parentSessionId: 'session-cap' })
+
+  assert.equal(result.ok, true, JSON.stringify(result))
+  assert.equal(result.value.managed, true)
+  assert.deepEqual(result.value.session, { host: 'dsh', id: 'session-m1' })
+  assert.equal(service.created.length, 0, 'the managed path must not also create a plain agent')
+  const [spec] = calls
+  assert.equal(spec.provider, 'spawn')
+  assert.equal(spec.childId, 'session-m1')
+  assert.equal(spec.parent, live)
+  assert.equal(spec.delivery, 'caller')
+  assert.equal(Array.isArray(spec.prompt), true)
+  assert.deepEqual(activated, ['start:session-m1'])
+})
+
+test('without a live parent the spawn falls back to agents.create and says it is not managed', async () => {
+  const service = new FakeAgentsService()
+  const agents = createAgents({
+    service,
+    agents: { get: () => undefined },
+    subagents: { startActivation: async () => ({ childId: 'x', dispose: async () => {} }) },
+    cwd,
+  })
+
+  const result = await agents.spawn({ sessionId: 'session-m1', parentSessionId: 'session-cap' })
+
+  assert.equal(result.ok, true)
+  assert.equal(result.value.managed, false)
+  assert.equal(service.created.length, 1)
+})
+
+test('a manager rejection is reported and the pending registration is withdrawn', async () => {
+  const service = new FakeAgentsService()
+  const seen = []
+  const agents = createAgents({
+    service,
+    agents: { get: () => ({ id: 'session-cap' }) },
+    subagents: {
+      startActivation: async () => {
+        throw new Error('no supported continuation state')
+      },
+    },
+    cwd,
+    onSpawnStart: (id) => seen.push('start:' + id),
+    onSpawnFail: (id) => seen.push('fail:' + id),
+  })
+
+  const result = await agents.spawn({ sessionId: 'session-m1', parentSessionId: 'session-cap' })
+
+  assert.equal(result.ok, false)
+  assert.match(result.error.message, /no supported continuation state/)
+  assert.deepEqual(seen, ['start:session-m1', 'fail:session-m1'])
+  assert.equal(service.created.length, 0)
+})

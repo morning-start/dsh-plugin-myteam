@@ -47,10 +47,18 @@ import { fail, ok } from '../kernel/result.js'
  *   cwd: string,
  *   setup?: (agentCtx: unknown, agent: unknown) => unknown,
  *   signalFor?: () => AbortSignal,
+ *   // 成员的父会话（队长）活着时，走 subagent 管理器造成员；这两个回调让调用方
+ *   // 在「创建前」登记、失败时撤销——工具收窄就挂在 `agent/created` 上。
+ *   onSpawnStart?: (sessionId: string) => void,
+ *   onSpawnFail?: (sessionId: string) => void,
+ *   subagentProvider?: string,
+ *   openingPrompt?: string,
  * }} deps
  */
 /** 工作单投递的默认超时：送不到要**马上**失败，不能挂在那里让队长以为成功了。*/
 const DELIVER_TIMEOUT_MS = 30_000
+/** 造成员的默认超时：宿主在创建期做插件组装，慢一点也不能无限等。 */
+const SPAWN_TIMEOUT_MS = 120_000
 
 export function createAgents(deps) {
   /** @type {Map<string, any>} */
@@ -65,6 +73,58 @@ export function createAgents(deps) {
   async function spawn(spec) {
     if (typeof spec?.sessionId !== 'string' || spec.sessionId === '') {
       return fail('INVALID_PAYLOAD', 'spawn needs a sessionId; the caller mints the id so it can be recorded before creation')
+    }
+
+    // 成员：父会话是队长。只有**由 subagent 管理器**造出来的子代理才能被 `sendMessage` 投递；
+    // `agents.create` 造的是普通 agent，投递会报 `NOT_RESUMABLE`（台账 §2.2）。
+    // 分身（inheritFrom）要带父会话历史做 seed，而 spawn provider 的 prepareContinuable 是空的，
+    // 所以分身仍走 agents.create——它的投递会明确失败，不会假装成功。
+    const parentId = typeof spec.parentSessionId === 'string' ? spec.parentSessionId : null
+    const parent = parentId !== null ? deps.agents?.get?.(parentId) : null
+    const useManager =
+      parentId !== null &&
+      parent != null &&
+      typeof spec.inheritFrom !== 'string' &&
+      typeof deps.subagents?.startActivation === 'function'
+
+    if (useManager) {
+      deps.onSpawnStart?.(spec.sessionId)
+      try {
+        const activation = await deps.subagents.startActivation({
+          provider: deps.subagentProvider ?? 'spawn',
+          label: spec.label ?? 'member',
+          ...(typeof spec.preset === 'string'
+            ? { agentPreset: spec.preset }
+            : {}),
+          // 预留 id：这条 id 在 `member.appointed` 里已经记下了，成员会话必须就是它
+          childId: spec.sessionId,
+          parent,
+          prompt: [
+            {
+              type: 'text',
+              text:
+                deps.openingPrompt ??
+                '你是 MyTeam 的成员会话，现在待命。收到工单后按工单执行，用 myteam_report 回报，用 myteam_evidence 记证据。',
+            },
+          ],
+          signal: deps.signalFor?.() ?? AbortSignal.timeout(SPAWN_TIMEOUT_MS),
+          delivery: 'caller',
+        })
+        handles.set(activation.childId, { dispose: () => activation.dispose() })
+        return ok({
+          session: { host: 'dsh', id: activation.childId },
+          presetApplied: typeof spec.preset === 'string',
+          inheritedContext: false,
+          managed: true,
+        })
+      } catch (cause) {
+        deps.onSpawnFail?.(spec.sessionId)
+        return fail(
+          'INTERNAL',
+          `the subagent manager refused to create member "${spec.sessionId}": ` +
+            `${cause instanceof Error ? cause.message : String(cause)}`,
+        )
+      }
     }
 
     /** @type {readonly unknown[] | undefined} */
@@ -109,6 +169,8 @@ export function createAgents(deps) {
       session: { host: 'dsh', id: spec.sessionId },
       presetApplied: typeof spec.preset === 'string',
       inheritedContext: inherited > 0,
+      // false = 这不是 managed subagent，投递会失败（调用方要如实转达，不能吞）
+      managed: false,
     })
   }
 

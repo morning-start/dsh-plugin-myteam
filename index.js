@@ -98,6 +98,38 @@ export async function apply(ctx, config) {
   const changeLog = createChangeLog({ service: ctx.workspaceChanges })
 
   const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? String(warning), warning)
+  // 成员的父会话（队长）活着时，成员由 subagent 管理器创建——那才是**可投递**的。
+  // 创建是同步发布的，`agent/created` 在 `startActivation` 返回之前就派发，
+  // 所以这里先登记 id，等事件到了再收窄工具面（U-7）。
+  const pendingMembers = new Set()
+  ctx.effect(
+    () =>
+      ctx.on('agent/created', (payload) => {
+        const id = payload?.agent?.id
+        if (typeof id !== 'string' || !pendingMembers.has(id)) return
+        pendingMembers.delete(id)
+        try {
+          const tools = payload.agent?.ctx?.tools
+          if (!tools || typeof tools.restrict !== 'function') {
+            warn({
+              code: 'MEMBER_RESTRICT_NO_TOOLS',
+              message: `the member agent ${id} has no tools service, so the captain tools were not removed`,
+            })
+            return
+          }
+          tools.restrict({ deny: CAPTAIN_TOOL_NAMES })
+        } catch (cause) {
+          warn({
+            code: 'MEMBER_RESTRICT_FAILED',
+            message: `could not remove the captain tools from member ${id}: ${
+              cause instanceof Error ? cause.message : String(cause)
+            }`,
+          })
+        }
+      }),
+    'myteam/member-tool-scope',
+  )
+
   // 成员的作用域要**看不到队长工具**（U-7 的修法）。名字来自单一来源，见 tools.js。
   const memberSetup = createMemberSetup({ captainToolNames: CAPTAIN_TOOL_NAMES, onWarn: warn })
   const agents = createAgents({
@@ -106,10 +138,13 @@ export async function apply(ctx, config) {
     agents: ctx.agents,
     sessions: ctx.sessions,
     // U-14 的落点：宿主的打断入口在 subagents 上，不在 agents 上
+    // （同时它是成员的创建者：startActivation 造出来的会话才收得到工单）
     subagents: ctx.subagents,
     cwd: root ?? '',
-    // 每个成员 agent 起来时收紧它自己的工具面
+    // 每个成员 agent 起来时收紧它自己的工具面（仅 `agents.create` 那条退路用得上）
     setup: memberSetup,
+    onSpawnStart: (id) => pendingMembers.add(id),
+    onSpawnFail: (id) => pendingMembers.delete(id),
   })
 
   const teams = createTeamCommands({ store: rt.store, roles: rt.roles, ids, clock })

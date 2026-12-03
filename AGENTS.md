@@ -180,23 +180,19 @@ preset 的插件清单要写全必填 config——fs-search、todo、web、compa
 下一步：**人类批准已经通了**——`/myteam_run_start` + 面板「批准并开跑」，真机上把 `run-1-1bcc0bb7`
 从「计划中」点成了「进行中」，落盘事件的 actor 就是 `human`（[run-human-approval.md](docs/caption/run-human-approval.md)）。
 
-下一件事是**成员投递**，它已经真机炸过一次、根因清楚：`subagents.sendMessage` 只认
-「由 subagent 管理器造出来、带 continuation descriptor」的子代理，而我们的成员是 `agents.create` 造的普通 agent，
-所以报 `NOT_RESUMABLE`。修法是用 `ctx.subagents.startActivation(...)` 造成员，但**先要回答**
-`setup`（成员工具收窄 / U-7）往哪挂——现在的 `startActivation` spec 里没有 `setup`。
+**成员投递已经打通**（2026-12-03）：
 
-`agentPreset` 试过了，不是答案：它只决定子级挂哪套 preset，摘不掉 profile 级的插件。
-**实测**（`startActivation({agentPreset:'minimal'})` 造出来的子会话）：会话头确实是 `minimal`，
-但第一次 `request/header` 里 22 个工具、19 个是 `myteam_*`——`minimal` 只关掉了它自己的 fs，
-profile 插件注册的工具一个没少。（`allowedAgentPresets` 只约束模型调 `subagent` 工具，对我们直接调服务无效。）
-现在候选是 `agent/created` 的 scoped 钩子：**已实测通过**——监听 `agent/created`，对
-`payload.agent.ctx.tools` 调 `restrict({ deny: ['myteam_create_team'] })`，子会话少一个工具（49 个，`myteam_create_team` 消失），
-队长那轮仍是 50 个、一个没少。探针已删除，沙盒已重启回干净状态。见台账 §2.6。
+- 成员由 `subagents.startActivation({ provider: 'spawn', childId: 预留 id, parent, prompt, delivery: 'caller' })` 造，
+  所以它是 managed subagent，`sendMessage` 收得下工单；父会话不在时退回 `agents.create`，返回 `managed: false`
+  （投递会明确失败，不假装成功）。
+- U-7 的落点从 `agents.create({ setup })` 换到 `agent/created`：命中预留 id 就
+  `payload.agent.ctx.tools.restrict({ deny: CAPTAIN_TOOL_NAMES })`。
+- 真机（MyTeam 团队预设）：`myteam_appoint` → `session-1-38889215`；`myteam_task_assign` → **`工作单已送达成员会话`**；
+  成员会话 17 个工具、`myteam_*` 只剩 report / evidence / knowledge_propose；成员随后写了
+  `command.reported` 与 `evidence.recorded`。
+- 仍差 U-14：真打断一个**在跑**的成员（这次派单 6 秒就结束了）。
 
-所以成员投递的实现路线定了，下一步是：`src/adapters/agents.js` 的 `spawn` 改用
-`ctx.subagents.startActivation({ provider:'spawn', parent, prompt, signal })`（成员变成可投递的 managed subagent），
-把 U-7 的收窄从 `agents.create({ setup })` 挪到 `agent/created` 钩子（按 `member.sessionRef.id` 判定），再回真机验
-「工单送达 + 成员看不到队长工具 + 能打断」。两条外部提醒（`@session-id`、`agentPreset`）的评估见
+两条外部提醒（`@session-id`、`agentPreset`）的评估见
 [09-跨会话投递与预设评估](docs/architecture/09-跨会话投递与预设评估.md)：它们分别只解决「读」和「换插件树」，
 都不是「投递 + 收窄」，但各有自己的用处。
 
@@ -204,7 +200,7 @@ profile 插件注册的工具一个没少。（`allowedAgentPresets` 只约束�
 它们是 Memory/Effect 适配器的前置；台账里有建议值，等拍板再写进契约。
 
 每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
-**未验清单跟着走，不会自己消失**：U-7 的**修法**已落地，但"`restrict` 是否真的生效"仍没验到；
-U-14 的落点找到了（`subagents.interruptByUser`），但"真打断一个跑着的 agent"也没验过。
+**未验清单跟着走，不会自己消失**：U-7 现在有真机证据（成员会话只剩 3 个 `myteam_*`，队长工具一个没有）；
+U-14 的落点找到了（`subagents.interruptByUser`），但"真打断一个跑着的 agent"还没验过。
 
 > §8 这段只在每批收口时改一次。如果你读着觉得它旧了，**以 `docs/caption/` 里最近一份台账为准**。
