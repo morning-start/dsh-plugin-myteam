@@ -179,8 +179,10 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 所以报 `NOT_RESUMABLE`。修法是用 `ctx.subagents.startActivation(...)` 造成员，但**先要回答**
 `setup`（成员工具收窄 / U-7）往哪挂——现在的 `startActivation` spec 里没有 `setup`。
 
-`agentPreset` 试过了，不是答案：它只决定子级挂哪套 preset，摘不掉 profile 级的插件，
-我们的 18 个工具照样在（`allowedAgentPresets` 只约束模型调 `subagent` 工具，对我们直接调服务无效）。
+`agentPreset` 试过了，不是答案：它只决定子级挂哪套 preset，摘不掉 profile 级的插件。
+**实测**（`startActivation({agentPreset:'minimal'})` 造出来的子会话）：会话头确实是 `minimal`，
+但第一次 `request/header` 里 22 个工具、19 个是 `myteam_*`——`minimal` 只关掉了它自己的 fs，
+profile 插件注册的工具一个没少。（`allowedAgentPresets` 只约束模型调 `subagent` 工具，对我们直接调服务无效。）
 现在候选是 `agent/created` 的 scoped 钩子：`this.tools.restrict({ deny })` 是否只作用于那个 agent，
 要先用一句话实验验掉；没验之前不要动 `src/adapters/agents.js` 的 `spawn`。
 

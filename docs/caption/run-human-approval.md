@@ -131,6 +131,22 @@ Error: subagent "session-1-6f8a3b2a" has no supported continuation state and can
   `tools.restrict({ deny })`；`allowedAgentPresets` 不用配。
 - 仍未验：`agent/created` 的 `this.tools.restrict` 是否只作用于那个 agent（下一步一句话实验）。
 
+### 2.5 实测：`agentPreset` 确实能选，但**摘不掉 profile 级工具**
+
+有说法是「子会话设过 preset，已经不调用工具了」。用一次真实验把这个说法钉死：
+
+- 造法：临时在 `index.js` 注册一个探针工具（实验后已 `git checkout` 还原），它调
+  `ctx.subagents.startActivation({ provider:'spawn', parent, agentPreset:'minimal', prompt:'只回复两个字：收到' })`。
+- 结果：子会话 `1bfcf473-14a6-4818-a924-378f807b9edf` 建起来了，会话头 `agentPreset: "minimal"`，
+  日志里也有 `agent-preset/selected { agentPreset: "minimal" }` —— **preset 选择本身完全可用**。
+- 但它的第一次 `request/header` 里：**22 个工具，其中 19 个是 `myteam_*`**（18 个队长/成员工具 + 探针自己）。
+  `minimal` 自带的工具只剩 `pwsh / read_image / working_directory`（它把 fs 的读、写、改都关了），
+  **profile 级插件注册的工具一个都没被摘掉**。
+- 结论：`agentPreset` 选的是「子级挂哪套 preset 插件」，profile 级（我们这种装在 profile 上的插件）仍然全局可见。
+  所以「子会话设了 preset 就不调用工具了」在本 profile 下**不成立**——它只关掉了 preset 自己的工具
+  （比如 minimal 的 fs），关不掉 profile 插件的工具。
+- 推论不变：U-7 只能用 per-agent 的 `tools.restrict`（候选：`agent/created` scoped 钩子）。
+
 ## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 
 - Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，
