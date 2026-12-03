@@ -162,6 +162,25 @@ Error: subagent "session-1-6f8a3b2a" has no supported continuation state and can
 两个外部提醒（`@session-id`、`agentPreset`）的收敛结论单独记在
 [09-跨会话投递与预设评估](../architecture/09-跨会话投递与预设评估.md)。
 
+### 2.7 分支实验：把插件挂进 preset（C′）
+
+- 分支 `feat/team-preset`，只改 `cordis.patch.yml`：**不再在 profile 根挂插件**，改成声明
+  `preset-myteam`（一份精简工具清单 + 我们自己的插件行）。
+- 沙盒 profile 临时把 `agent-preset-registry` 的 `selectedDefault` 改成 `myteam`（`tmp/`，不提交）。
+- 结果：
+  - **老会话**（`standard` 预设）下一轮：31 个工具、**0 个 `myteam_*`**；`/myteam_panel` 不存在。
+  - **新会话**：会话头 `agentPreset: "myteam"`；`/` 菜单里有 `myteam_panel`、`myteam_run_start`；
+    调 `myteam_create_team` 成功返回 `队伍已建：team-1-e32ca126`。
+- 过程中暴露的配置成本（都是**响亮报错**，不是静默）：
+  - `tool-fs-search` 缺 `sampleOverCapGlobResults`；
+  - `tool-todo` 缺 `allowParallelInProgress`；
+  - `tool-web` 缺 `fetch` / `searchTimeoutMs`；
+  - compaction 组缺 `isolate: { compaction: true }`（`Preset services require isolate realms: compaction`）。
+  这说明「preset 清单要写全」不是理论风险，而是一上手就会遇到的。
+- 结论：C′ **可行**——插件挂在 preset 里，工具与命令只在该 preset 的会话里出现。
+  代价同样坐实：任何没切到该预设的会话（包括旧会话）**完全失去** myteam 工具与命令，而且顶栏「团队」按钮还在。
+- 未验：成员继承该 preset 时是否复用同一插件实例（预期是）；两个 preset 各挂一次是否撞「域单开」（预期撞，需单例）。
+
 ## 3. Q5–Q7 与 Memory/Effect（P2）：只记了口径建议，没写适配器
 
 - Saw: `src/domain/memory.js` / `effect.js` 的纯策略与测试都在；`docs/architecture/04` §8 的 Q5–Q7 仍是「待确认」，

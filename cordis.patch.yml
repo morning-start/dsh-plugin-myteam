@@ -1,13 +1,68 @@
 # @morning-start/dsh-plugin-myteam — bundle patch layer.
 #
-# One inserted Host row. No agent preset is patched, so installing this bundle
-# leaves every existing preset's composition unchanged.
+# 这个补丁**只在 profile 里声明一个 agent preset（`myteam`）**，不把插件挂在 profile 根上。
 #
-# To expose this plugin's tools in exactly one preset instead of everywhere,
-# override that preset's declaration in this file and append a row naming this
-# package. @morning-start/dsh-plugin-creator's cordis.patch.yml is a worked example: it
-# restates the shipped preset list and appends its own rows.
+# 为什么：挂在 profile 根上，任何会话（包括别的项目）都会看见这 18 个工具；挂在 preset 里，
+# 只有切到「MyTeam」预设的会话才看得见，其它会话彻底没有——包括 `/myteam_panel` 命令。
+#
+# 代价：没切到该预设的会话里，面板顶栏的「团队」按钮还在（客户端是 bundle 级），
+# 但它会显示「命令未解析」。见 docs/architecture/09-跨会话投递与预设评估.md §3.10。
 
 - insert:
-    - id: myteam
-      name: '@morning-start/dsh-plugin-myteam'
+    - id: preset-myteam
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: myteam
+        name: MyTeam
+        description: 团队协作会话：MyTeam 队长工具 + 常用开发工具
+        order: 10
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: 你是 MyTeam 的队长会话。
+          - id: agent-instructions
+            name: '@deepseek-ai/dsh-agent-instructions'
+            config:
+              maxBytes: 65536
+          - id: time-context
+            name: '@deepseek-ai/dsh-time-context'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+            config:
+              applyPatch: false
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
+          - id: tool-ask-user
+            name: '@deepseek-ai/dsh-tool-ask-user'
+          - id: tool-todo
+            name: '@deepseek-ai/dsh-tool-todo'
+            config:
+              allowParallelInProgress: true
+          - id: tool-web
+            name: '@deepseek-ai/dsh-tool-web'
+            config:
+              fetch: true
+              searchTimeoutMs: 60000
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+            config:
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'
+              - id: command-compact
+                name: '@deepseek-ai/dsh-command-compact'
+          - id: myteam
+            name: '@morning-start/dsh-plugin-myteam'
