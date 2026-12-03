@@ -82,6 +82,14 @@ async function setup() {
   }
   const memoryCalls = []
   const memory = {
+    banks: [],
+    entries: [],
+    async listBanks() {
+      return { ok: true, value: this.banks }
+    },
+    async listEntries(bankId) {
+      return { ok: true, value: this.entries.filter((entry) => entry.bankId === bankId) }
+    },
     async openBank(spec) {
       memoryCalls.push(['openBank', spec])
       return { ok: true, value: { id: spec.id } }
@@ -425,6 +433,50 @@ test('a member writes memory through myteam_memory_note, so the captain deny lis
     assert.equal(s.memoryCalls[0][0], 'writeEntry')
     assert.equal(s.memoryCalls[0][1].actor.kind, 'member')
     assert.equal(s.memoryCalls[0][1].actor.memberId, 'm1')
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('the work order carries the team hindsight entries, newest first', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' }, captainExec)
+
+    s.memory.banks = [{ id: 'bank-1', scope: 'team', teamId: team.teamId, ownerId: team.teamId, writers: [] }]
+    s.memory.entries = [
+      { id: 'e1', bankId: 'bank-1', body: '旧的教训', createdAt: 1 },
+      { id: 'e2', bankId: 'bank-1', body: '新的教训', createdAt: 2 },
+    ]
+
+    const assign = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(assign.ok, true, JSON.stringify(assign))
+
+    const sent = s.delivered[s.delivered.length - 1]
+    assert.match(sent.text, /团队经验/)
+    assert.ok(sent.text.includes('新的教训') && sent.text.includes('旧的教训'))
+    assert.ok(sent.text.indexOf('新的教训') < sent.text.indexOf('旧的教训'), 'newest experience comes first')
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('a memory store that cannot be listed never blocks the assignment', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' }, captainExec)
+
+    s.memory.listBanks = async () => {
+      throw new Error('memory store is down')
+    }
+
+    const assign = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(assign.ok, true, JSON.stringify(assign))
+    assert.equal(assign.delivered, true)
   } finally {
     s.cleanup()
   }

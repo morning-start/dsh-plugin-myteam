@@ -357,3 +357,13 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   这样"这条经验来自哪次任务"能追。
 - 真机：面板「记忆」页显示 2 个 bank（`probe-bank` / `bank-smoke`）与 2 条经验（含 `第一条团队记忆`），
   `bank-smoke` 的可写成员是 `member-3-f6d3103b`。
+
+### 3.4 派活时把经验带上（hindsight 闭环，2026-12-04）
+
+- `myteam_task_assign` 组装工作单时，从**本团队的 team bank**里取最近的 5 条经验，附在工单末尾：
+  `团队经验（hindsight，开工前先看）：- …`。
+- 记忆读不到（存储未开 / 列表失败）**不影响派活**——经验是加分项，不是前置条件。
+- 真机：新成员 `session-2-c56b4438` 收到的工单末尾就是
+  `团队经验（hindsight，开工前先看）：\n- 第一条团队记忆`；它的思考里也明确引用了这段。
+- 单测：`the work order carries the team hindsight entries, newest first`、
+  `a memory store that cannot be listed never blocks the assignment`。

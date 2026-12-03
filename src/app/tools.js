@@ -594,11 +594,41 @@ export function createCaptainTools(deps) {
         // 工作单要说清楚范围。zone 属于**任务**，不是分配参数——从投影里读，
         // 问调用方要等于让它有机会说错。
         const zone = deps.runtime.projection.entities.get(`task__${args.taskId}`)?.data?.zone ?? null
+        // 派活时把**团队经验**一并带上（hindsight：别让下一个人再踩一遍）。
+        // 记忆读不到不影响派活——经验是加分项，不是派活的前置条件。
+        /** @type {string[]} */
+        let memoryLines = []
+        if (deps.memory && typeof deps.memory.listBanks === 'function') {
+          try {
+            const banks = await deps.memory.listBanks()
+            if (banks?.ok) {
+              const teamId = member.data?.teamId
+              const teamBanks = banks.value.filter(
+                (bank) => bank.scope === 'team' && bank.teamId === teamId && bank.archivedAt === undefined,
+              )
+              /** @type {any[]} */
+              const collected = []
+              for (const bank of teamBanks) {
+                const list = await deps.memory.listEntries(bank.id)
+                if (list?.ok) collected.push(...list.value)
+              }
+              collected.sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+              memoryLines = collected
+                .slice(0, 5)
+                .map((entry) => `- ${String(entry.body ?? '').replace(/\s+/g, ' ').trim().slice(0, 200)}`)
+                .filter((line) => line !== '-')
+            }
+          } catch {
+            memoryLines = []
+          }
+        }
+
         const workOrder = [
           `你是这次任务的成员，任务 ${args.taskId}（attempt ${result.value.attemptId}）现在归你。`,
           `改动范围：${zone ?? '（未指定 zone）'}`,
           '进度、问题、以及最终提交都用 myteam_report（kind=progress / question / submit）。',
           '做完之前用 myteam_evidence 记一条证据，没有证据的任务不能被完成。',
+          ...(memoryLines.length > 0 ? ['', '团队经验（hindsight，开工前先看）：', ...memoryLines] : []),
         ].join('\n')
 
         let delivery = { delivered: false, message: 'Agents.deliver is not wired, so the member was not told' }
