@@ -171,6 +171,12 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 **项目根是按会话的**：`workingDirectory.get(sessions.get(id))`。
 别用 `workingDirectory.defaultDirectory`——那是**部署兜底**（真机里是 `.dsh/profiles/desktop`）。
 
+**安装形态变了**（2026-12-03）：插件不再挂在 profile 根上，而是挂在 agent preset `myteam`
+（显示名「MyTeam 团队」）里（`cordis.patch.yml` 只声明这个 preset）。**只有选了这个预设的会话**才有
+18 个工具与 `/myteam_panel`；实测标准预设的会话 31 个工具、0 个 myteam，顶栏「团队」按钮点开是「命令未解析」。
+这个代价已接受（见 [09 §3.10](docs/architecture/09-跨会话投递与预设评估.md) 与台账 §2.7）。
+preset 的插件清单要写全必填 config——fs-search、todo、web、compaction 的 isolate 都会在会话创建时报错。
+
 下一步：**人类批准已经通了**——`/myteam_run_start` + 面板「批准并开跑」，真机上把 `run-1-1bcc0bb7`
 从「计划中」点成了「进行中」，落盘事件的 actor 就是 `human`（[run-human-approval.md](docs/caption/run-human-approval.md)）。
 
