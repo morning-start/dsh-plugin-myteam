@@ -92,6 +92,8 @@ window.__ModuleLoader__.load({
 .mt-stat .mt-desc{font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));margin-bottom:2px}
 .mt-stat .mt-num{font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.15}
 .mt-banner{display:flex;gap:10px;align-items:flex-start;margin:12px 0 0;padding:10px 12px;border-radius:10px;border:1px solid var(--dsw-alias-state-warning-primary,#b45309);font-size:13px}
+.mt-banner.info{border-color:var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));background:var(--dsw-alias-bg-layer-2,transparent)}
+.mt-banner-ic{width:16px;height:16px;border-radius:50%;border:1.5px solid currentColor;display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;flex:0 0 auto;opacity:.7;margin-top:1px}
 .mt-banner b{display:block;margin-bottom:2px}
 .mt-mono{font-family:var(--dsh-font-code,ui-monospace,monospace);font-size:12px}
 .mt-layer{display:flex;align-items:center;gap:8px;margin:22px 0 10px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
@@ -105,6 +107,18 @@ window.__ModuleLoader__.load({
 .mt-dot.gate{background:var(--mt-gate,var(--dsw-alias-state-warning-primary,#b45309))}
 .mt-dot.fail{background:var(--mt-fail,var(--dsw-alias-state-error-primary,#b91c1c))}
 .mt-tag{font-size:12px;padding:1px 7px;border-radius:999px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));white-space:nowrap;font-size:12px}
+.mt-mem-hd{display:flex;align-items:flex-end;justify-content:space-between;margin:2px 0 0}
+.mt-h2{font-size:20px;font-weight:600;letter-spacing:-.01em;margin:0;display:flex;align-items:baseline;gap:10px}
+.mt-h2-tag{font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-mem-sub{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-sep{width:1px;height:11px;background:var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb))}
+.mt-bank{border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:10px;padding:12px 14px;margin-top:10px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
+.mt-bank-h{display:flex;align-items:center;gap:8px;font-size:13px;margin-bottom:4px}
+.mt-bank-n{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font-variant-numeric:tabular-nums}
+.mt-line{display:flex;align-items:baseline;gap:10px;padding:7px 0;border-top:1px dashed var(--mt-line-soft,var(--dsh-line,#e5e7eb))}
+.mt-line-tx{font-size:13px;line-height:1.55;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt-line-meta{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));white-space:nowrap;flex:0 0 auto}
+.mt-bank-f{margin-top:8px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
 .mt-grow{flex:1;min-width:0}
 .mt-kws{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 .mt-kw{font-size:12px;padding:1px 7px;border-radius:6px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
@@ -769,55 +783,82 @@ window.__ModuleLoader__.load({
      * 数据不在投影里：`/myteam_panel` 的快照带 `memory` 段（现读存储）。读不到时写字，
      * 不显示成"没有记忆"——那正是这套设计反复避免的假象。
      */
-    function Memory({ snapshot }) {
+function Memory({ snapshot }) {
       const memory = snapshot.memory
       if (!memory) return h('div', { className: 'mt-empty' }, '记忆存储没有打开，面板读不到记忆。')
       if (memory.error) return h('div', { className: 'mt-empty' }, `记忆读不到：${memory.error}`)
 
       const banks = memory.banks ?? []
       const entries = memory.entries ?? []
+      const teamCount = banks.filter((bank) => bank.scope === 'team').length
+      const byBank = new Map(banks.map((bank) => [bank.id, entries.filter((entry) => entry.bankId === bank.id)]))
+
       return h(
         'div',
         null,
         h(Unavailable, { snapshot }),
-        h('div', { className: 'mt-layer' }, h('b', null, '记忆库'), h('span', null, `${banks.length} 个`), h('i')),
+        h(
+          'div',
+          { className: 'mt-mem-hd' },
+          h(
+            'div',
+            null,
+            h('h2', { className: 'mt-h2' }, '长期记忆', h('span', { className: 'mt-h2-tag' }, '团队视图 · Memory')),
+            h(
+              'p',
+              { className: 'mt-mem-sub' },
+              h('span', null, `${banks.length} 个 bank`),
+              h('i', { className: 'mt-sep' }),
+              h('span', null, `团队 ${teamCount} · 成员 ${banks.length - teamCount}`),
+              h('i', { className: 'mt-sep' }),
+              h('span', null, `${entries.length} 条`),
+            ),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'mt-banner info' },
+          h('span', { className: 'mt-banner-ic' }, 'i'),
+          h('div', null, h('b', null, '记忆不属于知识'), h('span', null, '记忆在独立存储里，事件流不复制正文；会话释放不会丢，成员也不能凭 entry id 删别人的 bank。')),
+        ),
         banks.length === 0
-          ? h('div', { className: 'mt-empty' }, '还没有记忆库。队长可以用 myteam_memory_open 开一个。')
-          : h(
-              'div',
-              { className: 'mt-grid mt-c2' },
-              banks.map((bank) =>
+          ? h('div', { className: 'mt-empty' }, '还没有记忆库。队长可以用 myteam_memory_open 开一个；完成任务时带 lesson 会自动写入。')
+          : banks.map((bank) => {
+              const list = byBank.get(bank.id) ?? []
+              return h(
+                'section',
+                { key: bank.id, className: 'mt-bank' },
                 h(
                   'div',
-                  { key: bank.id, className: 'mt-card' },
-                  h('div', { className: 'mt-layer' }, h('b', null, bank.id), h('span', null, bank.scope === 'team' ? '团队' : '个人'), h('i')),
+                  { className: 'mt-bank-h' },
+                  h('span', { className: 'mt-dot run' }),
+                  h('b', null, bank.scope === 'team' ? `团队 · ${bank.teamId}` : `成员 · ${bank.ownerId}`),
+                  bank.archivedAt ? h('span', { className: 'mt-tag' }, '已归档') : null,
+                  h('span', { className: 'mt-bank-n' }, `${list.length} 条`),
+                ),
+                list.slice(0, 5).map((entry) =>
                   h(
-                    'p',
-                    { className: 'mt-sub' },
-                    bank.archivedAt ? '已归档（只读）' : bank.writers?.length ? `可写：${bank.writers.join('、')}` : '只有队长可写',
+                    'div',
+                    { key: entry.id, className: 'mt-line' },
+                    h('span', { className: 'mt-line-tx' }, entry.body),
+                    h(
+                      'span',
+                      { className: 'mt-line-meta' },
+                      `${entry.actorKind === 'member' ? '成员' : '队长'} · ${timeOf(entry.createdAt)}`,
+                    ),
                   ),
                 ),
-              ),
-            ),
-        h('div', { className: 'mt-layer', style: { marginTop: '18px' } }, h('b', null, '经验'), h('span', null, `${entries.length} 条`), h('i')),
-        entries.length === 0
-          ? h('div', { className: 'mt-empty' }, '还没有经验条目。成员可以用 myteam_memory_note 写一条。')
-          : entries.slice(0, 40).map((entry) =>
-              h(
-                'div',
-                { key: entry.id, className: 'mt-row', style: { display: 'block' } },
-                h('p', { style: { margin: '0 0 6px', whiteSpace: 'pre-wrap', lineHeight: 1.6 } }, entry.body),
                 h(
                   'div',
-                  { className: 'mt-sub' },
-                  h('span', null, timeOf(entry.createdAt)),
-                  h('i'),
-                  h('span', null, entry.actorKind === 'member' ? '成员' : '队长'),
-                  entry.source ? h('i') : null,
-                  entry.source ? h('span', null, `来源 ${entry.source}`) : null,
+                  { className: 'mt-bank-f' },
+                  bank.archivedAt
+                    ? '已归档：仍可读，不再接受新记忆'
+                    : bank.writers?.length
+                      ? `可写：${bank.writers.join('、')}`
+                      : '只有队长可写',
                 ),
-              ),
-            ),
+              )
+            }),
       )
     }
 
