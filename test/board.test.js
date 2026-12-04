@@ -130,3 +130,12 @@ test('the board is a pure view: same projection, same board, twice', () => {
   const second = buildBoard(/** @type {any} */ (projection).value)
   assert.deepEqual(first, second)
 })
+test('the board carries what the task detail view needs', () => {
+  const board = boardOf(taskToDone('t1', 100))
+  const task = board.tasks.find((item) => item.id === 't1')
+  assert.deepEqual(task.acceptance, ['能跑'])
+  assert.equal(task.attempts.length, 1)
+  assert.equal(task.evidence.length, 1)
+  assert.equal(task.evidence[0].taskId, 't1')
+  assert.equal(task.verdicts[0].outcome, 'pass')
+})

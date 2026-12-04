@@ -165,6 +165,9 @@ window.__ModuleLoader__.load({
 .mt-cap-more{font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));cursor:help}
 .mt-foot{display:flex;gap:8px;align-items:center;margin-top:2px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font-family:var(--dsh-font-code,ui-monospace,monospace)}
 .mt-foot .mt-go{margin-left:auto;font-family:var(--dsh-font,inherit)}
+.mt-ac{display:flex;gap:8px;align-items:flex-start;padding:4px 0;font-size:13px;line-height:1.5}
+.mt-ac .mt-dot{margin-top:6px}
+.mt-muted-sm{font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
 .mt-back{display:inline-flex;align-items:center;gap:4px;margin-bottom:10px;padding:4px 8px;min-height:24px;border:0;background:none;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font:inherit;font-size:12px;cursor:pointer}
 .mt-dl{display:grid;grid-template-columns:96px 1fr;gap:6px 12px;font-size:13px}
 .mt-btn{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 12px;font:inherit;font-size:12px;border-radius:6px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));background:none;color:inherit;cursor:pointer}
@@ -443,7 +446,130 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Tasks({ snapshot }) {
+function TaskDetail({ task, members, onBack }) {
+      const attempts = task.attempts ?? []
+      const evidence = task.evidence ?? []
+      const verdicts = task.verdicts ?? []
+      const byAttempt = new Map()
+      for (const item of evidence) {
+        const key = item.attemptId ?? '（无 attempt）'
+        if (!byAttempt.has(key)) byAttempt.set(key, [])
+        byAttempt.get(key).push(item)
+      }
+      const memberName = new Map((members ?? []).map((member) => [member.id, member.instanceName || member.roleId]))
+      const who = task.assignee ? memberName.get(task.assignee) ?? task.assignee : '未指派'
+
+      return h(
+        'div',
+        null,
+        h('button', { type: 'button', className: 'mt-back', onClick: onBack }, '‹ 返回任务'),
+        h(
+          'div',
+          { className: 'mt-mem-hd' },
+          h(
+            'div',
+            null,
+            h(
+              'h2',
+              { className: 'mt-h2' },
+              task.title ?? task.id,
+              h('span', { className: 'mt-tag' }, STATUS_ZH[task.status] ?? task.status),
+              task.priority !== null && task.priority !== undefined ? h('span', { className: 'mt-tag' }, `P${task.priority}`) : null,
+            ),
+            h(
+              'p',
+              { className: 'mt-mem-sub' },
+              h('span', { className: 'mt-mono' }, task.id),
+              h('i', { className: 'mt-sep' }),
+              h('span', null, task.zone ? `zone ${task.zone}` : '（无 zone）'),
+              h('i', { className: 'mt-sep' }),
+              h('span', null, `负责人 ${who}`),
+              h('i', { className: 'mt-sep' }),
+              h('span', null, `${attempts.length} 次尝试`),
+            ),
+          ),
+        ),
+        h('div', { className: 'mt-layer' }, h('b', null, '验收标准'), h('span', null, `${(task.acceptance ?? []).length} 条`), h('i')),
+        h(
+          'div',
+          { className: 'mt-card' },
+          (task.acceptance ?? []).length === 0
+            ? h('span', { className: 'mt-muted-sm' }, '（没有验收标准——不应该出现：创建时至少要求一条）')
+            : (task.acceptance ?? []).map((item, index) =>
+                h('div', { key: index, className: 'mt-ac' }, h('span', { className: 'mt-dot idle' }), h('span', null, item)),
+              ),
+        ),
+        h('div', { className: 'mt-layer' }, h('b', null, '验证证据'), h('span', null, `${evidence.length} 条`), h('i')),
+        evidence.length === 0
+          ? h('div', { className: 'mt-empty' }, '还没有证据。没有证据的任务不能被完成。')
+          : [...byAttempt.entries()].map(([attemptId, list]) =>
+              h(
+                'div',
+                { key: attemptId, className: 'mt-card', style: { marginTop: 8 } },
+                h('div', { className: 'mt-mono', style: { marginBottom: 4 } }, attemptId),
+                list.map((item) =>
+                  h(
+                    'div',
+                    { key: item.id, className: 'mt-line' },
+                    h('span', { className: 'mt-line-tx', style: { whiteSpace: 'normal', overflow: 'visible' } }, `${item.kind ?? 'note'} · ${item.summary ?? ''}`),
+                    h('span', { className: 'mt-line-meta' }, item.id),
+                  ),
+                ),
+              ),
+            ),
+        h('div', { className: 'mt-layer' }, h('b', null, '尝试'), h('span', null, `${attempts.length} 次`), h('i')),
+        attempts.length === 0
+          ? h('div', { className: 'mt-empty' }, '还没有尝试。')
+          : h(
+              'div',
+              { className: 'mt-card' },
+              attempts.map((attempt) =>
+                h(
+                  'div',
+                  { key: attempt.id, className: 'mt-line' },
+                  h('span', { className: 'mt-line-tx' }, `${attempt.id} · 第 ${attempt.generation ?? '—'} 代`),
+                  h('span', { className: 'mt-line-meta' }, attempt.outcome ?? '在跑'),
+                ),
+              ),
+            ),
+        verdicts.length > 0
+          ? h(
+              'div',
+              null,
+              h('div', { className: 'mt-layer' }, h('b', null, '裁决'), h('span', null, `${verdicts.length} 条`), h('i')),
+              h(
+                'div',
+                { className: 'mt-card' },
+                verdicts.map((verdict, index) =>
+                  h(
+                    'div',
+                    { key: index, className: 'mt-line' },
+                    h('span', { className: 'mt-line-tx' }, verdict.note || '（没有说明）'),
+                    h('span', { className: 'mt-line-meta' }, verdict.outcome ?? '—'),
+                  ),
+                ),
+              ),
+            )
+          : null,
+        h('div', { className: 'mt-layer' }, h('b', null, '依赖'), h('span', null, `${(task.deps ?? []).length} 个`), h('i')),
+        (task.deps ?? []).length === 0
+          ? h('div', { className: 'mt-muted-sm' }, '没有依赖（可以直接开工）')
+          : h(
+              'div',
+              { className: 'mt-card' },
+              (task.deps ?? []).map((dep) =>
+                h(
+                  'div',
+                  { key: dep, className: 'mt-line' },
+                  h('span', { className: 'mt-line-tx' }, dep),
+                  h('span', { className: 'mt-line-meta' }, shortId(dep)),
+                ),
+              ),
+            ),
+      )
+    }
+
+    function Tasks({ snapshot, onOpen }) {
       const board = snapshot.board ?? { columns: {}, tasks: [] }
       const byId = new Map((board.tasks ?? []).map((task) => [task.id ?? task.taskId, task]))
       const memberName = new Map((snapshot.members ?? []).map((m) => [m.id, m.instanceName || m.roleId]))
@@ -481,8 +607,8 @@ window.__ModuleLoader__.load({
                     const who = task.assignee ? memberName.get(task.assignee) : null
                     const waiting = task.waitingFor ?? []
                     return h(
-                      'div',
-                      { key: id, className: 'mt-task' },
+                      'button',
+                      { key: id, type: 'button', className: 'mt-task', onClick: () => onOpen(id), style: { textAlign: 'left', width: '100%', font: 'inherit', color: 'inherit', cursor: 'pointer' } },
                       h(
                         'div',
                         { className: 'mt-task-h' },
@@ -1102,6 +1228,7 @@ function Memory({ snapshot }) {
       const [openMemberId, setOpenMemberId] = useState(null)
       const [openRunId, setOpenRunId] = useState(null)
       const [openKnowledgeId, setOpenKnowledgeId] = useState(null)
+      const [openTaskId, setOpenTaskId] = useState(null)
       // 批准是**人类动作**：二次确认 + 走会话命令（`/myteam_run_start`），不走工具。
       const [confirmingRunId, setConfirmingRunId] = useState(null)
       const [approving, setApproving] = useState(false)
@@ -1152,13 +1279,17 @@ function Memory({ snapshot }) {
       const openTeam = openMember ? snapshot?.teams?.find((team) => team.id === openMember.teamId) ?? null : null
       const openRun = snapshot?.runs?.find((run) => run.id === openRunId) ?? null
       const openKnowledge = snapshot?.knowledge?.find((entry) => entry.id === openKnowledgeId) ?? null
+      const openTask = snapshot?.board?.tasks?.find((task) => task.id === openTaskId) ?? null
 
       const body = (() => {
         if (status === 'loading') return h('div', { className: 'mt-empty' }, '正在读取…')
         if (status === 'needs-session' || status === 'error') {
           return h('div', { className: 'mt-err' }, error)
         }
-        if (view === 'tasks') return h(Tasks, { snapshot })
+        if (view === 'tasks') {
+          if (openTask) return h(TaskDetail, { task: openTask, members: snapshot?.members ?? [], onBack: () => setOpenTaskId(null) })
+          return h(Tasks, { snapshot, onOpen: setOpenTaskId })
+        }
         if (view === 'runs') {
           if (openRun) {
           return h(RunDetail, {

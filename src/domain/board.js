@@ -44,6 +44,17 @@ export function buildBoard(projection) {
   const ready = new Set(readyTasks(nodes))
   const waiting = new Map(blockedTasks(nodes).map((entry) => [entry.id, entry.waitingFor]))
 
+  // 详情页要的东西一次带全：验收标准、尝试、裁决、证据（证据是独立实体）。
+  const evidence = listOf(projection, 'evidence')
+    .filter((record) => record.state === ENTITY_STATE.OK)
+    .map((record) => ({
+      id: record.id,
+      taskId: record.data?.taskId ?? null,
+      attemptId: record.data?.attemptId ?? null,
+      kind: record.data?.kind ?? null,
+      summary: record.data?.summary ?? null,
+    }))
+
   const tasks = readable.map((record) => ({
     id: record.id,
     title: record.data.title,
@@ -55,6 +66,23 @@ export function buildBoard(projection) {
     zone: record.data.zone ?? null,
     deps: [...(record.data.deps ?? [])],
     revision: record.revision,
+    priority: record.data.priority ?? null,
+    acceptance: [...(record.data.acceptance ?? [])],
+    attempts: (record.data.attempts ?? []).map((attempt) => ({
+      id: attempt.id,
+      generation: attempt.generation ?? null,
+      sessionId: attempt.sessionId ?? null,
+      startedAt: attempt.startedAt ?? null,
+      endedAt: attempt.endedAt ?? null,
+      outcome: attempt.outcome ?? null,
+    })),
+    verdicts: (record.data.verdicts ?? []).slice(-3).map((verdict) => ({
+      attemptId: verdict.attemptId ?? null,
+      outcome: verdict.outcome ?? null,
+      note: verdict.note ?? null,
+    })),
+    evidence: evidence.filter((entry) => entry.taskId === record.id),
+    createdAt: record.data.createdAt ?? null,
   }))
 
   /** @type {Record<string, string[]>} */

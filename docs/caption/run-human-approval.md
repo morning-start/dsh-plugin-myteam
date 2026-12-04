@@ -402,3 +402,34 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 
 注意：Q4 的**暂停命令/工具还没实现**（`member.paused` 事件类型存在，但没有工具会写它）——
 这条决定的是"实现暂停时该怎么做"，不是"暂停已经能用"。
+### 3.7 补历史 tag（2026-12-04）
+
+仓库此前**一个 tag 都没有**，120 个提交只能靠消息认。现在按批次/里程碑补了 14 个 annotated tag：
+
+| tag | 提交 | 里程碑 |
+|---|---|---|
+| `b1` | `910d344` | 写完整性原语、确定性顺序、依赖图、事件存储 |
+| `b2` | `a1b6346` | 角色可复用定义 + 投影 fold |
+| `b3` | `e7fe05b` | 建队、聘任、写集互斥（含分身） |
+| `b4` | `306530d` | 任务、依赖、防环、派生看板 |
+| `b5` | `e05fb14` | 分配、命令队列、drain、裁决、完成、事后越界核对 |
+| `b6` | `74039e5` | 写文件守卫 |
+| `b7` | `62858cd` | 真会话三个适配器 |
+| `b8` | `df97c97` | 主体解析、工具、面板快照、客户端、成员卡 |
+| `m1-approval` | `08caa4f` | 人类批准 run.started |
+| `m2-preset` | `2af8c8c` | 安装形态切到「MyTeam 团队」预设 |
+| `m3-member-delivery` | `560485a` | 成员投递 + 角色注入 + 真打断 |
+| `m4-memory` | `01297e2` | Memory / Effect 适配器 + hindsight 闭环 |
+| `m5-panel-visual` | `a91d02a` | 面板六页对齐设计稿 |
+| `v0.1.0` | `a91d02a` | 可用的一圈 |
+
+**没推远端**：只在本地打了 tag；要发布时 `git push --tags` 即可（发布流程见 AGENTS §6.1）。
+
+### 3.8 任务详情页（2026-12-04）
+
+- 看板卡片现在可点，进入任务详情：标题 / 状态 / 优先级、元信息（id、zone、负责人、尝试次数）、
+  **验收标准**、**验证证据**（按 attempt 分组，正文换行不省略）、**尝试**（代数与结果）、**裁决**、**依赖**。
+- 数据侧：`buildBoard` 一次带全 `priority / acceptance / attempts / verdicts / evidence`——
+  证据是独立实体，按 `taskId` 归到任务下。面板不用为此再发一次查询。
+- 真机：`task-4-fc355e6a` 详情显示 2 条证据、1 次尝试（submitted）、1 条裁决（pass）。
+- 截图 `docs/caption/task-detail-2026-12-04.png`；单测 `the board carries what the task detail view needs`。
