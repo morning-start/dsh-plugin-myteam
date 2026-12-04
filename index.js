@@ -96,6 +96,7 @@ export async function apply(ctx, config) {
     import('./src/domain/workflow.js'),
     import('./src/app/global-definition-save-command.js'),
     import('./src/app/global-copy-command.js'),
+    import('./src/app/member-log-command.js'),
     import('./src/adapters/memory-store.js'),
     import('./src/adapters/effect-receipts.js'),
   ])
@@ -605,6 +606,28 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     rootOf,
   })
   const archiveGlobalDefinition = createGlobalArchiveCommand({ repositories: { global: globalRepositories } })
+  const readMemberLog = createMemberLogCommand({
+    runtime: rt,
+    sessionsGet: (id) => {
+      try {
+        return ctx.sessions?.get?.(id) ?? null
+      } catch {
+        return null
+      }
+    },
+  })
+
+  // 成员（子代理）会话记录：只读，给面板看"它到底说了什么"。
+  ctx.effect(
+    () =>
+      ctx.commands.register({
+        name: 'myteam_member_log',
+        description: '读本项目某个成员（子代理）会话的最近事件，只读',
+        input: { hint: '{"sessionId":"session-2-xxxx","limit":40}' },
+        handler: async (invocation) => readMemberLog(invocation?.rawInput),
+      }),
+    'myteam/member-log',
+  )
 
   // 复制 / 下架：只动文件，不写事件。
   ctx.effect(
@@ -665,6 +688,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
       }),
     'myteam/project-update-command',
   )
+
 
   ctx.effect(
     () =>

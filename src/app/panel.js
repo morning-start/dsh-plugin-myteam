@@ -282,6 +282,7 @@ export function buildPanelSnapshot(projection, options = {}) {
       patterns: [...(record.data.writeSet?.patterns ?? [])],
       parentId: record.data.parentId ?? null,
       hasSession: Boolean(record.data.sessionRef),
+      sessionId: record.data.sessionRef?.id ?? null,
       // 违规计数是**提示**：真正的判据是完成时的事后核（F16）
       violations: record.data.violations ?? 0,
       // 卡片要的几项（全部来自已有事实，没有一样是估的）

@@ -3257,17 +3257,63 @@ function Memory({ snapshot }) {
     }
 
     /** 成员详情：卡片上被 `…` 收起来的，这里全给。 */
-function MemberDetail({ member, teamName, onBack }) {
+function MemberDetail({ member, teamName, onBack, onLoadLog }) {
       const role = member.role
       const list = (items) => (items.length === 0 ? '未声明' : items.join('、'))
       const name = member.instanceName || member.roleId
+      const [log, setLog] = useState(null)
+      const [logBusy, setLogBusy] = useState(false)
+      const [logOpen, setLogOpen] = useState(false)
+      const openLog = async () => {
+        setLogOpen(true)
+        if (log !== null || typeof onLoadLog !== 'function' || !member.sessionId) return
+        setLogBusy(true)
+        try {
+          setLog(await onLoadLog(member.sessionId))
+        } finally {
+          setLogBusy(false)
+        }
+      }
       const kv = (label, value) =>
         [h('span', { key: `${label}-k`, className: 'mt-k' }, label), h('span', { key: `${label}-v`, className: 'mt-v', title: String(value) }, value)]
 
       return h(
         'div',
         null,
-        h('button', { type: 'button', className: 'mt-back', onClick: onBack }, '‹ 返回名册'),
+        h(
+          'div',
+          { className: 'mt-actions', style: { marginBottom: 6 } },
+          h('button', { type: 'button', className: 'mt-back', onClick: onBack }, '‹ 返回名册'),
+          h('span', { className: 'mt-grow' }),
+          member.sessionId
+            ? h('button', { type: 'button', className: 'mt-btn', onClick: openLog }, logOpen ? '收起记录' : '看子代理记录')
+            : h('span', { className: 'mt-muted-sm' }, '没有会话（未 spawn）'),
+        ),
+        logOpen
+          ? h(
+              'div',
+              { className: 'mt-team', style: { marginTop: 8 } },
+              h(
+                'div',
+                { className: 'mt-team-h' },
+                h('b', null, '子代理会话记录'),
+                h('span', { className: 'mt-tag mt-mono' }, member.sessionId ?? ''),
+                h('span', { className: 'mt-grow' }),
+                h('span', { className: 'mt-muted-sm' }, '只读；最近 40 条事件'),
+              ),
+              logBusy
+                ? h('p', { className: 'mt-muted-sm' }, '正在读…')
+                : log && log.error
+                  ? h('p', { className: 'mt-muted-sm' }, `读不到：${log.error}`)
+                  : log && log.lines && log.lines.length > 0
+                    ? h(
+                        'pre',
+                        { className: 'mt-pre', style: { maxHeight: 360, overflow: 'auto', whiteSpace: 'pre-wrap' } },
+                        log.lines.join('\n'),
+                      )
+                    : h('p', { className: 'mt-muted-sm' }, log?.text ?? '没有记录'),
+            )
+          : null,
         h(
           'div',
           { className: 'mt-mem-hd' },
@@ -3538,6 +3584,30 @@ function MemberDetail({ member, teamName, onBack }) {
         [ctx, activeSessionId, refresh],
       )
 
+      const runMemberLog = useCallback(
+        async (sessionId) => {
+          const remote = ctx?.remote?.commands
+          if (!remote || typeof remote.execute !== 'function') return { error: '客户端没有拿到 ctx.remote.commands' }
+          try {
+            const execution = await remote.execute(
+              activeSessionId,
+              `/myteam_member_log ${JSON.stringify({ sessionId })}`,
+              [],
+              new AbortController().signal,
+            )
+            const unwrapped = execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
+            const result = unwrapped?.result
+            if (!result) return { error: '宿主没有返回结果' }
+            if (result.kind === 'error') return { error: result.text ?? '读取失败' }
+            const lines = String(result.text ?? '').split('\n').slice(1)
+            return { text: result.text ?? '', lines: lines.length > 0 ? lines : [result.text ?? ''] }
+          } catch (cause) {
+            return { error: cause instanceof Error ? cause.message : String(cause) }
+          }
+        },
+        [ctx, activeSessionId],
+      )
+
       const runGlobalAction = useCallback(
         async (command, payload) => {
           const line =
@@ -3717,6 +3787,7 @@ function MemberDetail({ member, teamName, onBack }) {
             return h(MemberDetail, {
               member: openMember,
               teamName: openTeam?.name ?? openTeam?.id ?? null,
+              onLoadLog: runMemberLog,
               onBack: () => setOpenMemberId(null),
             })
           }
