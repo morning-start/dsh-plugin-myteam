@@ -41,6 +41,7 @@ window.__ModuleLoader__.load({
 
     const NAV = [
       { id: 'overview', label: '概览', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z' },
+      { id: 'approval', label: '待确认', icon: 'M12 3l9 16H3zM12 9v4M12 16v.5' },
       { id: 'tasks', label: '任务', icon: 'M3 4h5v16H3zM10 4h5v11h-5zM17 4h4v7h-4z' },
       { id: 'team', label: '团队', icon: 'M9 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5M17 14a6 6 0 0 1 4 6' },
       { id: 'runs', label: '运行', icon: 'M4 7h12a3 3 0 0 1 3 3v7M7 4l-3 3 3 3M20 17l-3 3-3-3' },
@@ -1112,7 +1113,116 @@ function Team({ snapshot, onOpen }) {
      * 数据不在投影里：`/myteam_panel` 的快照带 `memory` 段（现读存储）。读不到时写字，
      * 不显示成"没有记忆"——那正是这套设计反复避免的假象。
      */
-    function Audit({ snapshot }) {
+    function Approval({ snapshot, confirmingId, busy, error, onAsk, onApprove, onCancel, onOpenRun }) {
+      const planned = (snapshot.runs ?? []).filter((run) => run.status === 'planned')
+      const proposed = (snapshot.knowledge ?? []).filter((entry) => entry.status === 'proposed')
+      const pending = (snapshot.commands ?? []).filter((command) => command.view === 'pending')
+      const total = planned.length + proposed.length + pending.length
+
+      if (total === 0) {
+        return h('div', { className: 'mt-empty' }, '没有等你确认的事。计划、知识提案、成员命令都会在这里出现。')
+      }
+
+      return h(
+        'div',
+        null,
+        h(
+          'p',
+          { className: 'mt-mem-sub' },
+          h('span', null, `计划待批准 ${planned.length}`),
+          h('i', { className: 'mt-sep' }),
+          h('span', null, `知识提案 ${proposed.length}`),
+          h('i', { className: 'mt-sep' }),
+          h('span', null, `待处理命令 ${pending.length}`),
+        ),
+        error ? h('div', { className: 'mt-action-err', style: { marginTop: 10 } }, error) : null,
+        planned.length > 0
+          ? h(
+              'div',
+              null,
+              h('div', { className: 'mt-layer' }, h('b', null, '计划批准'), h('span', null, '只有人能点'), h('i')),
+              planned.map((run) =>
+                h(
+                  'div',
+                  { key: run.id, className: 'mt-card', style: { marginTop: 8 } },
+                  h(
+                    'div',
+                    { className: 'mt-team-h' },
+                    h('span', { className: 'mt-dot gate' }),
+                    h('b', { className: 'mt-mono' }, run.id),
+                    h('span', { className: 'mt-tag' }, '计划中'),
+                    h('span', { className: 'mt-grow' }),
+                    h('button', { type: 'button', className: 'mt-btn', onClick: () => onOpenRun(run.id) }, '看详情'),
+                  ),
+                  h('div', { className: 'mt-task-m', style: { marginTop: 6 } }, run.workflowId),
+                  h('div', { className: 'mt-muted-sm', style: { marginTop: 4 } }, run.completionCondition || '（未写完成条件）'),
+                  h(
+                    'div',
+                    { className: 'mt-actions', style: { marginTop: 8 } },
+                    confirmingId === run.id
+                      ? [
+                          h(
+                            'button',
+                            { key: 'yes', type: 'button', className: 'mt-btn primary', disabled: busy, onClick: () => onApprove(run.id) },
+                            busy ? '批准中…' : '确认批准',
+                          ),
+                          h('button', { key: 'no', type: 'button', className: 'mt-btn', onClick: onCancel }, '取消'),
+                        ]
+                      : h(
+                          'button',
+                          { key: 'ask', type: 'button', className: 'mt-btn primary', onClick: () => onAsk(run.id) },
+                          '批准并开跑',
+                        ),
+                  ),
+                ),
+              ),
+            )
+          : null,
+        proposed.length > 0
+          ? h(
+              'div',
+              null,
+              h('div', { className: 'mt-layer' }, h('b', null, '知识提案'), h('span', null, '采纳由队长决定'), h('i')),
+              proposed.map((entry) =>
+                h(
+                  'div',
+                  { key: entry.id, className: 'mt-card', style: { marginTop: 8 } },
+                  h(
+                    'div',
+                    { className: 'mt-team-h' },
+                    h('span', { className: 'mt-dot idle' }),
+                    h('b', null, entry.title),
+                    h('span', { className: 'mt-tag' }, '待采纳'),
+                    h('span', { className: 'mt-team-n' }, `${(entry.evidenceIds ?? []).length} 条证据`),
+                  ),
+                  h('div', { className: 'mt-muted-sm', style: { marginTop: 4 } }, entry.body),
+                ),
+              ),
+            )
+          : null,
+        pending.length > 0
+          ? h(
+              'div',
+              null,
+              h('div', { className: 'mt-layer' }, h('b', null, '待处理命令'), h('span', null, '队长 drain 之后才生效'), h('i')),
+              h(
+                'div',
+                { className: 'mt-card', style: { marginTop: 8 } },
+                pending.map((command) =>
+                  h(
+                    'div',
+                    { key: command.id, className: 'mt-line' },
+                    h('span', { className: 'mt-line-tx' }, `${command.kind} · ${command.taskId}`),
+                    h('span', { className: 'mt-line-meta' }, command.fromMemberId ?? ''),
+                  ),
+                ),
+              ),
+            )
+          : null,
+      )
+    }
+
+function Audit({ snapshot }) {
       const audit = snapshot.audit
       if (!audit) {
         return h('div', { className: 'mt-empty' }, snapshot.auditError ? `审计读不到：${snapshot.auditError}` : '没有审计数据。')
@@ -1458,6 +1568,21 @@ function MemberDetail({ member, teamName, onBack }) {
         if (status === 'loading') return h('div', { className: 'mt-empty' }, '正在读取…')
         if (status === 'needs-session' || status === 'error') {
           return h('div', { className: 'mt-err' }, error)
+        }
+        if (view === 'approval') {
+          return h(Approval, {
+            snapshot,
+            confirmingId: confirmingRunId,
+            busy: approving,
+            error: approveError,
+            onAsk: setConfirmingRunId,
+            onApprove: approveRun,
+            onCancel: () => setConfirmingRunId(null),
+            onOpenRun: (id) => {
+              setOpenRunId(id)
+              setView('runs')
+            },
+          })
         }
         if (view === 'tasks') {
           if (openTask) return h(TaskDetail, { task: openTask, members: snapshot?.members ?? [], onBack: () => setOpenTaskId(null) })

@@ -457,3 +457,14 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 序号按位置给（事件记录不保证带 `seq`，存储只保证顺序），所以面板上看到的是 1..N 的连续编号。
 - 真机：能清楚看到 `run.started` 的 actor 是 **human**，其余是 captain / member。
 - 截图 `docs/caption/audit-page-2026-12-04.png`；单测：运行时 `recentEvents`、快照 `audit` 与 `auditError`。
+
+### 3.12 待确认页（2026-12-04）
+
+- 新标签「待确认」：把三种「等人（或队长）动手」的事集中起来——
+  **计划批准**（`planned` 的 Run，可就地两步确认后调用 `/myteam_run_start`）、
+  **知识提案**（`proposed`，只读，注明「采纳由队长决定」）、**待处理命令**（队长 drain 之后才生效）。
+- 数量为 0 时整页写「没有等你确认的事」，不摆空分区。
+- 真机：`run-1-63c389ca` 从「计划中」两步确认后变成运行中，`rev` 从 30 到 31；
+  审计页随后出现 `#31 run.started · human`——批准动作确实是**人**写的。
+- 截图：`docs/caption/approval-page-2026-12-04.png`（确认态）、
+  `docs/caption/audit-after-approval-2026-12-04.png`（审计里的 human 记录）。
