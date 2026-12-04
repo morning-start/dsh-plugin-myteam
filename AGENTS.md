@@ -285,6 +285,10 @@ settle 走 `requested → accepted → completed / failed`，非法边拒。`pay
 `myteam_appoint` 指令（聘成员自动带当前 teamId）。和新建任务一样只给指令，不替模型调工具。
 真机把生成的聘成员指令发给队长，得到 `member-2-fae827bc` + `session-1-7e87d4ca`。
 
+**定义页**（2026-12-04）：左侧栏「定义」展示 `project.json` 的 zone 映射与 `roles/*.json` 的
+人设 / 工具面 / 写集 / 内容 hash，全读文件（D18）。快照新增 `roles` 数组与 `project.zones`。
+坑：`index.js` 里重复写 `zones` 键，后者覆盖前者，页面显示"没有读到 zones"——只留完整映射才对。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

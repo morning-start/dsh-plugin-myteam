@@ -259,6 +259,7 @@ export function buildPanelSnapshot(projection, options = {}) {
       (options.memory?.entries ?? []).length,
       options.audit?.[options.audit.length - 1]?.seq ?? 0,
       unavailable.length,
+      roles ? roles.size : 0,
     ].join('|'),
     degraded: unavailable.length > 0,
     unavailable,
@@ -272,6 +273,22 @@ export function buildPanelSnapshot(projection, options = {}) {
     audit: options.audit ?? null,
     auditError: options.auditError ?? null,
     project: options.project ?? null,
+    // 定义页：角色清单（id / 人设 / 工具面 / 写集 / 内容 hash）。
+    // 和成员卡同一个来源——读不到就是空数组，面板写"没有读到定义"，不编。
+    roles: roles
+      ? [...roles.entries()]
+          .map(([id, role]) => ({
+            id,
+            name: role?.profile?.name ?? null,
+            purpose: role?.profile?.purpose ?? null,
+            allow: [...(role?.capability?.toolPolicy?.allow ?? [])],
+            deny: [...(role?.capability?.toolPolicy?.deny ?? [])],
+            writeZones: [...(role?.capability?.writeZones ?? [])],
+            scope: role?.scope ?? null,
+            hash: role?.meta?.contentHash ?? null,
+          }))
+          .sort((a, b) => (a.id < b.id ? -1 : 1))
+      : [],
     totals: {
       teams: teams.length,
       members: members.length,

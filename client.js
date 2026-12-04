@@ -47,6 +47,7 @@ window.__ModuleLoader__.load({
       { id: 'runs', label: '运行', icon: 'M4 7h12a3 3 0 0 1 3 3v7M7 4l-3 3 3 3M20 17l-3 3-3-3' },
       { id: 'knowledge', label: '知识', icon: 'M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h6' },
       { id: 'memory', label: '记忆', icon: 'M12 3a7 7 0 0 0-7 7c0 3 2 5 4 6v3h6v-3c2-1 4-3 4-6a7 7 0 0 0-7-7z' },
+      { id: 'defs', label: '定义', icon: 'M4 5h16M4 12h10M4 19h7' },
       { id: 'audit', label: '审计', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2' },
     ]
 
@@ -160,6 +161,9 @@ window.__ModuleLoader__.load({
 .mt-lane-who{display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid var(--mt-line-soft,var(--dsh-line,#e5e7eb))}
 .mt-lane-cell{min-height:52px;min-width:0;padding:4px;border-bottom:1px solid var(--mt-line-soft,var(--dsh-line,#e5e7eb))}
 .mt-lane-cell .mt-task{font-size:12px;min-width:0}
+.mt-def-zone{display:flex;align-items:center;gap:8px;margin-top:6px;min-width:0}
+.mt-def-zone .mt-muted-sm{overflow-wrap:anywhere}
+.mt-def-roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
 .mt-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 14px;margin-top:12px}
 .mt-field{display:flex;flex-direction:column;gap:5px;min-width:0}
 .mt-field-k{font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
@@ -1771,6 +1775,94 @@ function Approval({ snapshot, confirmingId, busy, error, onAsk, onApprove, onCan
       )
     }
 
+function Definitions({ snapshot }) {
+      const project = snapshot.project
+      const roles = snapshot.roles ?? []
+      const zones = project?.zones?.zones ?? null
+      return h(
+        'div',
+        null,
+        h(Unavailable, { snapshot }),
+        h(
+          'p',
+          { className: 'mt-mem-sub' },
+          h('span', null, project?.initialized ? 'project.json 已读到' : '项目未初始化'),
+          h('i', { className: 'mt-sep' }),
+          h('span', null, `${roles.length} 个角色定义`),
+          h('span', { className: 'mt-grow' }),
+          h('span', { className: 'mt-muted-sm' }, '定义落文件、运行态落事件（D18）：这里读的全是文件，不是投影'),
+        ),
+        h(
+          'section',
+          { className: 'mt-team' },
+          h(
+            'div',
+            { className: 'mt-team-h' },
+            h('b', null, project?.name || project?.projectId || '项目'),
+            h('span', { className: 'mt-tag mt-mono' }, project?.initialized ? project.projectId ?? '—' : '未初始化'),
+          ),
+          zones
+            ? h(
+                'div',
+                { className: 'mt-team-meta' },
+                h('span', { className: 'mt-k' }, 'zone'),
+                h(
+                  'span',
+                  { className: 'mt-v' },
+                  `${Object.keys(zones).length} 个：${Object.keys(zones).join(' / ')}`,
+                ),
+                Object.entries(zones).map(([zone, globs]) =>
+                  h(
+                    'div',
+                    { key: zone, className: 'mt-def-zone' },
+                    h('span', { className: 'mt-tag' }, zone),
+                    h('span', { className: 'mt-mono mt-muted-sm' }, (globs ?? []).join('  ')),
+                  ),
+                ),
+              )
+            : h('div', { className: 'mt-empty', style: { marginTop: 10 } }, project?.reason ?? '没有读到 project.json 的 zones'),
+        ),
+        roles.length === 0
+          ? h('div', { className: 'mt-empty', style: { marginTop: 12 } }, 'roles/ 目录里还没有角色定义。')
+          : h(
+              'div',
+              { className: 'mt-def-roles' },
+              roles.map((role) =>
+                h(
+                  'section',
+                  { key: role.id, className: 'mt-team' },
+                  h(
+                    'div',
+                    { className: 'mt-team-h' },
+                    h('span', { className: 'mt-dot run' }),
+                    h('b', null, role.name || role.id),
+                    h('span', { className: 'mt-tag mt-mono' }, role.id),
+                    h('span', { className: 'mt-grow' }),
+                    h('span', { className: 'mt-muted-sm', title: role.hash ?? '' }, role.hash ? `hash ${String(role.hash).slice(0, 10)}` : 'hash 未读到'),
+                  ),
+                  h(
+                    'div',
+                    { className: 'mt-team-meta' },
+                    h('span', { className: 'mt-k' }, '职责'),
+                    h('span', { className: 'mt-v' }, role.purpose || '未声明'),
+                    h('span', { className: 'mt-k' }, '工具'),
+                    h(
+                      'span',
+                      { className: 'mt-v' },
+                      role.allow.length === 0 ? '未声明 allow' : `allow ${role.allow.join(', ')}`,
+                      role.deny.length > 0 ? ` · deny ${role.deny.join(', ')}` : '',
+                    ),
+                    h('span', { className: 'mt-k' }, '写集'),
+                    h('span', { className: 'mt-v' }, role.writeZones.length === 0 ? '未声明' : role.writeZones.join(' / ')),
+                    h('span', { className: 'mt-k' }, '作用域'),
+                    h('span', { className: 'mt-v' }, role.scope || '未声明'),
+                  ),
+                ),
+              ),
+            ),
+      )
+    }
+
 function Audit({ snapshot }) {
       const audit = snapshot.audit
       if (!audit) {
@@ -2235,6 +2327,9 @@ function MemberDetail({ member, teamName, onBack }) {
         }
         if (view === 'audit') {
           return h(Audit, { snapshot })
+        }
+        if (view === 'defs') {
+          return h(Definitions, { snapshot })
         }
         if (view === 'team') {
           if (openMember) {

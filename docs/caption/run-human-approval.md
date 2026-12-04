@@ -617,3 +617,15 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 真机把面板生成的聘成员指令原样发给队长：
   `成员已聘任：member-2-fae827bc（会话 session-1-7e87d4ca）`。
 - 截图 `docs/caption/team-appoint-form-2026-12-04.png`。
+
+### 3.26 定义页（2026-12-04）
+
+- 左侧栏多一个「定义」：读的全是**文件**（D18）——`project.json` 的 zone 映射、`roles/*.json` 的人设 / 工具面 /
+  写集 / 内容 hash。不拿投影里的东西冒充定义。
+- 快照新增 `roles`（id / 名称 / 职责 / allow / deny / 写集 / scope / hash）与 `project.zones`（完整映射）。
+- 踩到一个真坑：`index.js` 里原本就有 `zones: Object.keys(raw.zones?.zones ?? {})`，我又插了一行
+  `zones: raw.zones`——重复键后者覆盖前者，页面上看到的是「没有读到 zones」。
+  改成只留完整映射后，7 个 zone（frontend / docs / extra / logs / logs2 / smoke / hindsight）连 glob 一起显示。
+  这条说明**面板的"读不到"必须能看出是数据问题还是接错**，否则会误以为是项目没定义。
+- 定义页同时显示角色 `hash sha256:1c7…`——在岗成员用的是不是当初那个角色，可以从这里对。
+- 截图 `docs/caption/definitions-page-2026-12-04.png`。
