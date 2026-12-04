@@ -880,3 +880,16 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
      补上节点后才显示 `已复制到项目：…（version 1，副本要再发布一次才更新）`。
 - 单测 4 条。截图 `docs/caption/global-copy-2026-12-04.png`、`global-archive-2026-12-04.png`。
 - 盘点表 **38 已实现 / 0 可做未做 / 1 缺契约**（`g-overview`），外加 `g-publish` 的反向发布未做。
+
+### 3.45 项目 / 全局的作用域摆到明面上；g-overview 删除（2026-12-04）
+
+- 用户问："现在有没有看当前项目的能力？有没有看全局角色 / 蓝图 / 工作流的能力？两者必须分开；
+  有的话这一屏可以删。" 答案都是**有**，本轮把它们**指出来**：
+  - 「定义」页顶部加 `范围：当前项目` + **项目根**（快照 `project.root`，来自 `rootOf(session)`）；
+  - 「全局」页页签行加 `全局库` 标记，并显示 `<DSH_HOME>/myteam/global`。
+- 真机对照（同一块面板）：定义页 `范围：当前项目` + `…\tmp\sandboxes\dev\workspace`；
+  全局页 `全局库 | 角色 1 | 蓝图 0 | 工作流 1 | …\tmp\sandboxes\dev\home\myteam\global`。
+  两个根不同，数据来源不同（事件域 + 项目定义文件 vs 全局定义文件）。
+- **`g-overview` 删除**（用户决定）：它要的"跨项目总览"在只有当前会话根的前提下只能画假图；
+  当前项目与全局库两处视图已经覆盖它想回答的问题。盘点表 39 → 38 屏有效，**38 已实现 / 0 可做未做 / 0 缺契约**。
+- 截图 `docs/caption/scope-project-2026-12-04.png`、`docs/caption/scope-global-2026-12-04.png`。

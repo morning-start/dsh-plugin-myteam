@@ -427,12 +427,13 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
               project = raw
                 ? {
                     initialized: true,
+                    root,
                     projectId: raw.projectId ?? null,
                     name: raw.name ?? null,
                     zones: raw.zones ?? null,
                     schemaVersion: raw.schemaVersion ?? null,
                   }
-                : { initialized: false, reason: '工作区里还没有 project.json' }
+                : { initialized: false, root, reason: '工作区里还没有 project.json' }
             }
           } catch (cause) {
             const message = cause instanceof Error ? cause.message : String(cause)

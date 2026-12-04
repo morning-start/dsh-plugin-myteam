@@ -2398,6 +2398,7 @@ function GlobalLibrary(props) {
         h(
           'div',
           { className: 'mt-actions', style: { marginBottom: 10 } },
+          h('span', { className: 'mt-tag', style: { marginRight: 6 } }, '全局库'),
           tabButton('roles', '角色'),
           tabButton('blueprints', '蓝图'),
           tabButton('workflows', '工作流'),
@@ -2961,6 +2962,12 @@ function Definitions({ snapshot }) {
         'div',
         null,
         h(Unavailable, { snapshot }),
+        h(
+          'div',
+          { className: 'mt-actions', style: { marginBottom: 8 } },
+          h('span', { className: 'mt-tag' }, '范围：当前项目'),
+          h('span', { className: 'mt-muted-sm mt-mono' }, project?.root ?? '（没有工作目录）'),
+        ),
         h(
           'p',
           { className: 'mt-mem-sub' },
