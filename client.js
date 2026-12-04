@@ -119,6 +119,8 @@ window.__ModuleLoader__.load({
 .mt-line-tx{font-size:13px;line-height:1.55;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mt-line-meta{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));white-space:nowrap;flex:0 0 auto}
 .mt-bank-f{margin-top:8px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-progress{height:4px;border-radius:999px;background:var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));overflow:hidden;margin-top:8px}
+.mt-progress i{display:block;height:100%;border-radius:999px;background:var(--mt-run,var(--dsw-alias-state-ok-primary,#15803d))}
 .mt-team{border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:12px;padding:14px;margin-top:12px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
 .mt-team-h{display:flex;align-items:center;gap:8px;font-size:14px}
 .mt-team-n{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font-variant-numeric:tabular-nums}
@@ -500,9 +502,12 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Runs({ snapshot, onOpen }) {
+function Runs({ snapshot, onOpen }) {
       const runs = snapshot.runs ?? []
       const taskById = new Map((snapshot.board?.tasks ?? []).map((task) => [task.id ?? task.taskId, task]))
+      const running = runs.filter((run) => run.status === 'running').length
+      const planned = runs.filter((run) => run.status === 'planned').length
+
       return h(
         'div',
         null,
@@ -511,39 +516,58 @@ window.__ModuleLoader__.load({
           ? h('div', { className: 'mt-empty' }, '还没有 Run。让队长在会话里调用 myteam_run_create。')
           : h(
               'div',
-              { className: 'mt-runs' },
-              runs.map((run) => {
-                const mappedIds = [...new Set((run.taskMap ?? []).flatMap((entry) => entry.taskIds ?? []))]
-                const done = mappedIds.filter((id) => taskById.get(id)?.status === 'done').length
-                return h(
-                  'button',
-                  {
-                    key: run.id,
-                    type: 'button',
-                    className: 'mt-card mt-run',
-                    onClick: () => onOpen(run.id),
-                    style: { textAlign: 'left', width: '100%' },
-                  },
-                  h(
-                    'div',
-                    { className: 'mt-mcard-h' },
-                    h('span', { className: statusDot(run.status) }),
-                    h('span', { className: 'mt-nm' }, run.id),
-                    h('span', { className: 'mt-tag' }, RUN_STATUS_ZH[run.status] ?? run.status),
-                    h('span', { className: 'mt-grow' }),
-                    h('span', { className: 'mt-mono', style: { opacity: 0.7, maxWidth: '42%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, run.workflowId),
-                  ),
-                  h('p', { className: 'mt-purpose', title: run.completionCondition }, run.completionCondition || '（未写完成条件）'),
-                  h(
-                    'div',
-                    { className: 'mt-run-meta' },
-                    h('span', null, `定义 rev ${run.workflowRevision ?? '—'}`),
-                    h('span', null, `完成条件 rev ${run.completionRevision ?? '—'}`),
-                    h('span', null, `${done} / ${mappedIds.length} 完成`),
-                    h('span', null, `configRev ${run.configRev ?? '—'}`),
-                  ),
-                )
-              }),
+              null,
+              h(
+                'p',
+                { className: 'mt-mem-sub' },
+                h('span', null, `${runs.length} 个 Run`),
+                h('i', { className: 'mt-sep' }),
+                h('span', null, `${running} 个进行中`),
+                h('i', { className: 'mt-sep' }),
+                h('span', null, `${planned} 个待批准`),
+              ),
+              h(
+                'div',
+                { className: 'mt-runs', style: { marginTop: 12 } },
+                runs.map((run) => {
+                  const mappedIds = [...new Set((run.taskMap ?? []).flatMap((entry) => entry.taskIds ?? []))]
+                  const done = mappedIds.filter((id) => taskById.get(id)?.status === 'done').length
+                  const pct = mappedIds.length > 0 ? Math.round((done / mappedIds.length) * 100) : 0
+                  return h(
+                    'button',
+                    {
+                      key: run.id,
+                      type: 'button',
+                      className: 'mt-card mt-run',
+                      onClick: () => onOpen(run.id),
+                      style: { textAlign: 'left', width: '100%' },
+                    },
+                    h(
+                      'div',
+                      { className: 'mt-mcard-h' },
+                      h('span', { className: statusDot(run.status) }),
+                      h('span', { className: 'mt-nm' }, run.id),
+                      h('span', { className: 'mt-tag' }, RUN_STATUS_ZH[run.status] ?? run.status),
+                      h('span', { className: 'mt-grow' }),
+                      h(
+                        'span',
+                        { className: 'mt-mono', style: { opacity: 0.7, maxWidth: '42%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+                        run.workflowId,
+                      ),
+                    ),
+                    h('p', { className: 'mt-purpose', title: run.completionCondition }, run.completionCondition || '（未写完成条件）'),
+                    h('div', { className: 'mt-progress' }, h('i', { style: { width: `${pct}%` } })),
+                    h(
+                      'div',
+                      { className: 'mt-run-meta' },
+                      h('span', null, `${done} / ${mappedIds.length} 完成`),
+                      h('span', null, `定义 rev ${run.workflowRevision ?? '—'}`),
+                      h('span', null, `完成条件 rev ${run.completionRevision ?? '—'}`),
+                      h('span', null, `configRev ${run.configRev ?? '—'}`),
+                    ),
+                  )
+                }),
+              ),
             ),
       )
     }
