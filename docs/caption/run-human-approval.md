@@ -865,3 +865,18 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   摘要留空 → 拒绝；门禁写错 → `unknown gate`（校验在写之前，所以**没有落半截**）。
 - 单测 4 条。截图 `docs/caption/global-blueprint-edit-2026-12-04.png`、`global-workflow-edit-2026-12-04.png`。
 - 盘点表 **37 已实现 / 0 可做未做 / 2 缺契约**：`g-overview`、`g-publish` 的另一半。
+
+### 3.44 复制到项目 / 下架（g-publish 的一半，2026-12-04）
+
+- `/myteam_global_copy`（to: project / user）与 `/myteam_global_archive`：都只动文件，不写事件。
+- 复制到项目 → 写进项目根的 `blueprints/` / `workflows/` / `roles/`，`version 1`、`history []`；
+  角色 `scope` 改 project。副本要再发布一次才更新。
+- 下架只回填 `meta.archivedAt`，**不涨版本、不改 hash**；列表不显示，按 id 仍读得到。
+- 项目定义页**不**过滤归档角色：成员卡要靠它显示人设，藏起来只会多出"未读到"。
+- **真机踩的两个坑**：
+  1. `Cannot access 'rootOf' before initialization` —— 新命令的构造块被插到了 `rootOf` 声明之前；
+     把整块挪到 `rootOf` 之后才对（apply 阶段顺序就是这样，单测看不到）。
+  2. 「复制到项目」成功后**没有提示**：`actionMessage` 只接到了角色页签，蓝图 / 工作流页签漏了渲染节点。
+     补上节点后才显示 `已复制到项目：…（version 1，副本要再发布一次才更新）`。
+- 单测 4 条。截图 `docs/caption/global-copy-2026-12-04.png`、`global-archive-2026-12-04.png`。
+- 盘点表 **38 已实现 / 0 可做未做 / 1 缺契约**（`g-overview`），外加 `g-publish` 的反向发布未做。

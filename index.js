@@ -57,6 +57,7 @@ export async function apply(ctx, config) {
     { updateBlueprint, validateBlueprint, blueprintHashOf },
     { updateWorkflow, validateWorkflow, workflowHashOf },
     { createDefinitionSaveCommand },
+    { createGlobalCopyCommand, createGlobalArchiveCommand },
     { openMemoryStore },
     { openEffectReceipts },
   ] = await Promise.all([
@@ -86,6 +87,7 @@ export async function apply(ctx, config) {
     import('./src/domain/blueprint.js'),
     import('./src/domain/workflow.js'),
     import('./src/app/global-definition-save-command.js'),
+    import('./src/app/global-copy-command.js'),
     import('./src/adapters/memory-store.js'),
     import('./src/adapters/effect-receipts.js'),
   ])
@@ -150,6 +152,35 @@ export async function apply(ctx, config) {
     commandName: '/myteam_workflow_save',
   })
 
+  const projectRepositories = new Map()
+  const projectReposFor = (root) => {
+    if (!projectDefinitions.has(root)) projectDefinitions.set(root, createDefinitionStore(root))
+    const definitions = projectDefinitions.get(root)
+    if (!projectRepositories.has(root)) {
+      projectRepositories.set(root, {
+        role: runtimeRef.rolesFor(root),
+        blueprint: createDefinitionRepository({
+          definitions,
+          dir: 'blueprints',
+          validate: validateBlueprint,
+          hashOf: blueprintHashOf,
+          label: 'blueprint',
+        }),
+        workflow: createDefinitionRepository({
+          definitions,
+          dir: 'workflows',
+          validate: validateWorkflow,
+          hashOf: workflowHashOf,
+          label: 'workflow',
+        }),
+      })
+    }
+    return projectRepositories.get(root)
+  }
+  const projectDefinitions = new Map()
+  /** @type {any} */
+  let runtimeRef = null
+
   const runtime = await createRuntime({
     storageDomain: ctx.storageDomain,
     root,
@@ -157,6 +188,7 @@ export async function apply(ctx, config) {
     onWarn: (warning) => ctx.logger?.('myteam')?.warn?.(warning.message, warning),
   })
 
+  if (runtime.ok) runtimeRef = runtime.value
   if (!runtime.ok) {
     // 打开失败（比如另一个实例已占着这个域）→ 什么都不注册。
     // 空投影上的守卫会放行一切，装着比不装更容易让人误以为"有人在看"。
@@ -301,6 +333,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
               if (ids?.ok) {
                 for (const id of ids.value) {
                   const one = await repository.read(id)
+                  // 项目定义页**不**过滤归档角色：成员卡要靠它显示人设，藏起来只会多出一堆"未读到"
                   if (one?.ok) roles.set(id, one.value)
                 }
               }
@@ -318,7 +351,8 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
               if (ids?.ok) {
                 for (const id of ids.value) {
                   const one = await repository.read(id)
-                  if (one?.ok) globalRoles.set(id, one.value)
+                  // 下架的（meta.archivedAt）只从目录消失；按 id 仍读得到
+                  if (one?.ok && !one.value?.meta?.archivedAt) globalRoles.set(id, one.value)
                 }
               } else {
                 globalError = ids?.error?.message ?? '全局角色列表读取失败'
@@ -338,8 +372,11 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
             if (ids.ok) {
               for (const id of ids.value) {
                 const one = await globalBlueprints.read(id)
-                if (one.ok) globalBlueprintMap.set(id, one.value)
-                else globalBlueprintError = one.error?.message ?? 'blueprint read failed'
+                if (one.ok) {
+                  if (!one.value?.meta?.archivedAt) globalBlueprintMap.set(id, one.value)
+                } else {
+                  globalBlueprintError = one.error?.message ?? 'blueprint read failed'
+                }
               }
             } else {
               globalBlueprintError = ids.error?.message ?? 'blueprint list failed'
@@ -354,8 +391,11 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
             if (ids.ok) {
               for (const id of ids.value) {
                 const one = await globalWorkflows.read(id)
-                if (one.ok) globalWorkflowMap.set(id, one.value)
-                else globalWorkflowError = one.error?.message ?? 'workflow read failed'
+                if (one.ok) {
+                  if (!one.value?.meta?.archivedAt) globalWorkflowMap.set(id, one.value)
+                } else {
+                  globalWorkflowError = one.error?.message ?? 'workflow read failed'
+                }
               }
             } else {
               globalWorkflowError = ids.error?.message ?? 'workflow list failed'
@@ -468,6 +508,37 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
         handler: async (invocation) => updateGlobalRole(invocation?.rawInput),
       }),
     'myteam/global-role-update-command',
+  )
+
+  // 全局定义的"复制 / 下架"是文件动作（契约 06 §五-3）：不写事件，只动文件。
+  const globalRepositories = { role: rt.rolesFor(globalRoot), blueprint: globalBlueprints, workflow: globalWorkflows }
+  const copyGlobalDefinition = createGlobalCopyCommand({
+    repositories: { global: globalRepositories, projectFor: projectReposFor },
+    rootOf,
+  })
+  const archiveGlobalDefinition = createGlobalArchiveCommand({ repositories: { global: globalRepositories } })
+
+  // 复制 / 下架：只动文件，不写事件。
+  ctx.effect(
+    () =>
+      ctx.commands.register({
+        name: 'myteam_global_copy',
+        description: '把全局定义复制到项目（或复制成 user 版），不产生事件',
+        input: { hint: '{"kind":"blueprint","id":"settlement-trio","to":"project"}' },
+        handler: async (invocation) =>
+          copyGlobalDefinition(invocation?.rawInput, invocation?.agent?.id ?? invocation?.agentId ?? null),
+      }),
+    'myteam/global-copy-command',
+  )
+  ctx.effect(
+    () =>
+      ctx.commands.register({
+        name: 'myteam_global_archive',
+        description: '下架一个全局定义：只从目录消失，被引用处仍能按 id 读到',
+        input: { hint: '{"kind":"workflow","id":"old-flow"}' },
+        handler: async (invocation) => archiveGlobalDefinition(invocation?.rawInput),
+      }),
+    'myteam/global-archive-command',
   )
 
   // 人类建 / 改全局蓝图与工作流（契约 06 §六-2）：没变不写、变了涨版本留历史。

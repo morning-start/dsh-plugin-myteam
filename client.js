@@ -2353,6 +2353,31 @@ function Settings({ snapshot, onUpdate, message, busy, onMigrate, migrateMessage
       )
     }
 
+function definitionActions(kind, id, props) {
+      return [
+        h(
+          'button',
+          {
+            key: 'copy',
+            type: 'button',
+            className: 'mt-btn',
+            onClick: () => props.onGlobalAction('copy', { kind, id, to: 'project' }),
+          },
+          '复制到项目',
+        ),
+        h(
+          'button',
+          {
+            key: 'archive',
+            type: 'button',
+            className: 'mt-btn',
+            onClick: () => props.onGlobalAction('archive', { kind, id }),
+          },
+          '下架',
+        ),
+      ]
+    }
+
 function GlobalLibrary(props) {
       const [tab, setTab] = useState('roles')
       const global = props.snapshot.global
@@ -2380,14 +2405,14 @@ function GlobalLibrary(props) {
           h('span', { className: 'mt-muted-sm mt-mono' }, global?.root ?? ''),
         ),
         tab === 'roles'
-          ? h(GlobalRoles, props)
+          ? h(GlobalRoles, { ...props })
           : tab === 'blueprints'
-            ? h(BlueprintTab, { snapshot: props.snapshot, onSave: props.onSaveBlueprint, message: props.blueprintMessage, busy: props.definitionBusy })
-            : h(WorkflowTab, { snapshot: props.snapshot, onSave: props.onSaveWorkflow, message: props.workflowMessage, busy: props.definitionBusy }),
+            ? h(BlueprintTab, { snapshot: props.snapshot, onSave: props.onSaveBlueprint, message: props.blueprintMessage, busy: props.definitionBusy, onGlobalAction: props.onGlobalAction, actionMessage: props.actionMessage })
+            : h(WorkflowTab, { snapshot: props.snapshot, onSave: props.onSaveWorkflow, message: props.workflowMessage, busy: props.definitionBusy, onGlobalAction: props.onGlobalAction, actionMessage: props.actionMessage }),
       )
     }
 
-function BlueprintTab({ snapshot, onSave, message, busy }) {
+function BlueprintTab({ snapshot, onSave, message, busy, onGlobalAction, actionMessage }) {
       const global = snapshot.global
       const blueprints = global?.blueprints ?? []
       const workflowName = new Map((global?.workflows ?? []).map((item) => [item.id, item.name || item.id]))
@@ -2475,6 +2500,7 @@ function BlueprintTab({ snapshot, onSave, message, busy }) {
           h('span', { className: 'mt-muted-sm' }, `${blueprints.length} 张`),
         ),
         editing ? formNode : null,
+        actionMessage ? h('div', { className: 'mt-pre', style: { marginBottom: 10 } }, actionMessage) : null,
         global?.blueprintError
           ? h('div', { className: 'mt-action-err', style: { marginBottom: 10 } }, `读不到蓝图库：${global.blueprintError}`)
           : null,
@@ -2509,6 +2535,7 @@ function BlueprintTab({ snapshot, onSave, message, busy }) {
                     h('span', { className: 'mt-tag' }, blueprint.origin ?? 'user'),
                     blueprint.version ? h('span', { className: 'mt-tag' }, `v${blueprint.version}`) : null,
                     h('button', { type: 'button', className: 'mt-btn', onClick: () => openForm(blueprint) }, '编辑'),
+                    ...definitionActions('blueprint', blueprint.id, { onGlobalAction }),
                   ),
                   h('p', { className: 'mt-muted-sm', style: { marginTop: 6 } }, blueprint.purpose ?? '（没有写用途）'),
                   h(
@@ -2554,7 +2581,7 @@ function BlueprintTab({ snapshot, onSave, message, busy }) {
       )
     }
 
-function WorkflowTab({ snapshot, onSave, message, busy }) {
+function WorkflowTab({ snapshot, onSave, message, busy, onGlobalAction, actionMessage }) {
       const global = snapshot.global
       const workflows = global?.workflows ?? []
       const blueprintUse = new Map()
@@ -2646,6 +2673,7 @@ function WorkflowTab({ snapshot, onSave, message, busy }) {
           h('span', { className: 'mt-muted-sm' }, `${workflows.length} 个`),
         ),
         editing ? formNode : null,
+        actionMessage ? h('div', { className: 'mt-pre', style: { marginBottom: 10 } }, actionMessage) : null,
         global?.workflowError
           ? h('div', { className: 'mt-action-err', style: { marginBottom: 10 } }, `读不到工作流库：${global.workflowError}`)
           : null,
@@ -2680,6 +2708,7 @@ function WorkflowTab({ snapshot, onSave, message, busy }) {
                     h('span', { className: 'mt-tag' }, workflow.origin ?? 'user'),
                     workflow.version ? h('span', { className: 'mt-tag' }, `v${workflow.version}`) : null,
                     h('button', { type: 'button', className: 'mt-btn', onClick: () => openForm(workflow) }, '编辑'),
+                    ...definitionActions('workflow', workflow.id, { onGlobalAction }),
                   ),
                   h('p', { className: 'mt-muted-sm', style: { marginTop: 6 } }, workflow.goal ?? '（没有写目标）'),
                   h(
@@ -2733,7 +2762,7 @@ function WorkflowTab({ snapshot, onSave, message, busy }) {
       )
     }
 
-function GlobalRoles({ snapshot, onUpdate, message, busy }) {
+function GlobalRoles({ snapshot, onUpdate, message, busy, onGlobalAction, actionMessage }) {
       const global = snapshot.global
       const roles = global?.roles ?? []
       const [copied, setCopied] = useState(false)
@@ -2752,6 +2781,7 @@ function GlobalRoles({ snapshot, onUpdate, message, busy }) {
           h('i', { className: 'mt-sep' }),
           h('span', { className: 'mt-muted-sm mt-mono' }, global?.root ?? '（没有全局库路径）'),
         ),
+        actionMessage ? h('div', { className: 'mt-pre', style: { marginBottom: 10 } }, actionMessage) : null,
         global?.error
           ? h('div', { className: 'mt-action-err', style: { marginBottom: 10 } }, `读不到全局库：${global.error}`)
           : null,
@@ -3326,6 +3356,7 @@ function MemberDetail({ member, teamName, onBack }) {
       const [globalBusy, setGlobalBusy] = useState(false)
       const [globalMessage, setGlobalMessage] = useState(null)
       const [definitionBusy, setDefinitionBusy] = useState(false)
+      const [globalActionMessage, setGlobalActionMessage] = useState(null)
       const [blueprintMessage, setBlueprintMessage] = useState(null)
       const [workflowMessage, setWorkflowMessage] = useState(null)
       const [approveError, setApproveError] = useState(null)
@@ -3469,6 +3500,16 @@ function MemberDetail({ member, teamName, onBack }) {
         },
         [ctx, activeSessionId, refresh],
       )
+
+      const runGlobalAction = useCallback(
+        async (command, payload) => {
+          const line =
+            command === 'copy' ? `/myteam_global_copy ${JSON.stringify(payload)}` : `/myteam_global_archive ${JSON.stringify(payload)}`
+          await runDefinitionSave(line.split(' ')[0], payload, setGlobalActionMessage)
+        },
+        [runDefinitionSave],
+      )
+
 
       const runGlobalUpdate = useCallback(
         async (payload) => {
@@ -3619,6 +3660,8 @@ function MemberDetail({ member, teamName, onBack }) {
             blueprintMessage,
             workflowMessage,
             definitionBusy,
+            onGlobalAction: runGlobalAction,
+            actionMessage: globalActionMessage,
           })
         }
         if (view === 'settings') {
