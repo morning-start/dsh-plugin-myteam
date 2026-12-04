@@ -697,3 +697,17 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   不拿示例内容填空。
 - 盘点表同步：已实现 20 → **22**（`p-verdict`、`p-role` 移入），可做未做 5 → **3**。
 - 截图 `docs/caption/role-detail-2026-12-04.png`。
+
+### 3.31 依赖编辑：一个工具 + 点两个节点（2026-12-04）
+
+- **先补了一个缺口**：契约 #12/#13（`task.dep.added` / `removed`）和用例层 `addDependency` / `removeDependency`
+  一直都有，但**没有工具**——所以"改依赖"在模型那边根本做不到。新工具 `myteam_task_dep`（第 29 个队长工具）：
+  `{taskId, dep, action: add|remove}`；加依赖走全项目防环（`DEPENDENCY_CYCLE`），重复加**不写第二条事件**（返回 `changed:false`）。
+- 面板：依赖图多一个「连线」按钮。进入后**点两个节点**——第二个依赖第一个——生成 `myteam_task_dep` 指令；
+  选中的节点有蓝色描边；再点同一个节点取消。
+- **偏离设计稿的地方要说清楚**：设计稿 `p-drag` 是"把卡片拖到另一张卡片上"。这里做成**点击式连线**，
+  理由：SVG 里的拖拽要在 `pointermove` 上自己算命中与重画，动的是视图不是数据；而这一步的价值在于
+  "能改依赖"，点击式已经做到，且**不会误触发**。要真拖拽可以后面加，但那是一次交互层重写。
+- 真机：点 `t-deliver-demo` 再点 `t-gate-fixture` → 生成指令 → 发给队长 → `依赖已加上：t-gate-fixture → t-deliver-demo`。
+- 单测：加 / 幂等（`changed:false`）/ 防环 `DEPENDENCY_CYCLE` / 移除。
+- 截图 `docs/caption/graph-link-2026-12-04.png`。
