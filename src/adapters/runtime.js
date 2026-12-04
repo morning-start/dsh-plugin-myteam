@@ -139,6 +139,20 @@ export async function createRuntime(deps) {
       )
     },
     /**
+     * 原始事件（迁移检查用）。与 `recentEvents` 的区别：这里**不裁剪字段**，
+     * 因为迁移要看 `schemaVersion`。同样只在显式请求时读全量（D9：热路径不许 scanAll）。
+     *
+     * @param {number} limit
+     * @returns {Promise<{ ok: true, value: any[] } | { ok: false, error: { code: string, message: string, retryable: boolean } }>}
+     */
+    async rawEvents(limit = 100000) {
+      const scanned = await store.scanAll()
+      if (!scanned.ok) return scanned
+      const events = sortEvents(/** @type {any} */ (scanned).value)
+      const keep = Math.max(1, Math.floor(limit))
+      return ok(events.slice(-keep))
+    },
+    /**
      * 重新扫一遍事件、重折、重建守卫索引。
      * **每次改了事件之后调它**；它不做缓存，也不做节流——节流是调用方的事。
      */

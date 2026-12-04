@@ -779,3 +779,13 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 与设计稿的差别：设计稿画在团队视图，这里挂在任务详情——发布的对象是任务成果；
   发布**不改变任务状态**（done 还是 done）。
 - 截图 `docs/caption/task-release-2026-12-04.png`。盘点表 **27 已实现 / 0 可做未做 / 12 缺契约**。
+
+### 3.37 迁移只做检查（2026-12-04）
+
+- `/myteam_migrate`（提案 M1 的只读一半）：数事件、按 `schemaVersion` 分组、逐条跑 `upcastEvent`，
+  报告读不出来的条目；`dryRun:false` 明确拒绝并点名两个前置（无升级步骤 / 无备份）。**不写任何文件**。
+- **踩坑**：`runtime.recentEvents()` 返回的是 `{ok, value}` 且只含审计用的五个字段，不含 `schemaVersion`；
+  第一次当成数组遍历，宿主报 `gateway/internal`。补了 `runtime.rawEvents(limit)`（不裁字段）才通。
+- 真机：`事件总数 68 条（v1: 68 条）… 没有需要迁移的内容`。
+- 单测 5 条（含"坏参数先拒、一次都不读"）。
+- 截图 `docs/caption/migrate-check-2026-12-04.png`。盘点表 **28 已实现 / 0 可做未做 / 11 缺契约**。

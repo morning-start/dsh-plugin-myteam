@@ -49,6 +49,7 @@ export async function apply(ctx, config) {
     { createRunStartCommand },
     { createDissolveCommand },
     { createProjectUpdateCommand },
+    { createMigrateCommand },
     { openMemoryStore },
     { openEffectReceipts },
   ] = await Promise.all([
@@ -70,6 +71,7 @@ export async function apply(ctx, config) {
     import('./src/app/run-start-command.js'),
     import('./src/app/dissolve-command.js'),
     import('./src/app/project-update-command.js'),
+    import('./src/app/migrate-command.js'),
     import('./src/adapters/memory-store.js'),
     import('./src/adapters/effect-receipts.js'),
   ])
@@ -295,6 +297,20 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   // 解散团队：`team.dissolved` 的**人类**入口（契约 01 #2，C29）。
   // 和批准计划一样是命令不是工具——队长不能解散自己的队。
   const dissolve = createDissolveCommand({ runtime: rt, teams })
+  // 迁移检查（提案 M1 的只读一半，docs/contracts/04）：只做 dry-run；改写历史要同时满足
+  // 「有注册过的升级步骤」和「先备份」，两件都没有就不动手。
+  const migrate = createMigrateCommand({ runtime: rt })
+  ctx.effect(
+    () =>
+      ctx.commands.register({
+        name: 'myteam_migrate',
+        description: '检查事件历史的 schemaVersion：只做 dry-run，不改写任何文件',
+        input: { hint: '{"dryRun":true}' },
+        handler: async (invocation) => migrate(invocation?.rawInput),
+      }),
+    'myteam/migrate-command',
+  )
+
   // 项目设置：人类改 project.json 的入口（提案 C，docs/contracts/03）。
   // 不写事件——定义落文件（D18）；这条命令只做校验 + 原子写 + zones.revision + 1。
   const updateProject = createProjectUpdateCommand({ runtime: rt, rootOf, definitionsFor: (root) => rt.definitionsFor(root) })

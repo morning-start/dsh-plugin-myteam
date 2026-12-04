@@ -2166,7 +2166,7 @@ function RoleDetail({ role, members, onBack }) {
       )
     }
 
-function Settings({ snapshot, onUpdate, message, busy }) {
+function Settings({ snapshot, onUpdate, message, busy, onMigrate, migrateMessage, migrateBusy }) {
       const project = snapshot.project
       const zones = project?.zones?.zones ?? null
       const skeleton = JSON.stringify(
@@ -2219,6 +2219,34 @@ function Settings({ snapshot, onUpdate, message, busy }) {
           row('记忆', 'myteam_memory / banks + entries', true),
           row('副作用回执', 'myteam_effects / receipts', true),
           row('会话缓存', 'session_projcache（宿主侧）', true),
+        ),
+        h(
+          'section',
+          { className: 'mt-team' },
+          h(
+            'div',
+            { className: 'mt-team-h' },
+            h('b', null, '迁移'),
+            h('span', { className: 'mt-grow' }),
+            h('span', { className: 'mt-tag mt-mono' }, 'schemaVersion'),
+          ),
+          h(
+            'p',
+            { className: 'mt-muted-sm', style: { marginTop: 8, lineHeight: 1.8 } },
+            '这个页面只做检查：迁移 = 改写历史文件，必须同时有注册过的升级步骤和一次全量备份；两件都没有时，命令会明确拒绝，而不是"顺手试试"。',
+          ),
+          h(
+            'div',
+            { className: 'mt-actions', style: { marginTop: 8 } },
+            h(
+              'button',
+              { type: 'button', className: 'mt-btn', disabled: migrateBusy, onClick: () => onMigrate({ dryRun: true }) },
+              migrateBusy ? '检查中…' : '检查可迁移项',
+            ),
+          ),
+          migrateMessage
+            ? h('pre', { className: 'mt-pre', style: { whiteSpace: 'pre-wrap', marginTop: 8 } }, migrateMessage)
+            : null,
         ),
         h(
           'section',
@@ -2700,6 +2728,8 @@ function MemberDetail({ member, teamName, onBack }) {
       const [dissolveError, setDissolveError] = useState(null)
       const [projectBusy, setProjectBusy] = useState(false)
       const [projectMessage, setProjectMessage] = useState(null)
+      const [migrateBusy, setMigrateBusy] = useState(false)
+      const [migrateMessage, setMigrateMessage] = useState(null)
       const [approveError, setApproveError] = useState(null)
       const { status, snapshot, error, refresh } = useSnapshot(ctx, activeSessionId)
 
@@ -2813,6 +2843,33 @@ function MemberDetail({ member, teamName, onBack }) {
         [ctx, activeSessionId, refresh],
       )
 
+      const runMigrate = useCallback(async (payload) => {
+        const remote = ctx?.remote?.commands
+        if (!remote || typeof remote.execute !== 'function') {
+          setMigrateMessage('客户端没有拿到 ctx.remote.commands，跑不了迁移检查')
+          return
+        }
+        setMigrateBusy(true)
+        setMigrateMessage(null)
+        try {
+          const execution = await remote.execute(
+            activeSessionId,
+            `/myteam_migrate ${JSON.stringify(payload)}`,
+            [],
+            new AbortController().signal,
+          )
+          const unwrapped = execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
+          const result = unwrapped?.result
+          setMigrateMessage(
+            result?.text ?? `没有返回内容：${unwrapped && typeof unwrapped === 'object' ? JSON.stringify(unwrapped).slice(0, 300) : String(unwrapped)}`,
+          )
+        } catch (cause) {
+          setMigrateMessage(cause instanceof Error ? cause.message : String(cause))
+        } finally {
+          setMigrateBusy(false)
+        }
+      }, [ctx, activeSessionId])
+
       const body = (() => {
         if (status === 'loading') {
           return h(
@@ -2902,6 +2959,9 @@ function MemberDetail({ member, teamName, onBack }) {
             onUpdate: runProjectUpdate,
             message: projectMessage,
             busy: projectBusy,
+            onMigrate: runMigrate,
+            migrateMessage,
+            migrateBusy,
           })
         }
         if (view === 'team') {
