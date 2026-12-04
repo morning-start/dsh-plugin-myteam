@@ -107,3 +107,14 @@ test('a missing role, a missing summary and bad arguments are refused with reaso
   assert.equal(noPatch.kind, 'error')
   assert.match(noPatch.text, /patch/)
 })
+test('a built-in role is read-only until it is copied to a user version', async () => {
+  const s = setup({
+    global: {
+      product: role('product', { meta: { version: 1, history: [], createdAt: 1, updatedAt: 2, builtin: true } }),
+    },
+  })
+  const result = await s.command(JSON.stringify({ roleId: 'product', summary: '想改', patch: { profile: { name: '改个名' } } }))
+  assert.equal(result.kind, 'error')
+  assert.match(result.text, /内置角色/)
+  assert.equal(s.files.get('roles/product.json').profile.name, 'product 名')
+})

@@ -120,3 +120,21 @@ test('missing summary, missing id and bad JSON are refused before anything is re
   assert.equal((await s.command(JSON.stringify({ summary: '改', draft }))).kind, 'error')
   assert.equal(s.files.size, 0)
 })
+test('a built-in blueprint is read-only until it is copied', async () => {
+  const s = setup()
+  const builtin = {
+    id: 'basic-squad',
+    name: 'basic-squad 名',
+    origin: 'plugin',
+    purpose: '内置',
+    roster: [{ roleId: 'engineer', count: 1 }],
+    workflowId: null,
+    meta: { version: 1, contentHash: 'sha256:' + '0'.repeat(64), history: [], createdAt: 1, updatedAt: 1, builtin: true },
+  }
+  s.files.set('blueprints/basic-squad.json', builtin)
+
+  const result = await s.command(JSON.stringify({ id: 'basic-squad', summary: '想改', draft: { name: '改个名' } }))
+  assert.equal(result.kind, 'error')
+  assert.match(result.text, /内置蓝图/)
+  assert.equal(s.files.get('blueprints/basic-squad.json').name, 'basic-squad 名')
+})

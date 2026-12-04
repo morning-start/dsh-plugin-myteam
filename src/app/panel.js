@@ -121,6 +121,7 @@ function roleView(id, role) {
     deny: [...(role?.capability?.toolPolicy?.deny ?? [])],
     writeZones: [...(role?.capability?.writeZones ?? [])],
     scope: role?.scope ?? null,
+    builtin: role?.meta?.builtin === true,
     hash: role?.meta?.contentHash ?? null,
     // 单角色详情页要看全文：人设、读集、Skill、历史。读不到就是空，不编。
     instructions: role?.profile?.instructions ?? null,
@@ -149,6 +150,7 @@ function blueprintView(id, blueprint) {
     roster: (blueprint?.roster ?? []).map((slot) => ({ roleId: slot.roleId, count: slot.count })),
     workflowId: blueprint?.workflowId ?? null,
     defaults: blueprint?.defaults ?? null,
+    builtin: blueprint?.meta?.builtin === true,
     version: blueprint?.meta?.version ?? null,
     hash: blueprint?.meta?.contentHash ?? null,
     history: (blueprint?.meta?.history ?? []).slice(-3).map((item) => ({ revision: item.revision ?? null, summary: item.summary ?? null })),
@@ -179,6 +181,7 @@ function workflowView(id, workflow) {
     })),
     // 编辑表单要原文：摘要（key/title/依赖）不够，回填会把 gates 与 acceptance 弄丢
     templateDefs: (workflow?.taskTemplates ?? []).map((template) => structuredClone(template)),
+    builtin: workflow?.meta?.builtin === true,
     version: workflow?.meta?.version ?? null,
     hash: workflow?.meta?.contentHash ?? null,
     history: (workflow?.meta?.history ?? []).slice(-3).map((item) => ({ revision: item.revision ?? null, summary: item.summary ?? null })),

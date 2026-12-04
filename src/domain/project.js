@@ -47,6 +47,18 @@ export function domainNameOf(projectId) {
  */
 
 /**
+ * 新建项目时的默认 zone 映射。它不是"唯一正确答案"，只是内置三人群（需求 / 工程师 / 审查者）
+ * 落地所需的最小约定：三个 zone 两两不交，所以三个人可以同时聘任。
+ *
+ * 老项目没有这些 zone 时，用 `/myteam_project_update` 加；角色层不校验 zone 能否解析（R1）。
+ */
+export const DEFAULT_ZONES = Object.freeze({
+  product: Object.freeze(['docs/product/**']),
+  app: Object.freeze(['src/**', 'app/**', 'frontend/**', 'backend/**']),
+  tests: Object.freeze(['tests/**', 'test/**']),
+})
+
+/**
  * 造一个项目定义。zone 名与路径都由调用方给 —— 这里只做校验，**不造默认值**。
  *
  * @param {{ projectId: string, name: string, zones?: Record<string, readonly string[]> }} input

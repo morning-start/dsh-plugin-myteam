@@ -64,7 +64,7 @@ export function createGlobalCopyCommand(deps) {
         id: newId,
         origin: 'user',
         ...(kind === 'role' ? { scope: 'global' } : {}),
-        meta: { version: 1, contentHash: '', history: [], createdAt: now, updatedAt: now },
+        meta: { version: 1, contentHash: '', history: [], createdAt: now, updatedAt: now, builtin: false },
       }
       const saved = await deps.repositories.global[kind].write(copy)
       if (!saved.ok) return { kind: 'error', text: `复制成 user 版失败：${saved.error.message}` }
@@ -81,7 +81,7 @@ export function createGlobalCopyCommand(deps) {
     const copy = {
       ...source.value,
       ...(kind === 'role' ? { scope: 'project' } : {}),
-      meta: { ...source.value.meta, version: 1, history: [], updatedAt: Date.now() },
+      meta: { ...source.value.meta, version: 1, history: [], updatedAt: Date.now(), builtin: false },
     }
     const saved = await projectRepo.write(copy)
     if (!saved.ok) return { kind: 'error', text: `复制到项目失败：${saved.error.message}` }
@@ -115,6 +115,9 @@ export function createGlobalArchiveCommand(deps) {
     const loaded = await repo.read(id)
     if (!loaded.ok) {
       return { kind: 'error', text: `读不到全局${kindLabel(kind)} "${id}"：${loaded.error?.message ?? 'unknown error'}` }
+    }
+    if (loaded.value?.meta?.builtin === true) {
+      return { kind: 'error', text: `"${id}" 是内置定义，不能下架；复制成 user 版后可以按自己的版本来。` }
     }
     if (loaded.value?.meta?.archivedAt) {
       return { kind: 'success', text: `${kindLabel(kind)} "${id}" 已经下架过了（${new Date(loaded.value.meta.archivedAt).toISOString()}）` }

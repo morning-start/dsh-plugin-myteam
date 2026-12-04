@@ -63,7 +63,7 @@ export function createProjectBootstrap(deps) {
       .replace(/[^a-z0-9-]+/g, '-')
       .replace(/^-+|-+$/g, '')
 
-    const opened = await deps.openProject(definitions, { projectId, name: projectId, zones: {} })
+    const opened = await deps.openProject(definitions, { projectId, name: projectId, zones: deps.defaultZones ?? {} })
     if (!opened.ok) return { created: false, reason: opened.error?.code ?? 'INIT_FAILED' }
     return { created: opened.value.created, projectId: opened.value.project.projectId }
   }

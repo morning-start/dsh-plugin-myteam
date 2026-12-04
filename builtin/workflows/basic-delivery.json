@@ -1,0 +1,45 @@
+{
+  "id": "basic-delivery",
+  "name": "最小交付流程",
+  "origin": "plugin",
+  "goal": "把一条需求从「写成能验收的样子」推到「有人独立复核通过」。",
+  "completionCondition": "T1 的验收条目全部有对应证据，且 T3 的审查结论为 pass",
+  "gates": ["command", "review"],
+  "taskTemplates": [
+    {
+      "key": "T1",
+      "title": "需求与验收",
+      "roleId": "product",
+      "count": 1,
+      "deps": [],
+      "gates": ["command"],
+      "acceptance": ["需求写清了做什么与不做什么", "每条验收标准都能被观察或运行验证"]
+    },
+    {
+      "key": "T2",
+      "title": "实现与自测",
+      "roleId": "engineer",
+      "count": 1,
+      "deps": ["T1"],
+      "gates": ["command"],
+      "acceptance": ["改动落在 app / tests 区域内", "测试或构建命令的输出作为证据挂上"]
+    },
+    {
+      "key": "T3",
+      "title": "独立审查",
+      "roleId": "reviewer",
+      "count": 1,
+      "deps": ["T2"],
+      "gates": ["review"],
+      "acceptance": ["逐条核对 T1 的验收并给出结论", "结论为 fail 时写明缺哪一条证据"]
+    }
+  ],
+  "meta": {
+    "version": 1,
+    "contentHash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "history": [],
+    "createdAt": 0,
+    "updatedAt": 0,
+    "builtin": true
+  }
+}

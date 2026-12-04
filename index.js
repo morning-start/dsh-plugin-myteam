@@ -12,7 +12,12 @@
  *    而声明了又不用会让插件一直等它。
  */
 
-import { openProject } from './src/domain/project.js'
+import { dirname } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { DEFAULT_ZONES, openProject } from './src/domain/project.js'
+import { readBuiltinDefinitions } from './src/adapters/builtin-definitions.js'
+import { seedBuiltinDefinitions } from './src/app/builtin-seeding.js'
 import { createProjectBootstrap } from './src/app/project-bootstrap.js'
 
 export const name = 'myteam'
@@ -202,6 +207,18 @@ export async function apply(ctx, config) {
 
   const rt = runtime.value
 
+  // 内置团队（最小可跑队：需求 / 工程师 / 审查者）随包发布，启动时种进全局库。
+  // 规则见 app/builtin-seeding.js：缺失才种、内置的才升级、用户的同名定义绝不覆盖。
+  const builtin = await readBuiltinDefinitions(dirname(fileURLToPath(import.meta.url)))
+  for (const problem of builtin.errors) warn({ code: 'BUILTIN_INVALID', message: `${problem.path}: ${problem.message}` })
+  const seeded = await seedBuiltinDefinitions({
+    builtin: builtin.value,
+    repositories: { role: rt.rolesFor(globalRoot), blueprint: globalBlueprints, workflow: globalWorkflows },
+  })
+  for (const conflict of seeded.conflicts) {
+    warn({ code: 'BUILTIN_CONFLICT', message: `${conflict} already exists and is not built-in; left untouched` })
+  }
+
   // 守卫是全局生效的（C30/D32：人类会话也会过它，靠"不是成员就放行"躲开）
   ctx.effect(() => ctx.tools.guard(rt.guard), 'myteam/write-guard')
 
@@ -321,6 +338,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     rootOf,
     definitionsFor: (root) => rt.definitionsFor(root),
     openProject,
+    defaultZones: DEFAULT_ZONES,
   })
 
   // 会话级自动初始化：**只要这个会话是用 MyTeam 模式开的**，就在根 agent 创建时把项目建起来，
@@ -475,7 +493,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
                 // "只有用 MyTeam 启动的会话才自动初始化项目"：别人的会话一个字节都不写
                 const fallbackId = String(root).split(/[\\/]/).filter(Boolean).pop()
                 const projectId = String(fallbackId ?? 'myteam').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
-                const opened = await openProject(definitions, { projectId, name: projectId, zones: {} })
+                const opened = await openProject(definitions, { projectId, name: projectId, zones: DEFAULT_ZONES })
                 if (opened.ok) {
                   const reread = await definitions.read('project.json')
                   project = {

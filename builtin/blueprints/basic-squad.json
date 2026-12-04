@@ -1,0 +1,26 @@
+{
+  "id": "basic-squad",
+  "name": "最小可跑队",
+  "origin": "plugin",
+  "purpose": "开箱即用的最小队：需求 → 实现 → 独立审查，三个人把闭环跑一遍。",
+  "roster": [
+    { "roleId": "product", "count": 1 },
+    { "roleId": "engineer", "count": 1 },
+    { "roleId": "reviewer", "count": 1 }
+  ],
+  "workflowId": "basic-delivery",
+  "defaults": {
+    "concurrency": 2,
+    "boardColumns": ["planned", "running", "gate", "done", "cancelled"],
+    "laneBy": "member",
+    "gates": ["command", "review"]
+  },
+  "meta": {
+    "version": 1,
+    "contentHash": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+    "history": [],
+    "createdAt": 0,
+    "updatedAt": 0,
+    "builtin": true
+  }
+}

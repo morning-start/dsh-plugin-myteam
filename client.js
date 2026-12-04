@@ -2365,6 +2365,7 @@ function Settings({ snapshot, onUpdate, message, busy, onMigrate, migrateMessage
     }
 
 function definitionActions(kind, id, props) {
+      const builtin = props?.builtin === true
       return [
         h(
           'button',
@@ -2376,16 +2377,18 @@ function definitionActions(kind, id, props) {
           },
           '复制到项目',
         ),
-        h(
-          'button',
-          {
-            key: 'archive',
-            type: 'button',
-            className: 'mt-btn',
-            onClick: () => props.onGlobalAction('archive', { kind, id }),
-          },
-          '下架',
-        ),
+        builtin
+          ? null
+          : h(
+              'button',
+              {
+                key: 'archive',
+                type: 'button',
+                className: 'mt-btn',
+                onClick: () => props.onGlobalAction('archive', { kind, id }),
+              },
+              '下架',
+            ),
       ]
     }
 
@@ -2545,9 +2548,10 @@ function BlueprintTab({ snapshot, onSave, message, busy, onGlobalAction, actionM
                     h('span', { className: 'mt-tag mt-mono' }, blueprint.id),
                     h('span', { className: 'mt-grow' }),
                     h('span', { className: 'mt-tag' }, blueprint.origin ?? 'user'),
+                    blueprint.builtin ? h('span', { className: 'mt-tag' }, '内置') : null,
                     blueprint.version ? h('span', { className: 'mt-tag' }, `v${blueprint.version}`) : null,
-                    h('button', { type: 'button', className: 'mt-btn', onClick: () => openForm(blueprint) }, '编辑'),
-                    ...definitionActions('blueprint', blueprint.id, { onGlobalAction }),
+                    blueprint.builtin ? null : h('button', { type: 'button', className: 'mt-btn', onClick: () => openForm(blueprint) }, '编辑'),
+                    ...definitionActions('blueprint', blueprint.id, { builtin: blueprint.builtin, onGlobalAction }),
                   ),
                   h('p', { className: 'mt-muted-sm', style: { marginTop: 6 } }, blueprint.purpose ?? '（没有写用途）'),
                   h(
@@ -2718,9 +2722,10 @@ function WorkflowTab({ snapshot, onSave, message, busy, onGlobalAction, actionMe
                     h('span', { className: 'mt-tag mt-mono' }, workflow.id),
                     h('span', { className: 'mt-grow' }),
                     h('span', { className: 'mt-tag' }, workflow.origin ?? 'user'),
+                    workflow.builtin ? h('span', { className: 'mt-tag' }, '内置') : null,
                     workflow.version ? h('span', { className: 'mt-tag' }, `v${workflow.version}`) : null,
-                    h('button', { type: 'button', className: 'mt-btn', onClick: () => openForm(workflow) }, '编辑'),
-                    ...definitionActions('workflow', workflow.id, { onGlobalAction }),
+                    workflow.builtin ? null : h('button', { type: 'button', className: 'mt-btn', onClick: () => openForm(workflow) }, '编辑'),
+                    ...definitionActions('workflow', workflow.id, { builtin: workflow.builtin, onGlobalAction }),
                   ),
                   h('p', { className: 'mt-muted-sm', style: { marginTop: 6 } }, workflow.goal ?? '（没有写目标）'),
                   h(
@@ -2849,25 +2854,28 @@ function GlobalRoles({ snapshot, onUpdate, message, busy, onGlobalAction, action
                     h('span', { className: 'mt-tag mt-mono' }, role.id),
                     h('span', { className: 'mt-grow' }),
                     h('span', { className: 'mt-tag' }, role.scope ?? 'global'),
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'mt-btn',
-                        onClick: () => {
-                          setEditingId(editingId === role.id ? null : role.id)
-                          setForm({
-                            name: role.name ?? '',
-                            purpose: role.purpose ?? '',
-                            instructions: role.instructions ?? '',
-                            tools: role.allow.join(', '),
-                            zones: role.writeZones.join(', '),
-                            summary: '',
-                          })
-                        },
-                      },
-                      editingId === role.id ? '收起' : '编辑',
-                    ),
+                    role.builtin ? h('span', { className: 'mt-tag' }, '内置') : null,
+                    role.builtin
+                      ? null
+                      : h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'mt-btn',
+                            onClick: () => {
+                              setEditingId(editingId === role.id ? null : role.id)
+                              setForm({
+                                name: role.name ?? '',
+                                purpose: role.purpose ?? '',
+                                instructions: role.instructions ?? '',
+                                tools: role.allow.join(', '),
+                                zones: role.writeZones.join(', '),
+                                summary: '',
+                              })
+                            },
+                          },
+                          editingId === role.id ? '收起' : '编辑',
+                        ),
                   ),
                   h('p', { className: 'mt-role-purpose' }, role.purpose ?? '（没有写职责）'),
                   h(
@@ -2883,7 +2891,7 @@ function GlobalRoles({ snapshot, onUpdate, message, busy, onGlobalAction, action
                     { className: 'mt-role-foot' },
                     h('span', { className: 'mt-mono', title: role.hash ?? '' }, role.hash ? String(role.hash).slice(0, 13) + '…' : 'hash 未读到'),
                     h('span', { className: 'mt-grow' }),
-                    ...definitionActions('role', role.id, { onGlobalAction: (command, payload) => onGlobalAction && onGlobalAction(command, payload) }),
+                    ...definitionActions('role', role.id, { builtin: role.builtin, onGlobalAction: (command, payload) => onGlobalAction && onGlobalAction(command, payload) }),
                   ),
                   editingId === role.id
                     ? h(

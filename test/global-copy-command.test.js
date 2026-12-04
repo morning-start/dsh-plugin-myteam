@@ -112,3 +112,18 @@ test('unknown kinds, missing ids and unreadable sources are refused', async () =
   const missingArchive = await s.archive(JSON.stringify({ kind: 'blueprint', id: 'nope' }))
   assert.equal(missingArchive.kind, 'error')
 })
+test('a built-in definition cannot be archived, and copying it to a user version drops the builtin flag', async () => {
+  const s = setup()
+  s.globalBlueprints.set(
+    'basic-squad',
+    { ...blueprint('basic-squad'), meta: { ...blueprint('basic-squad').meta, builtin: true } },
+  )
+
+  const refused = await s.archive(JSON.stringify({ kind: 'blueprint', id: 'basic-squad' }))
+  assert.equal(refused.kind, 'error')
+  assert.match(refused.text, /内置定义/)
+
+  const copied = await s.copy(JSON.stringify({ kind: 'blueprint', id: 'basic-squad', to: 'user', newId: 'my-squad' }), 's-1')
+  assert.equal(copied.kind, 'success', copied.text)
+  assert.equal(s.globalBlueprints.get('my-squad').meta.builtin, false)
+})

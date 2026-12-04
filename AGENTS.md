@@ -393,6 +393,10 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 名字 + id + 两行职责 + chips（工具/写集/在岗/scope）+ 页脚（hash + 查看/操作），不再"一角色一整行"。
 顺手把全局角色卡漏掉的「复制到项目 / 下架」接回页脚。
 
+**内置三人群 basic-squad**（2026-12-04）：`builtin/` 随包发 3 角色（product / engineer / reviewer）+ 蓝图 + 工作流，
+启动时种进全局库；`meta.builtin: true` 只读（编辑 / 下架拒绝，面板标「内置」只留「复制到项目」）；
+新建项目默认 zone = product / app / tests，正好让三人同时聘任。**未验**：三人群真机跑完整闭环（沙盒项目缺 zone）。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

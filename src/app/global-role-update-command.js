@@ -47,6 +47,12 @@ export function createGlobalRoleUpdateCommand(deps) {
     const repository = deps.runtime.rolesFor(globalRoot)
     if (!repository) return { kind: 'error', text: `全局库没有可写的定义存储：${globalRoot}` }
 
+    // 内置角色只读：必须先复制成 user 版（复制会去掉 builtin 标记）再改
+    const existing = await repository.read(roleId)
+    if (existing.ok && existing.value?.meta?.builtin === true) {
+      return { kind: 'error', text: `"${roleId}" 是内置角色，只读；先复制成 user 版再改。` }
+    }
+
     const updated = await repository.update(roleId, patch, {
       at: Date.now(),
       actor: 'human',

@@ -66,6 +66,10 @@ export function createDefinitionSaveCommand(spec) {
       return { kind: 'success', text: `已新建 ${kind}：${id}（version 1；${created.value.meta.contentHash.slice(0, 20)}…）` }
     }
 
+    if (existing.value?.meta?.builtin === true) {
+      return { kind: 'error', text: `"${id}" 是内置${kind === 'blueprint' ? '蓝图' : '工作流'}，只读；先复制成 user 版再改。` }
+    }
+
     const changed = update(existing.value, draft, { at: Date.now(), actor: 'human', summary: request.summary.trim() })
     if (!changed.ok) return { kind: 'error', text: `改 ${kind} 失败：${changed.error.message}` }
     if (changed.changed === false) {

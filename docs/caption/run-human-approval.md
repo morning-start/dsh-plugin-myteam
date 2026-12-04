@@ -975,3 +975,15 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 截图 `docs/caption/role-cards-project-2026-12-04.png`、`docs/caption/role-cards-global-2026-12-04.png`。
 - 顺手补上：全局角色卡的「复制到项目 / 下架」原本没接进卡片（只有编辑），这次随页脚一起接回。
 - 单测 549 pass（这一轮只动客户端渲染，没有新增用例）。
+
+### 3.51 内置三人群（basic-squad）落地（2026-12-04）
+
+- 用户拍板：内部团队就三个人（需求 / 工程师 / 审查者），要"开箱即用、最基本规范"，不是分岗位。
+- 随包发 5 个定义文件到 `builtin/`，启动时由 `seedBuiltinDefinitions` 种进 `<DSH_HOME>/myteam/global`：
+  缺失才种、内置的才升级、用户的同名定义绝不覆盖（冲突记一条 warn）。
+- 只读：`meta.builtin: true` 的定义，编辑 / 下架命令都拒绝；面板标「内置」，隐藏编辑与下架，只留「复制到项目」；
+  复制出来的副本 `builtin: false`。
+- 默认 zone 改为 `product` / `app` / `tests`（新建项目时写），三个内置角色正好两两不交、可以同时聘任。
+- 真机：全局库 4 角色（3 内置 + 1 旧自定义）/ 1 蓝图 / 2 工作流；内置卡只显示「复制到项目」。
+- **没验到**：用三人群真机跑"聘任 → 派活 → 审查 → 完成"整轮（沙盒项目缺 zone；新项目要新会话才带默认 zone）。
+- 单测 556 pass（seeding 4 + 只读守卫 3）。
