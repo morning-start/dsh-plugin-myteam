@@ -300,6 +300,10 @@ revoke 是收口那一步（任务回 planned，attempt 记 revoked）。**裁�
 能修的是后果——`myteam_task_assign` 送不到时立刻 `refresh` + `revokeTask`，返回 `DELIVERY_FAILED`，
 任务回 `planned`、不留卡住的 attempt。真机验过。**投递能力本身仍是宿主限制**。
 
+**裁决面板真机图**（2026-12-04）：gate 状态由**直接落盘的两条 fixture 事件**造出（成员投递仍不可用），
+截图在 `docs/caption/verdict-panel-2026-12-04.png`；面板生成的 `myteam_review` 指令真机执行成功（`已裁决：pass`）。
+fixture 只在 `tmp/sandboxes/dev`，不进仓库。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。
