@@ -944,3 +944,18 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   「团队视图不可用（预设：非 MyTeam（命令未注册））」，不再弹"命令未解析"的原始错误。
   截图 `docs/caption/team-view-denied-standard-2026-12-04.png`。
 - 单测：bootstrap 5 条。总数 **548 pass / 0 fail**；`check-project` 12 pass。
+
+### 3.49 正例也验到了：MyTeam 会话 + 自动初始化 + 项目视图（2026-12-04）
+
+- 上一轮说"项目视图正例没验到"，这一轮补上了，而且是**同一条会话同时证明两件事**：
+  1. 侧栏把 `noval-studio` 工作区展开后有两个会话：`了解本项目基本情况`、`查看项目并提出方案`；
+     前者会话头是 **MyTeam 团队**（`header.agentPreset = myteam`）；
+  2. `E:\Workplace\App\noval-studio\project.json` 的 **CreationTime = 2026-12-04 23:00:55**，
+     正是沙盒启动的时间——**自动初始化真的在会话级写了文件**（这个工作区之前没有 project.json）；
+  3. 点「团队视图」页签 → 项目面板正常加载：`2 个团队 / 5 名成员 / 11 个任务 / 2 个 Run / 1 条知识`，`rev 68`。
+  截图 `docs/caption/team-view-positive-2026-12-04.png`。
+- 反例同一轮也验了：`standard` 会话（`验证子代理派活流程`）页签显示「团队视图不可用（命令未注册）」。
+- 补了一条单测钉住"快照把 session 带出去"（`session.preset / isMyTeam`，没给就是 null），
+  总数 **549 pass / 0 fail**。
+- 找到 MyTeam 会话的办法记一下（下次别又翻 64 个缓存文件）：侧栏工作区标题要展开（`span.wnFoaW_projectText`），
+  会话名在 `span.wnFoaW_title`；会话头 chip 就写着「MyTeam 团队 / 标准模式」。

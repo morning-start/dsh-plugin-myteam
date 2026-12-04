@@ -222,3 +222,13 @@ test('the global role library shows up with its root, and an unreadable one is r
   assert.equal(broken.global.roles.length, 0)
   assert.equal(broken.global.error, 'domain closed')
 })
+
+test('the session preset reaches the snapshot, so the client can gate the project view', () => {
+  const projection = populated()
+  const myteam = buildPanelSnapshot(projection, { session: { preset: 'myteam', isMyTeam: true } })
+  const standard = buildPanelSnapshot(projection, { session: { preset: 'standard', isMyTeam: false } })
+
+  assert.deepEqual(myteam.session, { preset: 'myteam', isMyTeam: true })
+  assert.deepEqual(standard.session, { preset: 'standard', isMyTeam: false })
+  assert.equal(buildPanelSnapshot(projection).session, null)
+})

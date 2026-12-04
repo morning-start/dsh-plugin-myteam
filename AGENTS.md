@@ -385,6 +385,10 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 **真机 fatal**：`definitions.read()` 文件不存在会抛 ENOENT（不是 null），第一次接线直接让沙盒启动失败；已修 + 单测钉住。
 正例证据：启动时 `E:\Workplace\App\noval-studio\project.json` 被自动创建；标准会话页签显示"团队视图不可用（命令未注册）"。
 
+**MyTeam 会话正例已验**（2026-12-04）：`了解本项目基本情况`（header.agentPreset = myteam）→「团队视图」加载出
+`2 团队/5 成员/11 任务/rev 68`；同一会话的 `noval-studio/project.json` CreationTime = 启动时刻，证明会话级自动初始化真写了文件。
+反例 `standard` 会话显示"团队视图不可用（命令未注册）"。快照 `session` 段已加单测，549 pass。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。
