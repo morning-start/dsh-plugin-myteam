@@ -766,3 +766,16 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 单测：app 层一条（done 可归档 / 重复拒 / 非 done 拒 / 拒绝不写事件）；工具数与名字表同步到 30。
 - 截图 `docs/caption/task-archived-hidden-2026-12-04.png`、`task-archived-2026-12-04.png`。
   盘点表 **26 已实现 / 0 可做未做 / 13 缺契约**。
+
+### 3.36 发布走 Effect（2026-12-04）
+
+- 按提案 04 的 R1：发布是**外部副作用**，不新增事件。已完成任务详情多了「发布」卡：
+  填版本 → 生成 `myteam_effect_request` 指令；外部动作做完用 `myteam_effect_settle` 收口。
+- **踩到一个真坑**：requestKey 是存储表的键，只允许 `[A-Za-z0-9_-]`。最早的
+  `release:task-…:v0.1.0` 被宿主拒绝（键不合法，日志里只有一段正则），改成
+  `release_task-4-8ec07cff_v0_1_0` 才通过。这条写进了提案 04 的实现记录。
+- 真机：request → accepted → completed；**再发同一份请求**返回
+  「重复请求…返回第一次回执，不重放」——幂等这一条是页面文案承诺的，验过才敢写。
+- 与设计稿的差别：设计稿画在团队视图，这里挂在任务详情——发布的对象是任务成果；
+  发布**不改变任务状态**（done 还是 done）。
+- 截图 `docs/caption/task-release-2026-12-04.png`。盘点表 **27 已实现 / 0 可做未做 / 12 缺契约**。

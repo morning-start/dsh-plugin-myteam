@@ -620,6 +620,9 @@ function VerdictPanel({ task }) {
     }
 
 function TaskDetail({ task, members, onBack }) {
+      const [releaseVersion, setReleaseVersion] = useState('')
+      const [releaseOutput, setReleaseOutput] = useState('')
+      const [releaseCopied, setReleaseCopied] = useState(false)
       const attempts = task.attempts ?? []
       const evidence = task.evidence ?? []
       const verdicts = task.verdicts ?? []
@@ -672,6 +675,85 @@ function TaskDetail({ task, members, onBack }) {
                 h('div', { key: index, className: 'mt-ac' }, h('span', { className: 'mt-dot idle' }), h('span', null, item)),
               ),
         ),
+        task.status === 'done'
+          ? h(
+              'section',
+              { className: 'mt-team', style: { marginTop: 12 } },
+              h(
+                'div',
+                { className: 'mt-team-h' },
+                h('b', null, '发布'),
+                h('span', { className: 'mt-grow' }),
+                h('span', { className: 'mt-muted-sm' }, '发布是一次外部副作用，走 Effect 回执；面板只生成指令'),
+              ),
+              h(
+                'p',
+                { className: 'mt-muted-sm', style: { marginTop: 8, lineHeight: 1.8 } },
+                '同一个 requestKey + 同一份 payload 只会登记一次：重复发不会重复部署。回执状态：requested → accepted → completed / failed。',
+              ),
+              h(
+                'div',
+                { className: 'mt-form' },
+                h(
+                  'label',
+                  { className: 'mt-field' },
+                  h('span', { className: 'mt-field-k' }, '发布版本（写进 payload）'),
+                  h('input', {
+                    className: 'mt-input',
+                    value: releaseVersion,
+                    placeholder: 'v0.1.0',
+                    onChange: (event) => setReleaseVersion(event.target.value),
+                  }),
+                ),
+              ),
+              h(
+                'div',
+                { className: 'mt-actions', style: { marginTop: 10 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'mt-btn primary',
+                    onClick: () => {
+                      const version = releaseVersion.trim() || 'v0.1.0'
+                      // requestKey 落存储表的键，只允许 [A-Za-z0-9_-]；版本号里的点要换掉
+                      const requestKey = `release_${task.id}_${version.replace(/[^A-Za-z0-9_-]/g, '_')}`
+                      setReleaseOutput(
+                        `请调用 myteam_effect_request，参数如下：\n${JSON.stringify(
+                          { requestKey, payload: { taskId: task.id, version } },
+                          null,
+                          2,
+                        )}\n\n外部动作做完后调用 myteam_effect_settle 收口（requestKey 同上，status: accepted → completed / failed）。`,
+                      )
+                      setReleaseCopied(false)
+                    },
+                  },
+                  '生成发布指令',
+                ),
+                releaseOutput
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'mt-btn',
+                        onClick: async () => {
+                          try {
+                            await navigator.clipboard.writeText(releaseOutput)
+                            setReleaseCopied(true)
+                          } catch {
+                            setReleaseCopied(false)
+                          }
+                        },
+                      },
+                      releaseCopied ? '已复制' : '复制指令',
+                    )
+                  : null,
+              ),
+              releaseOutput
+                ? h('pre', { className: 'mt-pre', style: { whiteSpace: 'pre-wrap', marginTop: 8 } }, releaseOutput)
+                : null,
+            )
+          : null,
         h('div', { className: 'mt-layer' }, h('b', null, '验证证据'), h('span', null, `${evidence.length} 条`), h('i')),
         evidence.length === 0
           ? h('div', { className: 'mt-empty' }, '还没有证据。没有证据的任务不能被完成。')
