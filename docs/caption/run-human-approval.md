@@ -496,3 +496,13 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   运行时的键清单在打开时建好，外部删事件文件不在支持范围内（C29 的人工修复走修复工具，不是 `rm`）。
 - 顺带把 `unavailable.length` 也加进快照 `stamp`：否则坏实体出现/消失时轮询不会刷新。
 - 截图：`docs/caption/state-error-2026-12-04.png`、`docs/caption/state-degraded-2026-12-04.png`。
+
+### 3.15 任务依赖图（2026-12-04）
+
+- 任务页右上角在「看板 / 依赖图」之间切。图按**层级**排：没有依赖的在最左，层级 = 最晚的前置层级 + 1
+  （断链的依赖忽略，环在写集/防环那层已经被拦住）。
+- 节点是 SVG：短号 + 标题（超 12 字截断）、状态点与描边（绿=在跑/完成、橙=待裁决、灰=其余），
+  点节点进任务详情；连线是带箭头的贝塞尔，从**前置**指向**后置**。
+- 数据不需要新接口：`snapshot.board.tasks` 里已有 `deps` 与 `view`。
+- 截图 `docs/caption/task-graph-2026-12-04.png`。截图里那条 `t-graph → task-4-8ec07cff` 是
+  **合成事件**（沙盒里的 fixture，真链路里由队长的 `myteam_task_create` 写），只为画出连线。

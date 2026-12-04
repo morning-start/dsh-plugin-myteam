@@ -139,6 +139,18 @@ window.__ModuleLoader__.load({
 .mt-state-card{max-width:600px;margin:40px auto;padding:22px 24px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:12px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
 .mt-skel{display:grid;gap:10px;margin-top:16px}
 .mt-skel i{display:block;height:12px;border-radius:6px;background:var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));opacity:.5}
+.mt-graph-wrap{overflow:auto;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:10px;padding:8px;margin-top:12px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
+.mt-graph{display:block;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-graph-edge{fill:none;stroke:currentColor;stroke-opacity:.3;stroke-width:1.2}
+.mt-graph-node{cursor:pointer}
+.mt-graph-box{fill:var(--dsw-alias-bg-layer-1,transparent);stroke:var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb))}
+.mt-graph-box.ok,.mt-graph-box.run{stroke:var(--mt-run,var(--dsw-alias-state-ok-primary,#15803d))}
+.mt-graph-box.gate{stroke:var(--mt-gate,var(--dsw-alias-state-warning-primary,#b45309))}
+.mt-graph-dot{fill:var(--mt-idle,var(--dsw-alias-label-tertiary,#9aa0a6))}
+.mt-graph-dot.ok,.mt-graph-dot.run{fill:var(--mt-run,var(--dsw-alias-state-ok-primary,#15803d))}
+.mt-graph-dot.gate{fill:var(--mt-gate,var(--dsw-alias-state-warning-primary,#b45309))}
+.mt-graph-id{font-family:var(--dsh-font-code,ui-monospace,monospace);font-size:11px;fill:var(--dsw-alias-label-primary,var(--dsh-fg,#1f2328))}
+.mt-graph-title{font-size:12px;fill:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
 .mt-team{border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:12px;padding:14px;margin-top:12px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
 .mt-team-h{display:flex;align-items:center;gap:8px;font-size:14px}
 .mt-team-n{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font-variant-numeric:tabular-nums}
@@ -598,7 +610,112 @@ function TaskDetail({ task, members, onBack }) {
       )
     }
 
-    function Tasks({ snapshot, onOpen }) {
+    function TaskGraph({ snapshot, onOpen }) {
+      const tasks = snapshot.board?.tasks ?? []
+      if (tasks.length === 0) return h('div', { className: 'mt-empty' }, '还没有任务。')
+
+      const byId = new Map(tasks.map((task) => [task.id, task]))
+      const memo = new Map()
+      /** @param {any} task @param {Set<string>} seen */
+      const levelOf = (task, seen) => {
+        if (memo.has(task.id)) return memo.get(task.id)
+        if (seen.has(task.id)) return 0
+        seen.add(task.id)
+        const deps = (task.deps ?? []).filter((dep) => byId.has(dep))
+        const level = deps.length === 0 ? 0 : Math.max(...deps.map((dep) => levelOf(byId.get(dep), seen))) + 1
+        memo.set(task.id, level)
+        return level
+      }
+
+      /** @type {any[][]} */
+      const levels = []
+      for (const task of tasks) {
+        const level = levelOf(task, new Set())
+        if (!levels[level]) levels[level] = []
+        levels[level].push(task)
+      }
+
+      const NODE_W = 176
+      const NODE_H = 54
+      const GAP_X = 96
+      const GAP_Y = 26
+      const PAD = 20
+      /** @type {Map<string, {x:number,y:number}>} */
+      const pos = new Map()
+      levels.forEach((list, level) => {
+        list.forEach((task, row) => {
+          pos.set(task.id, { x: PAD + level * (NODE_W + GAP_X), y: PAD + row * (NODE_H + GAP_Y) })
+        })
+      })
+      const rows = Math.max(1, ...levels.map((list) => list.length))
+      const width = PAD * 2 + levels.length * NODE_W + Math.max(0, levels.length - 1) * GAP_X
+      const height = PAD * 2 + rows * NODE_H + Math.max(0, rows - 1) * GAP_Y
+
+      const edges = []
+      for (const task of tasks) {
+        for (const dep of task.deps ?? []) {
+          const from = pos.get(dep)
+          const to = pos.get(task.id)
+          if (!from || !to) continue
+          const x1 = from.x + NODE_W
+          const y1 = from.y + NODE_H / 2
+          const x2 = to.x
+          const y2 = to.y + NODE_H / 2
+          const mid = (x1 + x2) / 2
+          edges.push(`M${x1} ${y1} C ${mid} ${y1}, ${mid} ${y2}, ${x2} ${y2}`)
+        }
+      }
+
+      const shortTitle = (title) => (title.length > 12 ? `${title.slice(0, 12)}…` : title)
+
+      return h(
+        'div',
+        { className: 'mt-graph-wrap' },
+        h(
+          'svg',
+          { className: 'mt-graph', width, height, viewBox: `0 0 ${width} ${height}`, role: 'img', 'aria-label': '任务依赖图' },
+          h(
+            'defs',
+            null,
+            h(
+              'marker',
+              { id: 'mt-arrow', markerWidth: 8, markerHeight: 8, refX: 6, refY: 3, orient: 'auto' },
+              h('path', { d: 'M0,0 L6,3 L0,6 z', fill: 'currentColor' }),
+            ),
+          ),
+          edges.map((d, i) => h('path', { key: `e${i}`, d, className: 'mt-graph-edge', markerEnd: 'url(#mt-arrow)' })),
+          levels.flatMap((list) =>
+            list.map((task) => {
+              const point = pos.get(task.id)
+              const tone = task.status === 'done' ? 'ok' : task.view === 'gate' ? 'gate' : task.view === 'running' ? 'run' : 'idle'
+              return h(
+                'g',
+                {
+                  key: task.id,
+                  transform: `translate(${point.x} ${point.y})`,
+                  className: 'mt-graph-node',
+                  role: 'button',
+                  tabIndex: 0,
+                  onClick: () => onOpen(task.id),
+                },
+                h('rect', { width: NODE_W, height: NODE_H, rx: 10, className: `mt-graph-box ${tone}` }),
+                h('circle', { cx: 14, cy: 18, r: 4, className: `mt-graph-dot ${tone}` }),
+                h('text', { x: 24, y: 22, className: 'mt-graph-id' }, shortId(task.id)),
+                h('text', { x: 24, y: 42, className: 'mt-graph-title' }, shortTitle(task.title ?? '')),
+              )
+            }),
+          ),
+        ),
+        h(
+          'p',
+          { className: 'mt-muted-sm', style: { marginTop: 8 } },
+          `${tasks.length} 个任务 · 依赖从左到右 · 点一个节点看详情`,
+        ),
+      )
+    }
+
+function Tasks({ snapshot, onOpen }) {
+      const [graph, setGraph] = useState(false)
       const board = snapshot.board ?? { columns: {}, tasks: [] }
       const byId = new Map((board.tasks ?? []).map((task) => [task.id ?? task.taskId, task]))
       const memberName = new Map((snapshot.members ?? []).map((m) => [m.id, m.instanceName || m.roleId]))
@@ -613,8 +730,12 @@ function TaskDetail({ task, members, onBack }) {
           h('span', null, `${(board.columns?.running ?? []).length} 个在跑`),
           h('i', { className: 'mt-sep' }),
           h('span', null, `${(board.columns?.gate ?? []).length} 个待裁决`),
+          h('span', { className: 'mt-grow' }),
+          h('button', { type: 'button', className: 'mt-btn', onClick: () => setGraph(!graph) }, graph ? '看板' : '依赖图'),
         ),
-        h(
+        graph
+          ? h(TaskGraph, { snapshot, onOpen })
+          : h(
           'div',
           { className: 'mt-cols', style: { marginTop: 12 } },
           BUCKETS.map(([bucket, label]) => {
