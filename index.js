@@ -51,6 +51,7 @@ export async function apply(ctx, config) {
     { createProjectUpdateCommand },
     { createMigrateCommand },
     { createRolePublishCommand },
+    { createGlobalRoleUpdateCommand },
     { openMemoryStore },
     { openEffectReceipts },
   ] = await Promise.all([
@@ -74,6 +75,7 @@ export async function apply(ctx, config) {
     import('./src/app/project-update-command.js'),
     import('./src/app/migrate-command.js'),
     import('./src/app/role-publish-command.js'),
+    import('./src/app/global-role-update-command.js'),
     import('./src/adapters/memory-store.js'),
     import('./src/adapters/effect-receipts.js'),
   ])
@@ -356,6 +358,19 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
           publishRole(invocation?.rawInput, invocation?.agent?.id ?? invocation?.agentId ?? null),
       }),
     'myteam/role-publish-command',
+  )
+
+  // 人类编辑全局角色（契约 05 §五）：走与项目角色同一套 updateRole（保留历史、内容没变不写）。
+  const updateGlobalRole = createGlobalRoleUpdateCommand({ runtime: rt, globalRootOf: () => globalRoot })
+  ctx.effect(
+    () =>
+      ctx.commands.register({
+        name: 'myteam_global_role_update',
+        description: '人类编辑全局角色：改 profile / capability，自动涨版本并留一条历史',
+        input: { hint: '{"roleId":"code-front","summary":"改了什么","patch":{"profile":{"purpose":"新职责"}}}' },
+        handler: async (invocation) => updateGlobalRole(invocation?.rawInput),
+      }),
+    'myteam/global-role-update-command',
   )
 
   // 项目设置：人类改 project.json 的入口（提案 C，docs/contracts/03）。

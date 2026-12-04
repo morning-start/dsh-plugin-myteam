@@ -2353,10 +2353,12 @@ function Settings({ snapshot, onUpdate, message, busy, onMigrate, migrateMessage
       )
     }
 
-function GlobalRoles({ snapshot }) {
+function GlobalRoles({ snapshot, onUpdate, message, busy }) {
       const global = snapshot.global
       const roles = global?.roles ?? []
       const [copied, setCopied] = useState(false)
+      const [editingId, setEditingId] = useState(null)
+      const [form, setForm] = useState({ name: '', purpose: '', instructions: '', tools: '', zones: '', summary: '' })
       const sample = `/myteam_role_publish ${JSON.stringify({ roleId: (snapshot.roles ?? [])[0]?.id ?? 'code-front' })}`
 
       return h(
@@ -2421,6 +2423,25 @@ function GlobalRoles({ snapshot }) {
                     h('span', { className: 'mt-tag mt-mono' }, role.id),
                     h('span', { className: 'mt-grow' }),
                     h('span', { className: 'mt-tag' }, role.scope ?? 'global'),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'mt-btn',
+                        onClick: () => {
+                          setEditingId(editingId === role.id ? null : role.id)
+                          setForm({
+                            name: role.name ?? '',
+                            purpose: role.purpose ?? '',
+                            instructions: role.instructions ?? '',
+                            tools: role.allow.join(', '),
+                            zones: role.writeZones.join(', '),
+                            summary: '',
+                          })
+                        },
+                      },
+                      editingId === role.id ? '收起' : '编辑',
+                    ),
                   ),
                   h('p', { className: 'mt-muted-sm', style: { marginTop: 6 } }, role.purpose ?? '（没有写职责）'),
                   h(
@@ -2437,6 +2458,79 @@ function GlobalRoles({ snapshot }) {
                   ),
                   role.hash
                     ? h('div', { className: 'mt-def-zone' }, h('span', { className: 'mt-k' }, 'hash'), h('span', { className: 'mt-v mt-mono' }, String(role.hash).slice(0, 20)))
+                    : null,
+                  editingId === role.id
+                    ? h(
+                        'div',
+                        null,
+                        h(
+                          'div',
+                          { className: 'mt-form', style: { marginTop: 8 } },
+                          h(
+                            'label',
+                            { className: 'mt-field' },
+                            h('span', { className: 'mt-field-k' }, '名字'),
+                            h('input', { className: 'mt-input', value: form.name, onChange: (event) => setForm({ ...form, name: event.target.value }) }),
+                          ),
+                          h(
+                            'label',
+                            { className: 'mt-field' },
+                            h('span', { className: 'mt-field-k' }, '职责（一句话）'),
+                            h('input', { className: 'mt-input', value: form.purpose, onChange: (event) => setForm({ ...form, purpose: event.target.value }) }),
+                          ),
+                          h(
+                            'label',
+                            { className: 'mt-field' },
+                            h('span', { className: 'mt-field-k' }, '工具（逗号分隔）'),
+                            h('input', { className: 'mt-input', value: form.tools, onChange: (event) => setForm({ ...form, tools: event.target.value }) }),
+                          ),
+                          h(
+                            'label',
+                            { className: 'mt-field' },
+                            h('span', { className: 'mt-field-k' }, '写集 zone（逗号分隔，可空 = 只读）'),
+                            h('input', { className: 'mt-input', value: form.zones, onChange: (event) => setForm({ ...form, zones: event.target.value }) }),
+                          ),
+                        ),
+                        h(
+                          'label',
+                          { className: 'mt-field', style: { marginTop: 8 } },
+                          h('span', { className: 'mt-field-k' }, '人设 instructions（留空则不改）'),
+                          h('textarea', { className: 'mt-input', rows: 3, value: form.instructions, onChange: (event) => setForm({ ...form, instructions: event.target.value }) }),
+                        ),
+                        h(
+                          'label',
+                          { className: 'mt-field', style: { marginTop: 8 } },
+                          h('span', { className: 'mt-field-k' }, '改动摘要（必填，进历史）'),
+                          h('input', { className: 'mt-input', value: form.summary, onChange: (event) => setForm({ ...form, summary: event.target.value }) }),
+                        ),
+                        message ? h('p', { className: 'mt-muted-sm', style: { marginTop: 8 } }, message) : null,
+                        h(
+                          'div',
+                          { className: 'mt-actions', style: { marginTop: 8 } },
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'mt-btn primary',
+                              disabled: busy,
+                              onClick: () => {
+                                const patch = {
+                                  profile: { name: form.name.trim(), purpose: form.purpose.trim() },
+                                  capability: {
+                                    toolPolicy: {
+                                      allow: form.tools.split(',').map((item) => item.trim()).filter(Boolean),
+                                    },
+                                    writeZones: form.zones.split(',').map((item) => item.trim()).filter(Boolean),
+                                  },
+                                }
+                                if (form.instructions.trim() !== '') patch.profile.instructions = form.instructions.trim()
+                                onUpdate({ roleId: role.id, summary: form.summary.trim(), patch })
+                              },
+                            },
+                            busy ? '保存中…' : '保存到全局库',
+                          ),
+                        ),
+                      )
                     : null,
                 ),
               ),
@@ -2849,6 +2943,8 @@ function MemberDetail({ member, teamName, onBack }) {
       const [projectMessage, setProjectMessage] = useState(null)
       const [migrateBusy, setMigrateBusy] = useState(false)
       const [migrateMessage, setMigrateMessage] = useState(null)
+      const [globalBusy, setGlobalBusy] = useState(false)
+      const [globalMessage, setGlobalMessage] = useState(null)
       const [approveError, setApproveError] = useState(null)
       const { status, snapshot, error, refresh } = useSnapshot(ctx, activeSessionId)
 
@@ -2957,6 +3053,31 @@ function MemberDetail({ member, teamName, onBack }) {
             setProjectMessage(cause instanceof Error ? cause.message : String(cause))
           } finally {
             setProjectBusy(false)
+          }
+        },
+        [ctx, activeSessionId, refresh],
+      )
+
+      const runGlobalUpdate = useCallback(
+        async (payload) => {
+          const remote = ctx?.remote?.commands
+          if (!remote || typeof remote.execute !== 'function') {
+            setGlobalMessage('客户端没有拿到 ctx.remote.commands，改不了全局角色')
+            return
+          }
+          setGlobalBusy(true)
+          setGlobalMessage(null)
+          try {
+            const line = '/myteam_global_role_update ' + JSON.stringify(payload)
+            const execution = await remote.execute(activeSessionId, line, [], new AbortController().signal)
+            const unwrapped = execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
+            const result = unwrapped?.result
+            setGlobalMessage(result?.text ?? '没有返回内容')
+            await refresh()
+          } catch (cause) {
+            setGlobalMessage(cause instanceof Error ? cause.message : String(cause))
+          } finally {
+            setGlobalBusy(false)
           }
         },
         [ctx, activeSessionId, refresh],
@@ -3076,7 +3197,12 @@ function MemberDetail({ member, teamName, onBack }) {
           return h(Definitions, { snapshot })
         }
         if (view === 'global') {
-          return h(GlobalRoles, { snapshot })
+          return h(GlobalRoles, {
+            snapshot,
+            onUpdate: runGlobalUpdate,
+            message: globalMessage,
+            busy: globalBusy,
+          })
         }
         if (view === 'settings') {
           return h(Settings, {

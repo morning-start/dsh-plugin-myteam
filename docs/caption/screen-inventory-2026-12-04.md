@@ -39,14 +39,13 @@
 | `p-verdict` | 独立裁决弹层 | 数据已有：任务详情里带最近 3 条 verdict；做成弹层只是 UI |
 | `p-role` | 单角色详情页 | 定义页已列出全部字段，缺"点进去看一个人设全文" |
 
-## 三、缺契约 / 缺层（9 屏）
+## 三、缺契约 / 缺层（8 屏）
 
 发布与迁移的选项与建议写在 [04-提案-发布与迁移.md](../contracts/04-提案-发布与迁移.md)；global 层按约定推迟到 0.1.0 之后。
 
 | 设计稿 | 缺什么 |
 |---|---|
 | `g-overview` | 全局概览：现在只有 project 级投影，没有跨项目的读取面 |
-| `g-role-edit` | 全局角色的人类编辑入口（现在只能发布进来；改要么重发，要么手改文件） |
 | `g-blueprints` / `g-blueprint` / `g-blueprint-edit` | 蓝图库整套没有模型（事件目录里没有 blueprint） |
 | `g-workflows` / `g-workflow` / `g-workflow-edit` | 工作流同上 |
 | `g-publish` | 发布到全局库：依赖蓝图 / 角色库两层 |

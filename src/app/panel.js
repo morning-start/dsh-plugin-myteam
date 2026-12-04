@@ -305,6 +305,14 @@ export function buildPanelSnapshot(projection, options = {}) {
       (options.memory?.banks ?? []).length,
       (options.memory?.entries ?? []).length,
       options.audit?.[options.audit.length - 1]?.seq ?? 0,
+      // 全局角色库是文件（契约 05），改它不产生事件：把 id + contentHash 拼进指纹，
+      // 否则改了全局库面板不会刷新——这和 project.json 的 zones.revision 是同一个道理。
+      options.globalRoles
+        ? [...options.globalRoles.entries()]
+            .map(([id, role]) => id + (role?.meta?.contentHash ?? ''))
+            .sort()
+            .join('|')
+        : '',
       unavailable.length,
       roles ? roles.size : 0,
     ].join('|'),

@@ -816,3 +816,15 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   教训：替身只该替 IO，不该替校验。
 - 真机：发布成功 → 再发得到「已经发布过」→ 面板「1 个全局角色」。截图 `docs/caption/global-roles-2026-12-04.png`。
 - 盘点表 **30 已实现 / 0 可做未做 / 9 缺契约**（剩 `g-role-edit`、`g-overview`、蓝图 3、工作流 3、`g-publish` 另一半）。
+
+### 3.40 编辑全局角色，以及"改了文件面板不刷新"（2026-12-04）
+
+- `/myteam_global_role_update`（人类命令）：走与项目角色同一套 `updateRole`——只改给了的字段、
+  没变不写文件不涨版本、变了 `version + 1` 并留一条历史（`actor: human`，`summary` 必填）。
+- 面板：全局角色卡「编辑」→ 内联表单（名字 / 职责 / 工具 / 写集 / 人设 / 摘要）→ 保存。走同一条人类命令。
+- **真机踩坑**：编辑成功后文件已是 v2、新 hash，**面板仍显示旧职责**。原因：客户端只按 `stamp` 判断重渲染，
+  而 `stamp` 里没有全局库——新快照被当成"没变化"丢掉。修法：`stamp` 加入全局角色的 `id + contentHash`。
+  教训与 `zones.revision` 同源：**文件型真源必须进指纹**。
+- 真机：改职责 → `已更新全局角色：code-front → version 2`；文件里 history 有 `{revision:2, actor:human, summary:改职责验证}`；
+  再存同样内容 → `没有变化…没有写文件，也没有涨版本`。
+- 截图 `docs/caption/global-role-edit-2026-12-04.png`。盘点表 **31 已实现 / 0 可做未做 / 8 缺契约**。
