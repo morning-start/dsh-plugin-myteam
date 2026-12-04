@@ -913,3 +913,13 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   2. `standard` 会话 → 「团队视图」页签 → 「团队视图不可用（预设：standard）…不读当前项目，也不会自动初始化项目」。
 - 顺带发现并修掉：`useSession` 是**带 selector 的 hook**（`useSession(selector)`），直接调用会 `selector is not a function` 并让整个槽位崩；
   面板绑会话 id 的顺序改成：页签给的 `sessionId` → 模块缓存 → `useSessions` 里的第一项。
+
+### 3.47 UI 布局收口（m6-ui-layout，2026-12-04）
+
+- 用户验收：「这个 UI 基本上没什么问题了。这两个分开了……可以打一个『UI 布局完成』的标签」。
+- 打 tag **`m6-ui-layout`**（注解 tag），点在本轮收口提交上。它代表的口径：
+  - **布局定稿**：全局 = 左侧栏 MyTeam；项目 = 会话「对话 / 轨迹」后的「团队视图」页签；顶栏两个混合按钮已删。
+  - 39 屏设计稿 → 38 屏有效（`g-overview` 删除），38/38 已实现（见 `screen-inventory-2026-12-04.md`）。
+  - 面板十一个页签、蓝图 / 工作流库、全局角色编辑、复制 / 下架、设置页、裁决面板等都已接上。
+- **tag 不代表可以发布**：`v0.1.0` 仍未打、未推；`g-publish` 的反向发布（项目→全局）未做；
+  项目视图的**正例**（MyTeam 预设会话能看 + 自动初始化）在沙盒里没验到（现有会话全是 `standard`）。

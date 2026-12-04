@@ -375,6 +375,11 @@ fixture 只在 `tmp/sandboxes/dev`，不进仓库。
 去掉了顶栏两个按钮。坑：`useSession` 必须传 selector；面板绑会话 id 的兜底顺序是 页签 sessionId → 模块缓存 → 会话列表首项。
 **未验**：沙盒现有会话全是 standard，没有 myteam 会话可验正例与自动初始化。
 
+**UI 布局定稿：`m6-ui-layout`**（2026-12-04，用户验收）：全局 = 左侧栏 MyTeam；项目 = 会话「轨迹」旁的「团队视图」页签；
+38/38 设计屏有效实现（`g-overview` 删除）。**tag 不等于可发布**：`v0.1.0` 仍未打，反向发布未做，项目视图正例未验。
+
+历史里程碑 tag：b1–b8、m1-approval、m2-preset、m3-member-delivery、m4-memory、m5-panel-visual、**m6-ui-layout**。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。
