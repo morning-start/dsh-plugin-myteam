@@ -579,3 +579,10 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   磁盘上的回执：`myteam_effects/receipts/deploy-demo.json`，
   `status: completed`、`payloadHash: sha256:295aff…`、`result: {"ok":true}`。
 - 单测：同 key 同 hash 不重放 / 同 key 不同 hash 冲突 / requested→accepted→completed / 终态再 settle 被拒。
+
+### 3.22 发布前收尾：图标与文案（2026-12-04）
+
+- `icon.svg` 从虚线占位换成**蓝底双人标记**（36×36，圆角方，主色 #2f5fd0）。
+- `locale/zh.json` / `locale/en.json` 的 `meta.description` 都改成「这插件干什么、怎么触发」：
+  选「MyTeam 团队」预设 → 建队 / 聘任 / 派活 / 审阅；顶栏「团队」打开看板、运行、知识、记忆、审计。
+- 门禁：`npm test` 502 通过，`check-project` 12/12（locale 规则没有异议）。
