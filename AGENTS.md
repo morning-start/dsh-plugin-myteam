@@ -289,7 +289,7 @@ settle 走 `requested → accepted → completed / failed`，非法边拒。`pay
 人设 / 工具面 / 写集 / 内容 hash，全读文件（D18）。快照新增 `roles` 数组与 `project.zones`。
 坑：`index.js` 里重复写 `zones` 键，后者覆盖前者，页面显示"没有读到 zones"——只留完整映射才对。
 
-**设计稿盘点**（2026-12-04）：docs/caption/screen-inventory-2026-12-04.md 把 39 屏分成三类——已实现 24、可做未做 1、缺契约/缺层 14。收口 v0.1.0 看那份表。
+**设计稿盘点**（2026-12-04）：docs/caption/screen-inventory-2026-12-04.md 把 39 屏分成三类——已实现 25、可做未做 0、缺契约/缺层 14。收口 v0.1.0 看那份表。
 
 **撤销尝试**（2026-12-04）：`myteam_task_revoke`（第 28 个队长工具）写 `task.revoked`（契约 #15）——
 真机上 `interrupt` 只停会话、不关 attempt，结果 cancel / release 都被 `MEMBER_BUSY` 挡住；
@@ -315,6 +315,10 @@ fixture 只在 `tmp/sandboxes/dev`，不进仓库。
 **召唤成员**（2026-12-04）：`p-summon` 就是聘任——面板表单加了**角色单选列表**（名称/hash/写集/工具）与
 「在册 N 名、深度上限 2」；**不显示设计稿的"名额 6/8"**，因为模型里没有成员数量上限，没的约束不画。
 盘点表 24 已实现 / 1 可做未做。
+
+**设置页 + 写入提案**（2026-12-04）：设置页只读（项目字段 / 存储域名 / 改 `project.json` 的三步 + 骨架），
+写入端留给你拍板，提案在 `docs/contracts/03-提案-项目设置写入.md`（建议：人类命令改文件 + 审计留痕，
+不加 `project.updated` 事件，避免文件与事件互为副本）。盘点表 **25 已实现 / 0 可做未做**。
 
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；

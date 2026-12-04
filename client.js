@@ -48,6 +48,7 @@ window.__ModuleLoader__.load({
       { id: 'knowledge', label: '知识', icon: 'M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h6' },
       { id: 'memory', label: '记忆', icon: 'M12 3a7 7 0 0 0-7 7c0 3 2 5 4 6v3h6v-3c2-1 4-3 4-6a7 7 0 0 0-7-7z' },
       { id: 'defs', label: '定义', icon: 'M4 5h16M4 12h10M4 19h7' },
+      { id: 'settings', label: '设置', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2' },
       { id: 'audit', label: '审计', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2' },
     ]
 
@@ -2062,6 +2063,74 @@ function RoleDetail({ role, members, onBack }) {
       )
     }
 
+function Settings({ snapshot }) {
+      const project = snapshot.project
+      const zones = project?.zones?.zones ?? null
+      const skeleton = JSON.stringify(
+        {
+          projectId: project?.projectId ?? 'my-project',
+          schemaVersion: project?.schemaVersion ?? 1,
+          name: project?.name ?? '项目名',
+          zones: { zones: { frontend: ['src/web/**'] }, revision: 1 },
+        },
+        null,
+        2,
+      )
+      const row = (key, value, mono) =>
+        h(
+          'div',
+          { className: 'mt-team-meta', style: { gridTemplateColumns: '110px 1fr' } },
+          h('span', { className: 'mt-k' }, key),
+          h('span', { className: classNameOf(mono), style: { overflowWrap: 'anywhere' } }, value),
+        )
+      const classNameOf = (mono) => (mono ? 'mt-v mt-mono' : 'mt-v')
+
+      return h(
+        'div',
+        null,
+        h(Unavailable, { snapshot }),
+        h(
+          'p',
+          { className: 'mt-mem-sub' },
+          h('span', null, '配置与存储'),
+          h('span', { className: 'mt-grow' }),
+          h('span', { className: 'mt-muted-sm' }, '定义落文件、运行态落事件（D18）：这里只读，改文件在编辑器里'),
+        ),
+        h(
+          'section',
+          { className: 'mt-team' },
+          h('div', { className: 'mt-team-h' }, h('b', null, '项目'), h('span', { className: 'mt-grow' }), h('span', { className: 'mt-tag mt-mono' }, project?.initialized ? 'project.json' : '未初始化')),
+          row('projectId', project?.projectId ?? '—', true),
+          row('name', project?.name ?? '—'),
+          row('schemaVersion', String(project?.schemaVersion ?? '—'), true),
+          row('zones', zones ? Object.keys(zones).join(' / ') : project?.reason ?? '没有读到 zones'),
+          row('角色定义', `${(snapshot.roles ?? []).length} 个（roles/*.json）`),
+        ),
+        h(
+          'section',
+          { className: 'mt-team' },
+          h('div', { className: 'mt-team-h' }, h('b', null, '存储'), h('span', { className: 'mt-grow' }), h('span', { className: 'mt-muted-sm' }, '都是宿主的 storageDomain，路径由宿主决定')),
+          row('事件', 'myteam_events / events', true),
+          row('记忆', 'myteam_memory / banks + entries', true),
+          row('副作用回执', 'myteam_effects / receipts', true),
+          row('会话缓存', 'session_projcache（宿主侧）', true),
+        ),
+        h(
+          'section',
+          { className: 'mt-team' },
+          h('div', { className: 'mt-team-h' }, h('b', null, '怎么改项目设置'), h('span', { className: 'mt-grow' }), h('span', { className: 'mt-tag' }, '只读')),
+          h(
+            'p',
+            { className: 'mt-muted-sm', style: { marginTop: 8, lineHeight: 1.8 } },
+            '1. 在工作区根目录打开 project.json；2. 改 zones（zone 名 → glob 列表），保存；3. 回面板点「刷新」——快照的 stamp 变了就会重渲染。',
+            h('br'),
+            '面板不写这个文件：人类直接改，还是走一条 project.updated 事件，是还没有拍板的问题（见 docs/contracts/03）。',
+          ),
+          h('pre', { className: 'mt-pre', style: { whiteSpace: 'pre-wrap' } }, skeleton),
+        ),
+      )
+    }
+
 function Definitions({ snapshot }) {
       const [openRoleId, setOpenRoleId] = useState(null)
       const project = snapshot.project
@@ -2628,6 +2697,9 @@ function MemberDetail({ member, teamName, onBack }) {
         }
         if (view === 'defs') {
           return h(Definitions, { snapshot })
+        }
+        if (view === 'settings') {
+          return h(Settings, { snapshot })
         }
         if (view === 'team') {
           if (openMember) {

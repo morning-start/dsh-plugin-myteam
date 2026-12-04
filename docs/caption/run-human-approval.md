@@ -723,3 +723,15 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   所以这里只显示"在册 N 名"，不编一个分母——没有的约束不画出来。
 - 真机：点 `code-front` → 生成 `myteam_appoint {teamId, roleId:"code-front"}`（zone 由表单另填）。
 - 截图 `docs/caption/summon-role-picker-2026-12-04.png`。盘点表 24 已实现 / 1 可做未做。
+
+### 3.33 设置页（只读）与写入提案（2026-12-04）
+
+- 左侧栏多一个「设置」：项目字段（projectId / name / schemaVersion / zones / 角色数）、
+  存储域名（`myteam_events` / `myteam_memory` / `myteam_effects` / 宿主侧会话缓存）、
+  以及"怎么改项目设置"的三步说明 + 可复制的 `project.json` 骨架。
+- **写入端故意留空**。`project.json` 是定义文件（D18），"人类直接改"和"写一条 `project.updated` 事件"
+  各有代价，写成提案：[docs/contracts/03-提案-项目设置写入.md](../contracts/03-提案-项目设置写入.md)。
+  我的建议是先做 C（人类命令改文件 + 审计留痕），不做 B（新事件），因为 B 会让文件与事件互为副本。
+- 快照 `project` 补了 `schemaVersion`。
+- 真机：设置页显示 `dev / dev 验证项目 / schemaVersion 1 / 7 个 zone / 1 个角色定义`。
+- 截图 `docs/caption/settings-page-2026-12-04.png`。盘点表 **25 已实现 / 0 可做未做**。

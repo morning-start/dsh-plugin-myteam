@@ -262,6 +262,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
                     projectId: raw.projectId ?? null,
                     name: raw.name ?? null,
                     zones: raw.zones ?? null,
+                    schemaVersion: raw.schemaVersion ?? null,
                   }
                 : { initialized: false, reason: '工作区里还没有 project.json' }
             }
