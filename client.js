@@ -1747,7 +1747,7 @@ function InstructionCard({ title, hint, specs, makeParams, onClose, choices }) {
       )
     }
 
-function Team({ snapshot, onOpen, dissolve }) {
+function Team({ snapshot, onOpen, dissolve, onLoadAgentLog }) {
       const [tree, setTree] = useState(false)
       const [creatingTeam, setCreatingTeam] = useState(false)
       const [appointingTeam, setAppointingTeam] = useState(null)
@@ -1909,6 +1909,80 @@ function Team({ snapshot, onOpen, dissolve }) {
                 ),
           )
         }),
+        h(Subagents, {
+          items: snapshot.subagents ?? [],
+          onLoadLog: onLoadAgentLog ?? (async () => ({ error: '面板没有接上读取通道' })),
+        }),
+      )
+    }
+
+    /** 临时子代理（subagent 工具派出去的）：不在名册里，只能按"当前加载的会话"列。 */
+    function Subagents({ items, onLoadLog }) {
+      const [openId, setOpenId] = useState(null)
+      const [busyId, setBusyId] = useState(null)
+      const [logs, setLogs] = useState({})
+      const open = async (sessionId) => {
+        if (openId === sessionId) {
+          setOpenId(null)
+          return
+        }
+        setOpenId(sessionId)
+        if (logs[sessionId]) return
+        setBusyId(sessionId)
+        try {
+          const result = await onLoadLog(sessionId)
+          setLogs((prev) => ({ ...prev, [sessionId]: result }))
+        } finally {
+          setBusyId(null)
+        }
+      }
+      return h(
+        'section',
+        { className: 'mt-team', style: { marginTop: 12 } },
+        h(
+          'div',
+          { className: 'mt-team-h' },
+          h('b', null, '子代理'),
+          h('span', { className: 'mt-tag' }, `${items.length} 个在跑`),
+          h('span', { className: 'mt-grow' }),
+          h('span', { className: 'mt-muted-sm' }, '宿主只列当前加载的会话；成员在名册里，这里不重复'),
+        ),
+        items.length === 0
+          ? h('p', { className: 'mt-muted-sm', style: { marginTop: 6 } }, '没有正在加载的子代理会话。')
+          : h(
+              'div',
+              { style: { marginTop: 6, display: 'flex', flexDirection: 'column', gap: 6 } },
+              items.map((item) =>
+                h(
+                  'div',
+                  { key: item.sessionId },
+                  h(
+                    'div',
+                    { className: 'mt-actions', style: { alignItems: 'center' } },
+                    h('span', { className: 'mt-tag mt-mono' }, item.sessionId),
+                    item.preset ? h('span', { className: 'mt-tag' }, item.preset) : null,
+                    item.cwd ? h('span', { className: 'mt-muted-sm', title: item.cwd }, item.cwd.length > 40 ? `…${item.cwd.slice(-38)}` : item.cwd) : null,
+                    h('span', { className: 'mt-grow' }),
+                    h('button', { type: 'button', className: 'mt-btn', onClick: () => open(item.sessionId) }, openId === item.sessionId ? '收起记录' : '看记录'),
+                  ),
+                  openId === item.sessionId
+                    ? h(
+                        'div',
+                        { style: { marginTop: 6 } },
+                        busyId === item.sessionId
+                          ? h('p', { className: 'mt-muted-sm' }, '正在读…')
+                          : logs[item.sessionId]?.error
+                            ? h('p', { className: 'mt-muted-sm' }, `读不到：${logs[item.sessionId].error}`)
+                            : h(
+                                'pre',
+                                { className: 'mt-pre', style: { maxHeight: 260, overflow: 'auto', whiteSpace: 'pre-wrap' } },
+                                (logs[item.sessionId]?.lines ?? []).join('\n') || '没有记录',
+                              ),
+                      )
+                    : null,
+                ),
+              ),
+            ),
       )
     }
 
@@ -3608,6 +3682,30 @@ function MemberDetail({ member, teamName, onBack, onLoadLog }) {
         [ctx, activeSessionId],
       )
 
+      const runAgentLog = useCallback(
+        async (sessionId) => {
+          const remote = ctx?.remote?.commands
+          if (!remote || typeof remote.execute !== 'function') return { error: '客户端没有拿到 ctx.remote.commands' }
+          try {
+            const execution = await remote.execute(
+              activeSessionId,
+              `/myteam_agent_log ${JSON.stringify({ sessionId })}`,
+              [],
+              new AbortController().signal,
+            )
+            const unwrapped = execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
+            const result = unwrapped?.result
+            if (!result) return { error: '宿主没有返回结果' }
+            if (result.kind === 'error') return { error: result.text ?? '读取失败' }
+            const lines = String(result.text ?? '').split('\n').slice(1)
+            return { text: result.text ?? '', lines: lines.length > 0 ? lines : [result.text ?? ''] }
+          } catch (cause) {
+            return { error: cause instanceof Error ? cause.message : String(cause) }
+          }
+        },
+        [ctx, activeSessionId],
+      )
+
       const runGlobalAction = useCallback(
         async (command, payload) => {
           const line =
@@ -3794,6 +3892,7 @@ function MemberDetail({ member, teamName, onBack, onLoadLog }) {
           return h(Team, {
             snapshot,
             onOpen: setOpenMemberId,
+            onLoadAgentLog: runAgentLog,
             dissolve: {
               confirmingId: dissolveId,
               busy: dissolveBusy,

@@ -1038,3 +1038,21 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 截图 `docs/caption/member-log-2026-12-05.png`。单测 562 pass（member-log 5 条）。
 - 注意：`tmp/edge-profile` 是跑 CDP 时留下的 Edge 配置，会被 `depends:bare-name` 扫到（里面是浏览器扩展）；
   验证完要删掉或移到仓库外，否则 check 会红。
+
+### 3.55 临时子代理列表（2026-12-05）
+
+- 用户同意把"临时子代理"也列出来（不在名册里的那些）。
+- 宿主这边查到的边界（探针实测，已删除探针）：
+  - `ctx.subagents.listDescendants(...)` 传 sessionId 返回 `{}`；传 `invocation.agent` 报
+    `subagent tree access requires the exact live caller`；`ctx.sessions.list()` 只给**当前加载**的会话，
+    header 里没有 `parentSessionId`。**拿不到可靠的父子关系**，所以不编。
+  - MyTeam 预设里**没有 `subagent` 工具**（实测让队长调 `subagent` 直接被拒），所以这个预设下的子代理就是聘任出来的成员。
+- 实现：快照新增 `subagents` = `sessions.list()` 里**去掉成员与会话队长**、`preset` 为 myteam/null 的会话（最多 20），
+  只给"会话 id / cwd / preset"，不声称父子关系；团队页底部新增「子代理」区，每行「看记录」。
+- 新命令 `/myteam_agent_log {sessionId}`：读任意已加载会话的最近事件（临时子代理没有成员记录，不能走 member_log 的成员校验），
+  格式化与 member_log 共用（思考 / → 工具 / ← 结果，过滤 step 心跳）。
+- 真机：团队页出现「子代理 · 0 个在跑 · 没有正在加载的子代理会话。」（当时只有队长会话加载着）；
+  截图 `docs/caption/subagents-section-2026-12-05.png`。
+- 单测 565 pass（agent_log 2 条 + panel `subagents` 过滤 1 条）。
+- **没验到**：真实存在一个临时子代理时的列表与记录（这个预设造不出临时子代理；要验得用标准预设的会话，
+  但那时团队视图本身不可用）。

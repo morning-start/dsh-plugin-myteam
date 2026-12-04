@@ -66,7 +66,7 @@ export async function apply(ctx, config) {
     { updateWorkflow, validateWorkflow, workflowHashOf },
     { createDefinitionSaveCommand },
     { createGlobalCopyCommand, createGlobalArchiveCommand },
-    { createMemberLogCommand },
+    { createAgentLogCommand, createMemberLogCommand },
     { openMemoryStore },
     { openEffectReceipts },
   ] = await Promise.all([
@@ -533,6 +533,19 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
 
           // 成员卡的人设来源：项目优先，全局兜底（内置三人群只种在全局库；聘任也这么解析，契约 02/04 TM1）。
           // 注意不要写进上面的 roles —— 那是项目定义页的列表，混进全局角色会让"项目里有什么"说谎。
+          // 面板的"子代理"区要看到临时子代理：宿主只给当前加载的会话，这里原样交出去，
+          // 由快照过滤掉成员与队长（不编父子关系）。
+          let liveSessions = []
+          try {
+            liveSessions = (ctx.sessions?.list?.() ?? []).map((live) => ({
+              id: live?.header?.id ?? live?.id ?? null,
+              cwd: live?.header?.cwd ?? null,
+              preset: live?.header?.agentPreset ?? null,
+            })).filter((item) => typeof item.id === 'string')
+          } catch {
+            /* 列不出来就是空，面板显示"没有正在运行的子代理" */
+          }
+
           const memberRoles = new Map(globalRoles)
           for (const [id, role] of roles) memberRoles.set(id, role)
 
@@ -540,6 +553,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
             now: clock.now(),
             roles,
             memberRoles,
+            liveSessions,
             memory: memoryStore.ok ? memoryStore.value : null,
             effects: effectReceipts.ok ? effectReceipts.value : null,
             session: { preset, isMyTeam: isMyTeamSession },
@@ -613,6 +627,28 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     rootOf,
   })
   const archiveGlobalDefinition = createGlobalArchiveCommand({ repositories: { global: globalRepositories } })
+  // 临时子代理（subagent 工具）没有成员记录，只能按"当前加载的会话"读；只读。
+  const readAgentLog = createAgentLogCommand({
+    sessionsGet: (id) => {
+      try {
+        return ctx.sessions?.get?.(id) ?? null
+      } catch {
+        return null
+      }
+    },
+    ensureLoaded: (id) => agents.ensureLoaded({ host: 'dsh', id }),
+  })
+  ctx.effect(
+    () =>
+      ctx.commands.register({
+        name: 'myteam_agent_log',
+        description: '读一个已加载子代理会话的最近事件（只读；用于临时子代理）',
+        input: { hint: '{"sessionId":"session-2-xxxx","limit":40}' },
+        handler: async (invocation) => readAgentLog(invocation?.rawInput),
+      }),
+    'myteam/agent-log',
+  )
+
   const readMemberLog = createMemberLogCommand({
     runtime: rt,
     ensureLoaded: (id) => agents.ensureLoaded({ host: 'dsh', id }),

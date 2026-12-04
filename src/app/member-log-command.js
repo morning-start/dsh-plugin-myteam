@@ -67,6 +67,58 @@ function eventsOf(live) {
   return []
 }
 
+/** 把一条会话事件的最近 N 条整理成 {type, at, text}。成员记录与临时子代理记录共用。 */
+export function recentEventsOf(live, limit = 40) {
+  return eventsOf(live)
+    // step/start、step/end 是宿主的心跳，没有内容；展示它们只会把真正的内容挤出屏幕
+    .filter((event) => !String(event?.type ?? event?.kind ?? '').startsWith('step/'))
+    .slice(-limit)
+    .map((event) => ({
+      type: event?.type ?? event?.kind ?? 'unknown',
+      at: event?.at ?? event?.timestamp ?? null,
+      text: textOf(event),
+    }))
+}
+
+/**
+ * 读任意**已加载**会话的最近事件（临时子代理用）。调用方负责确认这个会话属于本工作区。
+ * @param {{ sessionsGet: (id: string) => any, ensureLoaded?: (id: string) => Promise<any> }} deps
+ */
+export function createAgentLogCommand(deps) {
+  return async function handleAgentLog(rawInput) {
+    const raw = typeof rawInput === 'string' ? rawInput.trim() : ''
+    if (raw === '') return { kind: 'error', text: '这条命令要带参数，例如：/myteam_agent_log {"sessionId":"session-2"}' }
+    let request
+    try {
+      request = JSON.parse(raw)
+    } catch {
+      return { kind: 'error', text: '参数必须是 JSON 对象' }
+    }
+    const sessionId = typeof request?.sessionId === 'string' ? request.sessionId.trim() : ''
+    if (sessionId === '') return { kind: 'error', text: 'sessionId 必须是非空字符串' }
+
+    let live = deps.sessionsGet(sessionId)
+    if (!live && typeof deps.ensureLoaded === 'function') {
+      try {
+        await deps.ensureLoaded(sessionId)
+      } catch {
+        /* 读不到就如实说 */
+      }
+      live = deps.sessionsGet(sessionId)
+    }
+    if (!live) return { kind: 'error', text: `会话 "${sessionId}" 当前没有加载，读不到记录` }
+
+    const limit = Number.isInteger(request.limit) && request.limit > 0 ? Math.min(request.limit, 200) : 40
+    const events = recentEventsOf(live, limit)
+    if (events.length === 0) return { kind: 'success', text: `会话 ${sessionId} 里没有可读的事件。`, events: [] }
+    return {
+      kind: 'success',
+      text: `会话 ${sessionId} 最近 ${events.length} 条：\n${events.map((e) => `[${e.type}] ${e.text}`.trim()).join('\n')}`,
+      events,
+    }
+  }
+}
+
 /**
  * @param {{ runtime: { projection: any }, sessionsGet: (id: string) => any, ensureLoaded?: (id: string) => Promise<any> }} deps
  */

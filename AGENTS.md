@@ -407,6 +407,10 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 成员卡角色「未读到」（`memberRoles` 项目优先全局兜底）、卸载会话读不到（`agents.ensureLoaded({host,id})`）、
 记录是一屏转义 JSON（现在压成一行：思考 / → 工具 / 结果，step 事件过滤）。
 
+**临时子代理列表**（2026-12-05）：团队页新增「子代理」区，列出 `sessions.list()` 里去掉成员/队长后的已加载会话，
+每行「看记录」走 `/myteam_agent_log`（只读，与成员记录同一套格式化）。**没有父子信息**（宿主 API 要求 exact live caller），
+所以只列"当前加载的会话"，不编归属；MyTeam 预设本来也没有 `subagent` 工具，这个预设下能造出的子代理就是成员。565 pass。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

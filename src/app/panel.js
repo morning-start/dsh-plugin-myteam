@@ -44,7 +44,8 @@ async function memoryView(memory) {
   try {
     const banks = await memory.listBanks()
     if (!banks?.ok) {
-      return { banks: [], entries: [], error: banks?.error?.message ?? 'memory banks could not be read' }
+    
+  return { banks: [], entries: [], error: banks?.error?.message ?? 'memory banks could not be read' }
     }
     /** @type {any[]} */
     const entries = []
@@ -348,6 +349,16 @@ export function buildPanelSnapshot(projection, options = {}) {
       updatedAt: record.data.updatedAt,
     }))
 
+  // 临时子代理（subagent 工具派出去的）不在名册里；宿主只给得到"当前加载的会话"，
+  // 所以这里只列**同一工作区、同一个 preset、又不是成员的**会话——不编父子关系，也不假装列表完整。
+  const memberSessionIds = new Set(allMembers.filter((record) => record.state === ENTITY_STATE.OK).map((record) => record.data.sessionRef?.id).filter(Boolean))
+  const captainSessionIds = new Set(rows('team').filter((record) => record.state === ENTITY_STATE.OK).map((record) => record.data.captain?.sessionId).filter(Boolean))
+  const subagents = (options.liveSessions ?? [])
+    .filter((item) => item && typeof item.id === 'string' && !memberSessionIds.has(item.id) && !captainSessionIds.has(item.id))
+    .filter((item) => item.preset === 'myteam' || item.preset === null)
+    .slice(0, 20)
+    .map((item) => ({ sessionId: item.id, cwd: item.cwd ?? null, preset: item.preset ?? null }))
+
   return {
     // 轮询用它判断"变了没有"（D31）
     rev: [...projection.entities.values()].reduce((sum, record) => sum + (record.revision ?? 0), 0),
@@ -394,6 +405,7 @@ export function buildPanelSnapshot(projection, options = {}) {
     auditError: options.auditError ?? null,
     project: options.project ?? null,
     session: options.session ?? null,
+    subagents,
     // 定义页：角色清单（id / 人设 / 工具面 / 写集 / 内容 hash）。
     // 和成员卡同一个来源——读不到就是空数组，面板写"没有读到定义"，不编。
     roles: roles

@@ -232,3 +232,17 @@ test('the session preset reaches the snapshot, so the client can gate the projec
   assert.deepEqual(standard.session, { preset: 'standard', isMyTeam: false })
   assert.equal(buildPanelSnapshot(projection).session, null)
 })
+
+test('subagents lists loaded sessions that are neither members nor captains', () => {
+  const snapshot = buildPanelSnapshot(populated(), {
+    now: 1,
+    roles: null,
+    liveSessions: [
+      { id: 's-adhoc', cwd: '/w', preset: 'myteam' },
+      { id: 's-m1', cwd: '/w', preset: 'myteam' },
+      { id: 's-cap', cwd: '/w', preset: 'myteam' },
+      { id: 's-other', cwd: '/w', preset: 'standard' },
+    ],
+  })
+  assert.deepEqual(snapshot.subagents.map((item) => item.sessionId), ['s-adhoc'])
+})

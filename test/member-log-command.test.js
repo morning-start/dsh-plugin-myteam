@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { createMemberLogCommand } from '../src/app/member-log-command.js'
+import { createAgentLogCommand, createMemberLogCommand } from '../src/app/member-log-command.js'
 
 function projectionWithMembers() {
   return {
@@ -95,4 +95,23 @@ test('model content blocks are flattened into readable text, not raw JSON', asyn
   assert.match(result.text, /读完了/)
   assert.match(result.text, /→ read/)
   assert.doesNotMatch(result.text, /"type":"text"/)
+})
+
+test('agent log reads any loaded session (ad-hoc subagents have no member record)', async () => {
+  const cmd = createAgentLogCommand({
+    sessionsGet: (id) =>
+      id === 'session-x'
+        ? { eventsSnapshot: [{ type: 'assistant/message', payload: { message: { content: [{ type: 'text', text: '临时子代理在做' }] } } }] }
+        : null,
+  })
+  const result = await cmd(JSON.stringify({ sessionId: 'session-x' }))
+  assert.equal(result.kind, 'success')
+  assert.match(result.text, /临时子代理在做/)
+})
+
+test('agent log says so when the session is not loaded', async () => {
+  const cmd = createAgentLogCommand({ sessionsGet: () => null })
+  const result = await cmd(JSON.stringify({ sessionId: 'session-y' }))
+  assert.equal(result.kind, 'error')
+  assert.match(result.text, /没有加载/)
 })
