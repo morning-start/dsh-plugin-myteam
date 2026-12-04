@@ -121,12 +121,13 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 `checks.json` 的 `release:pipeline` 盯着这条流水线本身：丢了 tag 触发、丢了版本对账、
 或者开始读仓库里的长期 token，都会红。
 
-## 6.2 用户侧还欠两件事
+## 6.2 用户侧的两件事（2026-12-04 已做）
 
 这两件影响用户在 Plugin Manager 里看到什么，属于产品侧，不属于文档：
 
-- 换掉占位 `icon.svg`（没有图标时宿主画默认图）。
-- `locale/en.json` 的 `meta.description` 是用户在插件管理里读到的那句，要写清"这插件干什么、怎么触发"。
+- ~~换掉占位 `icon.svg`~~：已换成蓝底双人标记（`icon.svg`，36×36）。
+- ~~`locale/en.json` 的 `meta.description`~~：中英文都改成"这插件干什么、怎么触发"的一句话
+  （选「MyTeam 团队」预设 → 建队/聘任/派活/审阅；顶栏「团队」打开看板）。
 
 ## 7. 不要做
 

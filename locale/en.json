@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "MyTeam",
-    "description": "Skeleton for the MyTeam collaboration plugin: registers config and service entry points only; tools and UI come later."
+    "description": "Multi-agent teams: with the \"MyTeam\" preset a session can create a team, appoint members, assign tasks and review results; the Team panel shows the board, runs, knowledge, memory and the audit log."
   }
 }
