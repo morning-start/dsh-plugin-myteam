@@ -107,6 +107,34 @@ export async function handlePanelRequest(projection, rawInput, options = {}) {
  * @param {import('../domain/projection/core.js').Projection} projection
  * @param {{ now?: number }} [options]
  */
+/**
+ * 角色卡共用字段：项目定义页和全局角色库都用这一份。
+ * @param {string} id
+ * @param {any} role
+ */
+function roleView(id, role) {
+  return {
+    id,
+    name: role?.profile?.name ?? null,
+    purpose: role?.profile?.purpose ?? null,
+    allow: [...(role?.capability?.toolPolicy?.allow ?? [])],
+    deny: [...(role?.capability?.toolPolicy?.deny ?? [])],
+    writeZones: [...(role?.capability?.writeZones ?? [])],
+    scope: role?.scope ?? null,
+    hash: role?.meta?.contentHash ?? null,
+    // 单角色详情页要看全文：人设、读集、Skill、历史。读不到就是空，不编。
+    instructions: role?.profile?.instructions ?? null,
+    readZones: role?.capability?.readZones ?? null,
+    skills: [...(role?.capability?.skills ?? [])],
+    history: (role?.meta?.history ?? []).slice(-3).map((item) => ({
+      revision: item.revision ?? null,
+      at: item.at ?? null,
+      summary: item.summary ?? null,
+      hash: item.contentHash ?? null,
+    })),
+  }
+}
+
 export function buildPanelSnapshot(projection, options = {}) {
   /** @param {string} kind */
   const rows = (kind) => listOf(projection, kind)
@@ -295,29 +323,18 @@ export function buildPanelSnapshot(projection, options = {}) {
     // 定义页：角色清单（id / 人设 / 工具面 / 写集 / 内容 hash）。
     // 和成员卡同一个来源——读不到就是空数组，面板写"没有读到定义"，不编。
     roles: roles
-      ? [...roles.entries()]
-          .map(([id, role]) => ({
-            id,
-            name: role?.profile?.name ?? null,
-            purpose: role?.profile?.purpose ?? null,
-            allow: [...(role?.capability?.toolPolicy?.allow ?? [])],
-            deny: [...(role?.capability?.toolPolicy?.deny ?? [])],
-            writeZones: [...(role?.capability?.writeZones ?? [])],
-            scope: role?.scope ?? null,
-            hash: role?.meta?.contentHash ?? null,
-            // 单角色详情页要看全文：人设、读集、Skill、历史。读不到就是空，不编。
-            instructions: role?.profile?.instructions ?? null,
-            readZones: role?.capability?.readZones ?? null,
-            skills: [...(role?.capability?.skills ?? [])],
-            history: (role?.meta?.history ?? []).slice(-3).map((item) => ({
-              revision: item.revision ?? null,
-              at: item.at ?? null,
-              summary: item.summary ?? null,
-              hash: item.contentHash ?? null,
-            })),
-          }))
-          .sort((a, b) => (a.id < b.id ? -1 : 1))
+      ? [...roles.entries()].map(([id, role]) => roleView(id, role)).sort((a, b) => (a.id < b.id ? -1 : 1))
       : [],
+    // 全局角色库（契约 05）：定义文件在 `<DSH_HOME>/myteam/global/roles`，读不到就是空库 + error。
+    global: options.globalRoles
+      ? {
+          root: options.globalRoot ?? null,
+          roles: [...options.globalRoles.entries()]
+            .map(([id, role]) => roleView(id, role))
+            .sort((a, b) => (a.id < b.id ? -1 : 1)),
+          error: options.globalError ?? null,
+        }
+      : null,
     totals: {
       teams: teams.length,
       members: members.length,

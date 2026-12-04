@@ -48,6 +48,7 @@ window.__ModuleLoader__.load({
       { id: 'knowledge', label: '知识', icon: 'M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h6' },
       { id: 'memory', label: '记忆', icon: 'M12 3a7 7 0 0 0-7 7c0 3 2 5 4 6v3h6v-3c2-1 4-3 4-6a7 7 0 0 0-7-7z' },
       { id: 'defs', label: '定义', icon: 'M4 5h16M4 12h10M4 19h7' },
+      { id: 'global', label: '全局', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' },
       { id: 'settings', label: '设置', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2' },
       { id: 'audit', label: '审计', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2' },
     ]
@@ -2352,6 +2353,97 @@ function Settings({ snapshot, onUpdate, message, busy, onMigrate, migrateMessage
       )
     }
 
+function GlobalRoles({ snapshot }) {
+      const global = snapshot.global
+      const roles = global?.roles ?? []
+      const [copied, setCopied] = useState(false)
+      const sample = `/myteam_role_publish ${JSON.stringify({ roleId: (snapshot.roles ?? [])[0]?.id ?? 'code-front' })}`
+
+      return h(
+        'div',
+        null,
+        h(Unavailable, { snapshot }),
+        h(
+          'p',
+          { className: 'mt-mem-sub' },
+          h('span', null, `${roles.length} 个全局角色`),
+          h('i', { className: 'mt-sep' }),
+          h('span', { className: 'mt-muted-sm mt-mono' }, global?.root ?? '（没有全局库路径）'),
+        ),
+        global?.error
+          ? h('div', { className: 'mt-action-err', style: { marginBottom: 10 } }, `读不到全局库：${global.error}`)
+          : null,
+        roles.length === 0
+          ? h(
+              'section',
+              { className: 'mt-team' },
+              h('div', { className: 'mt-team-h' }, h('b', null, '还没有全局角色'), h('span', { className: 'mt-grow' }), h('span', { className: 'mt-tag' }, '空库')),
+              h(
+                'p',
+                { className: 'mt-muted-sm', style: { marginTop: 8, lineHeight: 1.8 } },
+                '全局库是文件，不是事件域：发布 = 把这个项目里的一个角色定义复制到全局目录（scope=global，version=1）。',
+                h('br'),
+                '同 id 且内容相同的重复发布不会重写文件；同 id 内容不同会被拒绝——全局角色会被别的项目引用，静默覆盖等于改别人的角色。',
+              ),
+              h('pre', { className: 'mt-pre', style: { whiteSpace: 'pre-wrap', marginTop: 8 } }, sample),
+              h(
+                'div',
+                { className: 'mt-actions', style: { marginTop: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'mt-btn',
+                    onClick: async () => {
+                      try {
+                        await navigator.clipboard.writeText(sample)
+                        setCopied(true)
+                      } catch {
+                        setCopied(false)
+                      }
+                    },
+                  },
+                  copied ? '已复制' : '复制发布指令',
+                ),
+              ),
+            )
+          : h(
+              'div',
+              { className: 'mt-def-roles', style: { marginTop: 12 } },
+              roles.map((role) =>
+                h(
+                  'section',
+                  { key: role.id, className: 'mt-team' },
+                  h(
+                    'div',
+                    { className: 'mt-team-h' },
+                    h('b', null, role.name || role.id),
+                    h('span', { className: 'mt-tag mt-mono' }, role.id),
+                    h('span', { className: 'mt-grow' }),
+                    h('span', { className: 'mt-tag' }, role.scope ?? 'global'),
+                  ),
+                  h('p', { className: 'mt-muted-sm', style: { marginTop: 6 } }, role.purpose ?? '（没有写职责）'),
+                  h(
+                    'div',
+                    { className: 'mt-def-zone' },
+                    h('span', { className: 'mt-k' }, '工具'),
+                    h('span', { className: 'mt-v mt-mono' }, role.allow.join(', ') || '只读（未声明）'),
+                  ),
+                  h(
+                    'div',
+                    { className: 'mt-def-zone' },
+                    h('span', { className: 'mt-k' }, '写集'),
+                    h('span', { className: 'mt-v mt-mono' }, role.writeZones.join(', ') || '只读（未声明）'),
+                  ),
+                  role.hash
+                    ? h('div', { className: 'mt-def-zone' }, h('span', { className: 'mt-k' }, 'hash'), h('span', { className: 'mt-v mt-mono' }, String(role.hash).slice(0, 20)))
+                    : null,
+                ),
+              ),
+            ),
+      )
+    }
+
 function Definitions({ snapshot }) {
       const [openRoleId, setOpenRoleId] = useState(null)
       const project = snapshot.project
@@ -2982,6 +3074,9 @@ function MemberDetail({ member, teamName, onBack }) {
         }
         if (view === 'defs') {
           return h(Definitions, { snapshot })
+        }
+        if (view === 'global') {
+          return h(GlobalRoles, { snapshot })
         }
         if (view === 'settings') {
           return h(Settings, {

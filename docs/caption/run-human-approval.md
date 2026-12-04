@@ -801,3 +801,18 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   要按任务列就得把 payload 存进去（等于第二份真源）。所以这里只列 key——key 里已经带了任务号。
 - 单测：适配器 list 一条（排序 + 收口后的状态）、面板 effects 段两条（正常 / 读失败）。
 - 截图 `docs/caption/effects-receipts-2026-12-04.png`。
+
+### 3.39 全局层第一刀：全局角色库（2026-12-04）
+
+- 用户说「继续完善功能」→ 开全局层，但只做**已有模型**的那一块：角色。蓝图 / 工作流没有模型，先不动。
+- 位置：`<DSH_HOME or ~/.dsh>/myteam/global/roles/<id>.json`；**文件，不是事件域**（D18）。
+  复用项目角色同一套 `RoleRepository` + `DefinitionStore`，所以校验 / hash / 原子写完全一致。
+- 发布：`/myteam_role_publish {"roleId":"…"}`（人类命令）→ `scope: global`、`version: 1`、`history: []`、重算 hash。
+  同 id 同内容 → 「已经发布过」且**不重写文件**；同 id 不同内容 → 拒绝（全局角色会被别的项目引用，不能静默覆盖）。
+- 面板：左侧栏「全局」页，卡片与定义页共用 `roleView()`；空库给发布说明 + 可复制命令。
+- **真机踩坑**：`RoleRepository.write()` 先 `validateRole()` 再盖 hash，而校验要求 `meta.contentHash`
+  已经是 `sha256:<hex>` → 漏这行时宿主回 `写全局角色失败：meta.contentHash must be a sha256:<hex> string`。
+  第一版单测用**假仓库**，直接放过了这条；改成「真 role-store + 假文件层」后立刻红了。
+  教训：替身只该替 IO，不该替校验。
+- 真机：发布成功 → 再发得到「已经发布过」→ 面板「1 个全局角色」。截图 `docs/caption/global-roles-2026-12-04.png`。
+- 盘点表 **30 已实现 / 0 可做未做 / 9 缺契约**（剩 `g-role-edit`、`g-overview`、蓝图 3、工作流 3、`g-publish` 另一半）。

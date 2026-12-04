@@ -50,6 +50,7 @@ export async function apply(ctx, config) {
     { createDissolveCommand },
     { createProjectUpdateCommand },
     { createMigrateCommand },
+    { createRolePublishCommand },
     { openMemoryStore },
     { openEffectReceipts },
   ] = await Promise.all([
@@ -72,6 +73,7 @@ export async function apply(ctx, config) {
     import('./src/app/dissolve-command.js'),
     import('./src/app/project-update-command.js'),
     import('./src/app/migrate-command.js'),
+    import('./src/app/role-publish-command.js'),
     import('./src/adapters/memory-store.js'),
     import('./src/adapters/effect-receipts.js'),
   ])
@@ -80,6 +82,12 @@ export async function apply(ctx, config) {
   const clock = createClock()
   // 项目根：部署级兜底目录。成员的会话 cwd 可能不同，但那属于批 9 的细化。
   const root = typeof ctx.workingDirectory?.defaultDirectory === 'string' ? ctx.workingDirectory.defaultDirectory : undefined
+
+  // 全局层（契约 05）：放在 `<DSH_HOME or ~/.dsh>/myteam/global`。它是**文件**，不是事件域——
+  // 跨项目共享的是定义（D18），不是运行态。
+  const { homedir } = await import('node:os')
+  const { join } = await import('node:path')
+  const globalRoot = join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'myteam', 'global')
 
   const runtime = await createRuntime({
     storageDomain: ctx.storageDomain,
@@ -239,6 +247,27 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
           } catch {
             /* 定义读不到不是面板的失败：卡片会写"定义未读到" */
           }
+          // 全局角色库（契约 05）：文件在 `<DSH_HOME>/myteam/global/roles`，读不到就是空库，不是错误。
+          const globalRoles = new Map()
+          let globalError = null
+          try {
+            const repository = rt.rolesFor(globalRoot)
+            if (repository) {
+              const ids = await repository.list()
+              if (ids?.ok) {
+                for (const id of ids.value) {
+                  const one = await repository.read(id)
+                  if (one?.ok) globalRoles.set(id, one.value)
+                }
+              } else {
+                globalError = ids?.error?.message ?? '全局角色列表读取失败'
+              }
+            } else {
+              globalError = `全局库没有可读的定义存储：${globalRoot}`
+            }
+          } catch (cause) {
+            globalError = cause instanceof Error ? cause.message : String(cause)
+          }
           // 审计页要的是**事件尾巴**：显式读一次，读失败照实写 error（不显示成空表）。
           let audit = null
           let auditError = null
@@ -283,6 +312,9 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
             roles,
             memory: memoryStore.ok ? memoryStore.value : null,
             effects: effectReceipts.ok ? effectReceipts.value : null,
+            globalRoles,
+            globalRoot,
+            globalError,
             audit,
             auditError,
             project,
@@ -310,6 +342,20 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
         handler: async (invocation) => migrate(invocation?.rawInput),
       }),
     'myteam/migrate-command',
+  )
+
+  // 发布角色到全局库（契约 05）：人类命令，复制文件 + scope=global；不覆盖已有同 id 的不同内容。
+  const publishRole = createRolePublishCommand({ runtime: rt, rootOf, globalRootOf: () => globalRoot })
+  ctx.effect(
+    () =>
+      ctx.commands.register({
+        name: 'myteam_role_publish',
+        description: '把项目里的角色发布到全局角色库（文件，不产生事件）',
+        input: { hint: '{"roleId":"code-front"}' },
+        handler: async (invocation) =>
+          publishRole(invocation?.rawInput, invocation?.agent?.id ?? invocation?.agentId ?? null),
+      }),
+    'myteam/role-publish-command',
   )
 
   // 项目设置：人类改 project.json 的入口（提案 C，docs/contracts/03）。

@@ -206,3 +206,19 @@ test('the panel reports effect receipts, and says so when they cannot be read', 
   assert.equal(brokenSnapshot.effects.items.length, 0)
   assert.equal(brokenSnapshot.effects.error, 'domain closed')
 })
+
+test('the global role library shows up with its root, and an unreadable one is reported', () => {
+  const role = { id: 'lib-role', scope: 'global', profile: { name: '库角色', purpose: '复用' }, capability: { toolPolicy: { allow: ['read','write'], deny: [] }, writeZones: ['frontend'], readZones: '*', skills: [] }, meta: { version: 1, history: [], contentHash: 'sha256:abc' } }
+  const snapshot = buildPanelSnapshot(populated(), {
+    globalRoles: new Map([['lib-role', role]]),
+    globalRoot: '/g',
+  })
+  assert.equal(snapshot.global.root, '/g')
+  assert.equal(snapshot.global.roles.length, 1)
+  assert.equal(snapshot.global.roles[0].name, '库角色')
+  assert.equal(snapshot.global.roles[0].scope, 'global')
+
+  const broken = buildPanelSnapshot(populated(), { globalRoles: new Map(), globalRoot: '/g', globalError: 'domain closed' })
+  assert.equal(broken.global.roles.length, 0)
+  assert.equal(broken.global.error, 'domain closed')
+})
