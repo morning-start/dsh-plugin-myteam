@@ -292,7 +292,8 @@ export const CAPTAIN_TOOL_NAMES = Object.freeze([
       'myteam_release',
       'myteam_archive',
   'myteam_task_create',
-  'myteam_task_assign',
+  'myteam_task_dep',
+      'myteam_task_assign',
       'myteam_task_cancel',
       'myteam_task_revoke',
   'myteam_drain',
@@ -744,6 +745,43 @@ export function createCaptainTools(deps) {
         })
         if (!result.ok) return failure(result.error.code, result.error.message)
         return { ok: true, taskId: args.taskId, message: `任务已取消：${args.taskId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_task_dep',
+      description:
+        'Add or remove a dependency between two tasks. Adding is refused when it would create a cycle (T1); ' +
+        'removing is refused on a done task.',
+      parameters: {
+        type: 'object',
+        properties: {
+          taskId: { type: 'string' },
+          dep: { type: 'string', description: 'the prerequisite task id' },
+          action: { type: 'string', enum: ['add', 'remove'] },
+        },
+        required: ['taskId', 'dep', 'action'],
+      },
+      async run(args, actor) {
+        if (args.taskId === args.dep) {
+          return failure('INVALID_PAYLOAD', 'a task cannot depend on itself')
+        }
+        const result =
+          args.action === 'remove'
+            ? await deps.tasks.removeDependency(deps.runtime.projection, actor, { taskId: args.taskId, dep: args.dep })
+            : await deps.tasks.addDependency(deps.runtime.projection, actor, { taskId: args.taskId, dep: args.dep })
+        if (!result.ok) return failure(result.error.code, result.error.message)
+        if (args.action === 'add' && result.value?.changed === false) {
+          return { ok: true, changed: false, message: `依赖已存在：${args.taskId} → ${args.dep}（没有写第二条事件）` }
+        }
+        return {
+          ok: true,
+          changed: true,
+          message:
+            args.action === 'remove'
+              ? `依赖已移除：${args.taskId} → ${args.dep}`
+              : `依赖已加上：${args.taskId} → ${args.dep}`,
+        }
       },
     }),
 

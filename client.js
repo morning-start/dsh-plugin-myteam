@@ -144,6 +144,8 @@ window.__ModuleLoader__.load({
 .mt-graph{display:block;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
 .mt-graph-edge{fill:none;stroke:currentColor;stroke-opacity:.3;stroke-width:1.2}
 .mt-graph-node{cursor:pointer}
+.mt-graph-node.selected .mt-graph-box{stroke:var(--dsw-alias-brand-primary,#2f5fd0);stroke-width:2.4}
+.mt-graph-node.selected .mt-graph-id{fill:var(--dsw-alias-brand-primary,#2f5fd0)}
 .mt-graph-box{fill:var(--dsw-alias-bg-layer-1,transparent);stroke:var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb))}
 .mt-graph-box.ok,.mt-graph-box.run{stroke:var(--mt-run,var(--dsw-alias-state-ok-primary,#15803d))}
 .mt-graph-box.gate{stroke:var(--mt-gate,var(--dsw-alias-state-warning-primary,#b45309))}
@@ -734,7 +736,7 @@ function TaskDetail({ task, members, onBack }) {
       )
     }
 
-    function TaskGraph({ snapshot, onOpen }) {
+    function TaskGraph({ snapshot, onOpen, linkMode, selectedId, onPick }) {
       const tasks = snapshot.board?.tasks ?? []
       if (tasks.length === 0) return h('div', { className: 'mt-empty' }, '还没有任务。')
 
@@ -817,10 +819,10 @@ function TaskDetail({ task, members, onBack }) {
                 {
                   key: task.id,
                   transform: `translate(${point.x} ${point.y})`,
-                  className: 'mt-graph-node',
+                  className: `mt-graph-node${selectedId === task.id ? ' selected' : ''}`,
                   role: 'button',
                   tabIndex: 0,
-                  onClick: () => onOpen(task.id),
+                  onClick: () => (linkMode ? onPick(task.id) : onOpen(task.id)),
                 },
                 h('rect', { width: NODE_W, height: NODE_H, rx: 10, className: `mt-graph-box ${tone}` }),
                 h('circle', { cx: 14, cy: 18, r: 4, className: `mt-graph-dot ${tone}` }),
@@ -833,7 +835,9 @@ function TaskDetail({ task, members, onBack }) {
         h(
           'p',
           { className: 'mt-muted-sm', style: { marginTop: 8 } },
-          `${tasks.length} 个任务 · 依赖从左到右 · 点一个节点看详情`,
+          linkMode
+            ? '连线模式：点两个节点——第二个依赖第一个；再点同一个节点取消'
+            : `${tasks.length} 个任务 · 依赖从左到右 · 点一个节点看详情`,
         ),
       )
     }
@@ -1008,6 +1012,10 @@ function TaskLanes({ snapshot, onOpen }) {
 
 function Tasks({ snapshot, onOpen }) {
       const [mode, setMode] = useState('board')
+      const [linkMode, setLinkMode] = useState(false)
+      const [linkFrom, setLinkFrom] = useState(null)
+      const [linkOutput, setLinkOutput] = useState('')
+      const [linkCopied, setLinkCopied] = useState(false)
       const [creating, setCreating] = useState(false)
       const board = snapshot.board ?? { columns: {}, tasks: [] }
       const byId = new Map((board.tasks ?? []).map((task) => [task.id ?? task.taskId, task]))
@@ -1028,10 +1036,74 @@ function Tasks({ snapshot, onOpen }) {
           h('button', { type: 'button', className: `mt-btn${mode === 'board' ? ' primary' : ''}`, onClick: () => setMode('board') }, '看板'),
           h('button', { type: 'button', className: `mt-btn${mode === 'lanes' ? ' primary' : ''}`, onClick: () => setMode('lanes') }, '泳道'),
           h('button', { type: 'button', className: `mt-btn${mode === 'graph' ? ' primary' : ''}`, onClick: () => setMode('graph') }, '依赖图'),
+          mode === 'graph'
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: `mt-btn${linkMode ? ' primary' : ''}`,
+                  onClick: () => {
+                    setLinkMode(!linkMode)
+                    setLinkFrom(null)
+                    setLinkOutput('')
+                  },
+                },
+                linkMode ? '退出连线' : '连线',
+              )
+            : null,
         ),
         creating ? h(TaskNewForm, { onClose: () => setCreating(false) }) : null,
+        linkOutput
+          ? h(
+              'div',
+              { className: 'mt-state-card', style: { marginTop: 12 } },
+              h('p', { className: 'mt-muted-sm', style: { margin: 0 } }, '面板只生成指令：发给队长后由 myteam_task_dep 写依赖。'),
+              h('pre', { className: 'mt-pre', style: { whiteSpace: 'pre-wrap' } }, linkOutput),
+              h(
+                'div',
+                { className: 'mt-actions', style: { marginTop: 8 } },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'mt-btn',
+                    onClick: async () => {
+                      try {
+                        await navigator.clipboard.writeText(linkOutput)
+                        setLinkCopied(true)
+                      } catch {
+                        setLinkCopied(false)
+                      }
+                    },
+                  },
+                  linkCopied ? '已复制' : '复制指令',
+                ),
+                h('button', { type: 'button', className: 'mt-btn', onClick: () => setLinkOutput('') }, '收起'),
+              ),
+            )
+          : null,
         mode === 'graph'
-          ? h(TaskGraph, { snapshot, onOpen })
+          ? h(TaskGraph, {
+              snapshot,
+              onOpen,
+              linkMode,
+              selectedId: linkFrom,
+              onPick: (id) => {
+                if (linkFrom === null) {
+                  setLinkFrom(id)
+                  return
+                }
+                if (linkFrom === id) {
+                  setLinkFrom(null)
+                  return
+                }
+                setLinkOutput(
+                  `请调用 myteam_task_dep，参数如下：\n${JSON.stringify({ taskId: id, dep: linkFrom, action: 'add' }, null, 2)}`,
+                )
+                setLinkCopied(false)
+                setLinkFrom(null)
+              },
+            })
           : mode === 'lanes'
             ? h(TaskLanes, { snapshot, onOpen })
             : h(
