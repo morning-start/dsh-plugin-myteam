@@ -18,6 +18,7 @@ import { checkScope } from '../domain/scope.js'
 import { planDependency, planDependencyRemoval, planTaskCreation } from '../domain/task-plan.js'
 import { applyEvent, ENTITY_STATE } from '../domain/projection/index.js'
 import { listOf } from '../domain/projection/core.js'
+import { canApply } from '../domain/task-machine.js'
 
 /**
  * F16 事后核的实现（**模块级**，不是对象方法）。
@@ -317,6 +318,53 @@ export function createTaskCommands(deps) {
      * @param {any} actor
      * @param {{ taskId: string, attemptId: string, scopeOk?: boolean }} input
      */
+    /**
+     * T6 取消任务：非终态才能取消；**不解除下游**（下游会一直等一个永远不会 done 的前置——
+     * 这是事实，面板把 cancelled 画成终态而不是"没做"）。
+     *
+     * 有活跃 Attempt 时拒绝：成员还在干活，先 interrupt 或等它交卷，
+     * 否则"取消"只是把状态改了、人还在写文件。
+     *
+     * @param {import('../domain/projection/core.js').Projection} projection
+     * @param {any} actor
+     * @param {{ taskId: string, reason?: string }} input
+     */
+    async cancelTask(projection, actor, input) {
+      const authorized = requireCaptain(actor)
+      if (!authorized.ok) return authorized
+
+      const record = projection.entities.get(`task__${input.taskId}`)
+      if (!record || record.state !== ENTITY_STATE.OK) {
+        return fail('NOT_FOUND', `task "${input.taskId}" does not exist or is unreadable`)
+      }
+      const task = record.data
+      if (!canApply(task.status, 'cancel')) {
+        return fail(
+          'INVALID_TRANSITION',
+          `task "${input.taskId}" is ${task.status}; only a non-done task can be cancelled`,
+        )
+      }
+      const live = (task.attempts ?? []).find((/** @type {any} */ attempt) => attempt.outcome === undefined)
+      if (live) {
+        return fail(
+          'INVALID_TRANSITION',
+          `task "${input.taskId}" still has a live attempt (${live.id}); interrupt it or wait for the verdict, then cancel`,
+        )
+      }
+
+      const event = createEvent({
+        type: 'task.cancelled',
+        actor,
+        at: deps.clock.now(),
+        entity: { kind: 'task', id: input.taskId },
+        revision: record.revision + 1,
+        payload: { reason: input.reason ?? null },
+      })
+      const written = await appendOne(projection, event)
+      if (!written.ok) return written
+      return ok({ taskId: input.taskId, status: 'cancelled' })
+    },
+
     async completeTask(projection, actor, input) {
       const authorized = requireCaptain(actor)
       if (!authorized.ok) return authorized

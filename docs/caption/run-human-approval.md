@@ -553,3 +553,14 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 单测：`a human dissolves a team; the captain cannot, and dissolved is terminal`（app 层）+
   `test/dissolve-command.test.js` 三条（空参数 / 坏 JSON / 缺 teamId 不写事件；成功回报；拒绝照实说）。
 - 截图 `docs/caption/team-dissolved-2026-12-04.png`。
+
+### 3.20 取消任务（2026-12-04）
+
+- 新工具 `myteam_task_cancel`（第 25 个队长工具），写 `task.cancelled`（契约 01 #19，T6）。
+- 两条前置：**非 done** 才能取消；**有活跃 Attempt 时拒绝**——否则"取消"只是改了状态，成员还在写文件。
+  想立刻停，先 `myteam_interrupt`。
+- **不解除下游**：取消了前置，下游仍然等它——这是事实，面板把「已取消」画成终态而不是「没做」。
+- 真机：`t-graph` → `任务已取消：t-graph`；对已完成的 `task-4-8ec07cff` 再调 →
+  `INVALID_TRANSITION — is done; only a non-done task can be cancelled`；面板「已取消」列出现该卡。
+- 单测：取消非终态成功、重复取消被拒、有活 Attempt 时被拒、下游仍可被独立取消。
+- 截图 `docs/caption/task-cancelled-2026-12-04.png`。

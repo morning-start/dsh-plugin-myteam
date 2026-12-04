@@ -400,7 +400,7 @@ test('every captain tool states its required parameters, so the model cannot cal
     const tools = createCaptainTools({ runtime: s.rt, teams: s.teams, tasks: s.tasks, seqOf: async () => 0, rootOf: async () => s.root })
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      ['myteam_init', 'myteam_create_team', 'myteam_appoint', 'myteam_pause', 'myteam_resume', 'myteam_release', 'myteam_archive', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
+      ['myteam_init', 'myteam_create_team', 'myteam_appoint', 'myteam_pause', 'myteam_resume', 'myteam_release', 'myteam_archive', 'myteam_task_create', 'myteam_task_cancel', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
     )
     for (const tool of tools) {
       assert.equal(tool.parameters.type, 'object')
@@ -573,6 +573,50 @@ test('release then archive: a member leaves the roster in two explicit steps', a
     const refused = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
     assert.equal(refused.ok, false)
     assert.equal(refused.code, 'MEMBER_NOT_ACTIVE')
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('cancel needs a non-done task with no live attempt, and downstream is not released', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' }, captainExec)
+    await s.captainTools.myteam_task_create.execute({ taskId: 't2', title: '依赖它', acceptance: ['能跑'], zone: 'frontend', deps: ['t1'] }, captainExec)
+
+    const cancelled = await s.captainTools.myteam_task_cancel.execute({ taskId: 't1', reason: '需求撤了' }, captainExec)
+    assert.equal(cancelled.ok, true, JSON.stringify(cancelled))
+    await s.rt.refresh()
+    assert.equal(s.rt.projection.entities.get('task__t1').data.status, 'cancelled')
+
+    const again = await s.captainTools.myteam_task_cancel.execute({ taskId: 't1' }, captainExec)
+    assert.equal(again.ok, false)
+    assert.equal(again.code, 'INVALID_TRANSITION')
+
+    // 下游不被解除：t2 还在等一个永远不会 done 的前置
+    const board = await s.captainTools.myteam_task_cancel.execute({ taskId: 't2' }, captainExec)
+    assert.equal(board.ok, true, 'a task waiting on a cancelled prerequisite can still be cancelled')
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('a task with a live attempt cannot be cancelled out from under the member', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    const appointed = await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' }, captainExec)
+    const assigned = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(assigned.ok, true, JSON.stringify(assigned))
+
+    const refused = await s.captainTools.myteam_task_cancel.execute({ taskId: 't1' }, captainExec)
+    assert.equal(refused.ok, false)
+    assert.equal(refused.code, 'INVALID_TRANSITION')
+    assert.match(refused.message, /live attempt/)
+    assert.equal(typeof appointed.sessionId, 'string')
   } finally {
     s.cleanup()
   }

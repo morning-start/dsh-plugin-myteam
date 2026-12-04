@@ -292,6 +292,7 @@ export const CAPTAIN_TOOL_NAMES = Object.freeze([
       'myteam_archive',
   'myteam_task_create',
   'myteam_task_assign',
+      'myteam_task_cancel',
   'myteam_drain',
   'myteam_review',
   'myteam_complete',
@@ -670,6 +671,29 @@ export function createCaptainTools(deps) {
         const result = await deps.tasks.createTask(deps.runtime.projection, actor, { ...args, zoneMap: zones.value })
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
         return { ok: true, taskId: result.value.taskId, message: `任务已建：${result.value.taskId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_task_cancel',
+      description:
+        'Cancel a task that is not done and has no live attempt. Downstream tasks are NOT released (T6): ' +
+        'they keep waiting for a prerequisite that will never finish, which is exactly what the board shows.',
+      parameters: {
+        type: 'object',
+        properties: {
+          taskId: { type: 'string' },
+          reason: { type: 'string', description: 'why it is cancelled; recorded for audit' },
+        },
+        required: ['taskId'],
+      },
+      async run(args, actor) {
+        const result = await deps.tasks.cancelTask(deps.runtime.projection, actor, {
+          taskId: args.taskId,
+          reason: args.reason,
+        })
+        if (!result.ok) return failure(result.error.code, result.error.message)
+        return { ok: true, taskId: args.taskId, message: `任务已取消：${args.taskId}` }
       },
     }),
 
