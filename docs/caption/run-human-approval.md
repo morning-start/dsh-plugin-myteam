@@ -747,3 +747,7 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 真机：加 `logs3` → zones 列表出现 `logs3`、消息「项目设置已更新：+logs3（project.json 已原子写入，zones.revision + 1）」；
   删 `logs3` → 列表恢复原样。
 - 单测：`test/project-update-command.test.js` 5 条。
+
+- **偶发失败（未定位）**：`npm test` 本轮 12 次运行里出现过 2 次 `fail 1`，之后连续 6 次全绿，未能复现；
+  `--test-reporter=tap` 连跑 5 次也全绿。与本轮改动无直接关联的线索：同一台机器上曾出现
+  `windows-acl workspace grant failed (Win32 5)`（文件权限瞬断）。这条记在这里，不假装它不存在。
