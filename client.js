@@ -2861,7 +2861,10 @@ function MemberDetail({ member, teamName, onBack }) {
           const unwrapped = execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
           const result = unwrapped?.result
           setMigrateMessage(
-            result?.text ?? `没有返回内容：${unwrapped && typeof unwrapped === 'object' ? JSON.stringify(unwrapped).slice(0, 300) : String(unwrapped)}`,
+            result?.text ??
+              `宿主没有返回执行结果（命令未解析）。返回的键：${
+                unwrapped && typeof unwrapped === 'object' ? Object.keys(unwrapped).join('/') : String(unwrapped)
+              }`,
           )
         } catch (cause) {
           setMigrateMessage(cause instanceof Error ? cause.message : String(cause))
