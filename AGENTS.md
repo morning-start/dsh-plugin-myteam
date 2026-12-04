@@ -296,6 +296,10 @@ settle 走 `requested → accepted → completed / failed`，非法边拒。`pay
 revoke 是收口那一步（任务回 planned，attempt 记 revoked）。**裁决面板**（gate 时的 `myteam_review` 指令生成）
 已接，但因沙盒成员投递失败造不出 gate，**没截到真机图**。
 
+**投递失败回滚**（2026-12-04）：宿主 `subagent … is unavailable`（NOT_RESUMABLE）修不了；
+能修的是后果——`myteam_task_assign` 送不到时立刻 `refresh` + `revokeTask`，返回 `DELIVERY_FAILED`，
+任务回 `planned`、不留卡住的 attempt。真机验过。**投递能力本身仍是宿主限制**。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

@@ -330,24 +330,26 @@ test('assign refuses with a readable reason when the member seq cannot be read, 
     s.cleanup()
   }
 })
-test('a delivery that fails does not turn into a failed assignment, but it is never silent', async () => {
+test('a delivery that fails rolls the assignment back and says why', async () => {
   const s = await setup()
   try {
     const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
     await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
     await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' }, captainExec)
 
-    // 送不到：attempt 已经落盘，说"派活失败"会招来一次重复分配
+    // 送不到就回滚：以前留着 running 的 attempt，cancel / release 都会被 MEMBER_BUSY 挡住
     s.agents.deliver = async () => ({ ok: false, error: { code: 'INTERNAL', message: 'sendMessage threw' } })
 
     const assign = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
-    assert.equal(assign.ok, true, 'the assignment happened')
-    assert.equal(assign.delivered, false)
-    assert.match(assign.message, /没送到/)
+    assert.equal(assign.ok, false)
+    assert.equal(assign.code, 'DELIVERY_FAILED')
     assert.match(assign.message, /sendMessage threw/)
+    assert.match(assign.message, /back to planned/)
 
     await s.rt.refresh()
-    assert.equal(s.rt.projection.entities.get('task__t1').data.status, 'running', 'the attempt exists regardless')
+    const task = s.rt.projection.entities.get('task__t1').data
+    assert.equal(task.status, 'planned', 'the attempt was revoked, not left running')
+    assert.equal(task.attempts.at(-1).outcome, 'revoked')
   } finally {
     s.cleanup()
   }
@@ -722,6 +724,38 @@ test('revoke closes the live attempt, so the task can be cancelled or reassigned
 
     const cancelled = await s.captainTools.myteam_task_cancel.execute({ taskId: 't1' }, captainExec)
     assert.equal(cancelled.ok, true, JSON.stringify(cancelled))
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('a work order that cannot be delivered is rolled back, not left stuck', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' }, captainExec)
+
+    // 真机上宿主就是这么报的：session 还在，但 subagent activation 已经不可继续
+    s.agents.deliver = async () => ({
+      ok: false,
+      error: { code: 'INTERNAL', message: 'could not deliver to "s1": subagent "s1" is unavailable' },
+    })
+
+    const assigned = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(assigned.ok, false)
+    assert.equal(assigned.code, 'DELIVERY_FAILED', JSON.stringify(assigned))
+
+    await s.rt.refresh()
+    const task = s.rt.projection.entities.get('task__t1').data
+    assert.equal(task.status, 'planned', 'nothing is left running')
+    assert.equal(task.assignee, null)
+    assert.equal(task.attempts.at(-1).outcome, 'revoked')
+
+    // 投递修好之后可以再派：不需要人工先 revoke
+    s.agents.deliver = async () => ({ ok: true, value: { delivered: true, messageId: 'msg-2' } })
+    const again = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(again.ok, true, JSON.stringify(again))
   } finally {
     s.cleanup()
   }

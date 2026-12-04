@@ -844,13 +844,35 @@ export function createCaptainTools(deps) {
           delivery = sent.ok ? { delivered: true, messageId: sent.value.messageId } : { delivered: false, message: sent.error.message }
         }
 
+        // 送不到就**当场撤销那一次尝试**，不让任务卡在 running：
+        // `task.assigned` 已经落盘了，但没人收到工作单，这个 attempt 永远不会交卷。
+        // 之前的做法是 ok:true + 一句"没送到"——结果 cancel / release 全被 MEMBER_BUSY 挡住，
+        // 人只能手动 revoke。补偿是第二条事件，但它属于**失败回滚**，不是第二个业务动作。
+        if (!delivery.delivered) {
+          // `assignTask` 刚写过一条事件；工具手里的 projection 可能还是旧的那份，
+          // 先 refresh 再撤销，否则 revoke 会看到"没有活跃 attempt"。
+          await deps.runtime.refresh()
+          const rolled = await deps.tasks.revokeTask(deps.runtime.projection, actor, {
+            taskId: args.taskId,
+            attemptId: result.value.attemptId,
+            toSeq: fromSeq,
+            reason: 'work order could not be delivered to the member session',
+          })
+          if (rolled.ok) await deps.runtime.refresh()
+          return failure(
+            'DELIVERY_FAILED',
+            `task "${args.taskId}" was assigned then revoked: ${delivery.message}. ` +
+              (rolled.ok
+                ? 'The task is back to planned and nothing is stuck; fix delivery, then assign again.'
+                : `Revoking it also failed (${rolled.error.code}: ${rolled.error.message}); run myteam_task_revoke.`),
+          )
+        }
+
         return {
           ok: true,
           attemptId: result.value.attemptId,
-          delivered: delivery.delivered,
-          message: delivery.delivered
-            ? `已派给 ${args.memberId}，attempt ${result.value.attemptId}；工作单已送达成员会话`
-            : `已派给 ${args.memberId}，attempt ${result.value.attemptId}；但**工作单没送到**：${delivery.message}`,
+          delivered: true,
+          message: `已派给 ${args.memberId}，attempt ${result.value.attemptId}；工作单已送达成员会话`,
         }
       },
     }),

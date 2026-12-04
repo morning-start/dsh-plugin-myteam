@@ -654,3 +654,19 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 > **没验到什么**：这一屏**没有截到真机图**。原因是本轮沙盒里成员投递一直失败
 > （`subagent unavailable`），造不出 gate 状态；代码编译、接线、逻辑都过了，但"看到它长什么样"这件事没做到。
 > 下轮先修投递（或用手上还活着的成员会话），再补这张图。**没图就不算完全验过。**
+
+### 3.28 投递失败不再留一个卡住的 attempt（2026-12-04）
+
+- 宿主报错原文：`subagent "session-…" is unavailable`（`SubagentError` + `NOT_RESUMABLE`）。
+  查了 asar：它来自 `observeContinuation` / 重建 activation 失败——**会话还在，但 subagent activation 不可继续**。
+  这不是我们这一层能修的（spawn provider 的 `prepareContinuable` 是空的，台账 §2.2 记过）。
+- 我们能改的是**失败后果**：以前 `task.assigned` 写完后送不到，只回一句"没送到"、状态停在 `running`，
+  于是 cancel / release 全被 `MEMBER_BUSY` 挡住（第 19 轮就卡在这）。
+- 现在：投递失败 → `refresh` → `revokeTask` 回滚那一次 attempt → 返回 `DELIVERY_FAILED`。
+  任务回到 `planned`，不需要人工 revoke，修好投递即可重派。
+  这是**失败回滚**（第二条事件），不是第二个业务动作；错误码表里写清了它的语义与出口。
+- 真机：`task "t-deliver-demo" was assigned then revoked: … subagent … is unavailable. The task is back to planned
+  and nothing is stuck; fix delivery, then assign again.` 队长随后报告状态 = `planned`。
+- 单测：新一条「送不到就回滚」；旧的「送不到但 ok:true」按新语义改写（那条旧断言正是这次要删掉的行为）。
+- 仍未解决：**投递本身**。要让派活真能送到，需要成员会话在激活期间一直可继续——
+  这属于宿主能力，不在本仓库范围内。
