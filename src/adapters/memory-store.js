@@ -73,6 +73,8 @@ export function createMemoryStore(deps) {
       scope: spec.scope,
       teamId: spec.teamId,
       ownerId: spec.ownerId,
+      // 名字是给人看的（设计稿里是「结算页模块化」这种）；没填就留 null，UI 退回 id。
+      title: typeof spec.title === 'string' && spec.title.trim() !== '' ? spec.title.trim() : null,
       writers: [...new Set(spec.writers ?? [])],
       createdAt: clock(),
     }

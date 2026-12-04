@@ -99,3 +99,13 @@ test('banks list in creation order, archived ones included', async () => {
   assert.equal(listed.ok, true)
   assert.deepEqual(listed.value.map((bank) => bank.id), ['bank-a', 'bank-b'])
 })
+
+test('a bank keeps the human name it was opened with, and null when there is none', async () => {
+  const store = await open()
+  const named = await store.openBank({ id: 'bank-named', scope: 'team', teamId: 'team-1', ownerId: 'team-1', title: ' 结算页模块化 ', actor: captain })
+  assert.equal(named.ok, true)
+  assert.equal(named.value.title, '结算页模块化')
+
+  const unnamed = await store.openBank({ id: 'bank-plain', scope: 'team', teamId: 'team-1', ownerId: 'team-1', actor: captain })
+  assert.equal(unnamed.value.title, null)
+})

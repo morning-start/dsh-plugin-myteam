@@ -359,10 +359,26 @@ window.__ModuleLoader__.load({
 
     function Overview({ snapshot, go }) {
       const teams = snapshot.teams ?? []
+      const planned = (snapshot.runs ?? []).filter((run) => run.status === 'planned')
       return h(
         'div',
         null,
         h(StatCards, { snapshot }),
+        planned.length > 0
+          ? h(
+              'div',
+              { className: 'mt-banner plan' },
+              h('span', { className: 'mt-banner-ic' }, '!'),
+              h(
+                'div',
+                null,
+                h('b', null, `${planned.length} 个计划等你确认`),
+                h('span', null, '计划批准只有人能点；批准之后 Run 才会开始。'),
+              ),
+              h('span', { className: 'mt-grow' }),
+              h('button', { type: 'button', className: 'mt-btn', onClick: () => go('runs') }, '去确认'),
+            )
+          : null,
         h(Unavailable, { snapshot }),
         h(
           'div',
@@ -832,7 +848,7 @@ function Memory({ snapshot }) {
                   'div',
                   { className: 'mt-bank-h' },
                   h('span', { className: 'mt-dot run' }),
-                  h('b', null, bank.scope === 'team' ? `团队 · ${bank.teamId}` : `成员 · ${bank.ownerId}`),
+                  h('b', null, bank.title || (bank.scope === 'team' ? `团队 · ${bank.teamId}` : `成员 · ${bank.ownerId}`)),
                   bank.archivedAt ? h('span', { className: 'mt-tag' }, '已归档') : null,
                   h('span', { className: 'mt-bank-n' }, `${list.length} 条`),
                 ),

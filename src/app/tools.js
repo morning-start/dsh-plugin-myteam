@@ -804,6 +804,7 @@ export function createCaptainTools(deps) {
         type: 'object',
         properties: {
           bankId: { type: 'string', description: 'omit to let the plugin mint one' },
+          title: { type: 'string', description: 'a human name for the bank, e.g. "结算页模块化"' },
           teamId: { type: 'string', description: 'defaults to the captain team' },
           writers: { type: 'array', items: { type: 'string' }, description: 'member ids allowed to write' },
         },
@@ -819,6 +820,7 @@ export function createCaptainTools(deps) {
         }
         const result = await deps.memory.openBank({
           id: args.bankId ?? deps.ids.next('bank'),
+          title: args.title,
           scope: 'team',
           teamId,
           ownerId: teamId,
@@ -826,7 +828,8 @@ export function createCaptainTools(deps) {
           actor,
         })
         if (!result.ok) return failure(result.error.code, result.error.message)
-        return { ok: true, bankId: result.value?.id ?? null, message: `记忆库已开：${result.value?.id}` }
+        const label = result.value?.title ?? result.value?.id
+        return { ok: true, bankId: result.value?.id ?? null, message: `记忆库已开：${label}` }
       },
     }),
 
