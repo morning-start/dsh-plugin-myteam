@@ -146,7 +146,7 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 **批 6**（写文件守卫 + 越界事后核）、**批 7**（真会话：`Sessions` / `ChangeLog` / `Agents` 三个适配器、
 守卫挂上 `tools.guard`、`index.js` 首次真接线，沙盒里确认过 `apply` 走到挂守卫）。
 
-进行中：**批 8 收尾**（面板六页已按设计稿对齐：概览 / 任务 / 团队 / 运行 / 知识 / 记忆；任务详情页已接，看板卡片可点。设计稿里的表单页、弹层、审批页、名册树等还没做）。历史里程碑 tag：b1–b8、m1-approval、m2-preset、m3-member-delivery、m4-memory、m5-panel-visual、v0.1.0。
+进行中：**批 8 收尾**（面板六页已按设计稿对齐：概览 / 任务 / 团队 / 运行 / 知识 / 记忆；任务详情页已接，看板卡片可点。设计稿里的表单页、弹层、审批页、名册树等还没做）。历史里程碑 tag：b1–b8、m1-approval、m2-preset、m3-member-delivery、m4-memory、m5-panel-visual。**v0.1.0 等剩余设计屏、暂停、Effect 都做完再打**（版本号 0.1.0）。
 
 已完成：主体解析 `resolvePrincipal`、**十八个工具**（三个成员 + 十五个队长，沙盒里确认过工具注册形状）、
 面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；

@@ -421,7 +421,9 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 | `m3-member-delivery` | `560485a` | 成员投递 + 角色注入 + 真打断 |
 | `m4-memory` | `01297e2` | Memory / Effect 适配器 + hindsight 闭环 |
 | `m5-panel-visual` | `a91d02a` | 面板六页对齐设计稿 |
-| `v0.1.0` | `a91d02a` | 可用的一圈 |
+
+**v0.1.0 不在这里打**：0.1.0 是**设计稿剩余屏、暂停、Effect 工具都做完之后**的发布
+（版本号就是 0.1.0；之前口头说的 1.0 是口误）。现在只有里程碑 tag，没有发布 tag。
 
 **没推远端**：只在本地打了 tag；要发布时 `git push --tags` 即可（发布流程见 AGENTS §6.1）。
 
