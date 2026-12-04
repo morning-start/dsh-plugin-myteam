@@ -281,6 +281,10 @@ settle 走 `requested → accepted → completed / failed`，非法边拒。`pay
 没有"直接提交"——`task.created` 的 actor 是队长，面板不替模型调工具。真机把生成的那段发给队长，
 建出 `task-1-32237a5c`。
 
+**新建团队 / 聘成员表单**（2026-12-04）：同一张 `InstructionCard` 生成 `myteam_create_team` /
+`myteam_appoint` 指令（聘成员自动带当前 teamId）。和新建任务一样只给指令，不替模型调工具。
+真机把生成的聘成员指令发给队长，得到 `member-2-fae827bc` + `session-1-7e87d4ca`。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

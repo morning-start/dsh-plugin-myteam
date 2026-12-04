@@ -1349,8 +1349,92 @@ function RosterTree({ snapshot, teams, onOpen }) {
       )
     }
 
+function InstructionCard({ title, hint, specs, makeParams, onClose }) {
+      const [values, setValues] = useState(() => Object.fromEntries(specs.map((spec) => [spec.key, spec.default ?? ''])))
+      const [output, setOutput] = useState('')
+      const [copied, setCopied] = useState(false)
+      const set = (key, value) => setValues((previous) => ({ ...previous, [key]: value }))
+
+      const generate = () => {
+        const result = makeParams(values)
+        if (result.error) {
+          setOutput(`（${result.error}）`)
+          setCopied(false)
+          return
+        }
+        setOutput(`请调用 ${result.tool}，参数如下：\n${JSON.stringify(result.params, null, 2)}`)
+        setCopied(false)
+      }
+
+      const copy = async () => {
+        try {
+          await navigator.clipboard.writeText(output)
+          setCopied(true)
+        } catch {
+          setCopied(false)
+        }
+      }
+
+      return h(
+        'div',
+        { className: 'mt-state-card', style: { marginTop: 12 } },
+        h(
+          'div',
+          { className: 'mt-team-h' },
+          h('b', null, title),
+          h('span', { className: 'mt-grow' }),
+          h('button', { type: 'button', className: 'mt-btn', onClick: onClose }, '收起'),
+        ),
+        h('p', { className: 'mt-muted-sm', style: { marginTop: 6, lineHeight: 1.7 } }, hint),
+        h(
+          'div',
+          { className: 'mt-form' },
+          specs.map((spec) =>
+            h(
+              'label',
+              { key: spec.key, className: 'mt-field' },
+              h('span', { className: 'mt-field-k' }, spec.label),
+              spec.multiline
+                ? h('textarea', {
+                    className: 'mt-input',
+                    rows: 3,
+                    value: values[spec.key],
+                    placeholder: spec.placeholder ?? '',
+                    onChange: (event) => set(spec.key, event.target.value),
+                  })
+                : h('input', {
+                    className: 'mt-input',
+                    value: values[spec.key],
+                    placeholder: spec.placeholder ?? '',
+                    onChange: (event) => set(spec.key, event.target.value),
+                  }),
+            ),
+          ),
+        ),
+        h(
+          'div',
+          { className: 'mt-actions', style: { marginTop: 10 } },
+          h('button', { type: 'button', className: 'mt-btn primary', onClick: generate }, '生成指令'),
+        ),
+        output
+          ? h(
+              'div',
+              null,
+              h('pre', { className: 'mt-pre', style: { whiteSpace: 'pre-wrap' } }, output),
+              h(
+                'div',
+                { className: 'mt-actions', style: { marginTop: 8 } },
+                h('button', { type: 'button', className: 'mt-btn', onClick: copy }, copied ? '已复制' : '复制指令'),
+              ),
+            )
+          : null,
+      )
+    }
+
 function Team({ snapshot, onOpen, dissolve }) {
       const [tree, setTree] = useState(false)
+      const [creatingTeam, setCreatingTeam] = useState(false)
+      const [appointingTeam, setAppointingTeam] = useState(null)
       const teams = snapshot.teams ?? []
       const members = snapshot.members ?? []
       const activeCount = members.filter((member) => member.status === 'active').length
@@ -1372,8 +1456,54 @@ function Team({ snapshot, onOpen, dissolve }) {
           h('i', { className: 'mt-sep' }),
           h('span', null, `${activeCount} 名可接活`),
           h('span', { className: 'mt-grow' }),
+          h('button', { type: 'button', className: 'mt-btn', onClick: () => setCreatingTeam(!creatingTeam) }, creatingTeam ? '收起表单' : '新建团队'),
           h('button', { type: 'button', className: 'mt-btn', onClick: () => setTree(!tree) }, tree ? '名册卡' : '名册树'),
         ),
+        creatingTeam
+          ? h(InstructionCard, {
+              title: '新建团队',
+              hint: '面板只生成指令：发给队长后由 myteam_create_team 建队，队长的会话在建立时绑上。',
+              specs: [
+                { key: 'name', label: '团队名', placeholder: '例如：结算队' },
+                { key: 'goal', label: '目标', placeholder: '例如：把结算页做到能交付', multiline: true },
+              ],
+              makeParams: (values) => {
+                const name = values.name.trim()
+                const goal = values.goal.trim()
+                if (!name) return { error: '先填团队名' }
+                if (!goal) return { error: '先填目标——没有目标团队不知道自己为什么存在' }
+                return { tool: 'myteam_create_team', params: { name, goal } }
+              },
+              onClose: () => setCreatingTeam(false),
+            })
+          : null,
+        appointingTeam
+          ? h(InstructionCard, {
+              title: `聘成员到 ${appointingTeam}`,
+              hint: '面板只生成指令：发给队长后由 myteam_appoint 聘任。角色的写集不能与在册成员重叠，必要时带 zoneSubset。',
+              specs: [
+                { key: 'roleId', label: '角色 id（roles/ 目录里的）', placeholder: '例如：code-front' },
+                { key: 'zoneSubset', label: 'zone 子集（逗号分隔，可空）', placeholder: 'frontend' },
+                { key: 'instanceName', label: '实例名（可空）', placeholder: '例如：结算页前端' },
+                { key: 'memberId', label: '预分配 memberId（可空）', placeholder: 'member-2-xxxx' },
+              ],
+              makeParams: (values) => {
+                const roleId = values.roleId.trim()
+                if (!roleId) return { error: '先填角色 id' }
+                /** @type {Record<string, unknown>} */
+                const params = { teamId: appointingTeam, roleId }
+                const zones = values.zoneSubset
+                  .split(',')
+                  .map((item) => item.trim())
+                  .filter((item) => item !== '')
+                if (zones.length > 0) params.zoneSubset = zones
+                if (values.instanceName.trim()) params.instanceName = values.instanceName.trim()
+                if (values.memberId.trim()) params.memberId = values.memberId.trim()
+                return { tool: 'myteam_appoint', params }
+              },
+              onClose: () => setAppointingTeam(null),
+            })
+          : null,
         tree
           ? h(RosterTree, { snapshot, teams, onOpen })
           : teams.map((team) => {
@@ -1390,6 +1520,9 @@ function Team({ snapshot, onOpen, dissolve }) {
               h('span', { className: 'mt-dot run' }),
               h('b', null, team.name || team.id),
               h('span', { className: 'mt-tag' }, STATUS_ZH[team.status] ?? team.status ?? '—'),
+              team.status !== 'dissolved'
+                ? h('button', { key: 'appoint', type: 'button', className: 'mt-btn', onClick: () => setAppointingTeam(team.id) }, '聘成员')
+                : null,
               dissolve && team.status !== 'dissolved'
                 ? dissolve.confirmingId === team.id
                   ? [
