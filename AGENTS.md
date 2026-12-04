@@ -277,6 +277,10 @@ settle 走 `requested → accepted → completed / failed`，非法边拒。`pay
 **任务泳道**（2026-12-04）：任务页三视图「看板 / 泳道 / 依赖图」。泳道行 = 成员（含未指派），列 = 六个看板列，
 数据只用 `board.tasks`——同一份投影换一种看法，不做第二套状态。
 
+**新建任务表单（生成指令）**（2026-12-04）：面板表单只产出可复制的 `myteam_task_create` 指令，
+没有"直接提交"——`task.created` 的 actor 是队长，面板不替模型调工具。真机把生成的那段发给队长，
+建出 `task-1-32237a5c`。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

@@ -160,6 +160,14 @@ window.__ModuleLoader__.load({
 .mt-lane-who{display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid var(--mt-line-soft,var(--dsh-line,#e5e7eb))}
 .mt-lane-cell{min-height:52px;min-width:0;padding:4px;border-bottom:1px solid var(--mt-line-soft,var(--dsh-line,#e5e7eb))}
 .mt-lane-cell .mt-task{font-size:12px;min-width:0}
+.mt-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 14px;margin-top:12px}
+.mt-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+.mt-field-k{font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-input{width:100%;box-sizing:border-box;font:inherit;font-size:13px;padding:7px 9px;border-radius:9px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent));color:inherit;min-width:0}
+.mt-input:focus{outline:none;border-color:var(--dsw-alias-brand-primary,#2f5fd0);box-shadow:0 0 0 3px color-mix(in srgb,var(--dsw-alias-brand-primary,#2f5fd0) 18%,transparent)}
+textarea.mt-input{resize:vertical;min-height:64px}
+.mt-pre{margin:10px 0 0;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-2,var(--dsh-soft,#f4f5f7));font:12px/1.6 var(--mt-mono,ui-monospace,SFMono-Regular,Menlo,monospace);white-space:pre-wrap;word-break:break-word}
+.mt-actions{display:flex;gap:8px;align-items:center}
 .mt-team{border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:12px;padding:14px;margin-top:12px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
 .mt-team-h{display:flex;align-items:center;gap:8px;font-size:14px}
 .mt-team-n{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font-variant-numeric:tabular-nums}
@@ -727,6 +735,107 @@ function TaskDetail({ task, members, onBack }) {
       )
     }
 
+function TaskNewForm({ onClose }) {
+      const [title, setTitle] = useState('')
+      const [acceptance, setAcceptance] = useState('')
+      const [zone, setZone] = useState('')
+      const [priority, setPriority] = useState('1')
+      const [deps, setDeps] = useState('')
+      const [generated, setGenerated] = useState('')
+      const [copied, setCopied] = useState(false)
+
+      const field = (label, node) => h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, label), node)
+
+      const generate = () => {
+        const lines = acceptance
+          .split('\n')
+          .map((line) => line.trim())
+          .filter((line) => line !== '')
+        if (title.trim() === '') return setGenerated('（先填标题）')
+        if (lines.length === 0) return setGenerated('（至少写一条验收标准——没有它任务永远不能被完成）')
+        /** @type {Record<string, unknown>} */
+        const payload = { title: title.trim(), acceptance: lines, priority: Number(priority) }
+        if (zone.trim() !== '') payload.zone = zone.trim()
+        const dependencyIds = deps
+          .split(',')
+          .map((item) => item.trim())
+          .filter((item) => item !== '')
+        if (dependencyIds.length > 0) payload.deps = dependencyIds
+        setGenerated(`请调用 myteam_task_create，参数如下：\n${JSON.stringify(payload, null, 2)}`)
+        setCopied(false)
+      }
+
+      const copy = async () => {
+        try {
+          await navigator.clipboard.writeText(generated)
+          setCopied(true)
+        } catch {
+          setCopied(false)
+        }
+      }
+
+      return h(
+        'div',
+        { className: 'mt-state-card', style: { marginTop: 12 } },
+        h(
+          'div',
+          { className: 'mt-team-h' },
+          h('b', null, '新建任务'),
+          h('span', { className: 'mt-grow' }),
+          h('button', { type: 'button', className: 'mt-btn', onClick: onClose }, '收起'),
+        ),
+        h(
+          'p',
+          { className: 'mt-muted-sm', style: { marginTop: 6, lineHeight: 1.7 } },
+          '面板不能替模型调工具。填好之后点「生成指令」，把那段发给队长，它会用 myteam_task_create 建任务——所以这里生成的是「指令」，不是一次假提交。',
+        ),
+        h(
+          'div',
+          { className: 'mt-form' },
+          field('标题', h('input', { className: 'mt-input', value: title, onChange: (event) => setTitle(event.target.value), placeholder: '例如：结算页边界草案' })),
+          field(
+            '验收标准（一行一条）',
+            h('textarea', {
+              className: 'mt-input',
+              rows: 3,
+              value: acceptance,
+              onChange: (event) => setAcceptance(event.target.value),
+              placeholder: '能被派活\n完成后有证据',
+            }),
+          ),
+          field('zone（可空）', h('input', { className: 'mt-input', value: zone, onChange: (event) => setZone(event.target.value), placeholder: '例如：smoke' })),
+          field(
+            '优先级',
+            h(
+              'select',
+              { className: 'mt-input', value: priority, onChange: (event) => setPriority(event.target.value) },
+              h('option', { value: '0' }, 'P0'),
+              h('option', { value: '1' }, 'P1'),
+              h('option', { value: '2' }, 'P2'),
+            ),
+          ),
+          field('依赖（逗号分隔，可空）', h('input', { className: 'mt-input', value: deps, onChange: (event) => setDeps(event.target.value), placeholder: 'task-1-xxxx' })),
+        ),
+        h(
+          'div',
+          { className: 'mt-actions', style: { marginTop: 10 } },
+          h('button', { type: 'button', className: 'mt-btn primary', onClick: generate }, '生成指令'),
+        ),
+        generated
+          ? h(
+              'div',
+              null,
+              h('pre', { className: 'mt-pre', style: { whiteSpace: 'pre-wrap' } }, generated),
+              h(
+                'div',
+                { className: 'mt-actions', style: { marginTop: 8 } },
+                h('button', { type: 'button', className: 'mt-btn', onClick: copy }, copied ? '已复制' : '复制指令'),
+              ),
+            )
+          : null,
+      )
+    }
+
 function TaskLanes({ snapshot, onOpen }) {
       const tasks = snapshot.board?.tasks ?? []
       const members = snapshot.members ?? []
@@ -796,6 +905,7 @@ function TaskLanes({ snapshot, onOpen }) {
 
 function Tasks({ snapshot, onOpen }) {
       const [mode, setMode] = useState('board')
+      const [creating, setCreating] = useState(false)
       const board = snapshot.board ?? { columns: {}, tasks: [] }
       const byId = new Map((board.tasks ?? []).map((task) => [task.id ?? task.taskId, task]))
       const memberName = new Map((snapshot.members ?? []).map((m) => [m.id, m.instanceName || m.roleId]))
@@ -811,10 +921,12 @@ function Tasks({ snapshot, onOpen }) {
           h('i', { className: 'mt-sep' }),
           h('span', null, `${(board.columns?.gate ?? []).length} 个待裁决`),
           h('span', { className: 'mt-grow' }),
+          h('button', { type: 'button', className: 'mt-btn primary', onClick: () => setCreating(!creating) }, creating ? '收起表单' : '新建任务'),
           h('button', { type: 'button', className: `mt-btn${mode === 'board' ? ' primary' : ''}`, onClick: () => setMode('board') }, '看板'),
           h('button', { type: 'button', className: `mt-btn${mode === 'lanes' ? ' primary' : ''}`, onClick: () => setMode('lanes') }, '泳道'),
           h('button', { type: 'button', className: `mt-btn${mode === 'graph' ? ' primary' : ''}`, onClick: () => setMode('graph') }, '依赖图'),
         ),
+        creating ? h(TaskNewForm, { onClose: () => setCreating(false) }) : null,
         mode === 'graph'
           ? h(TaskGraph, { snapshot, onOpen })
           : mode === 'lanes'
