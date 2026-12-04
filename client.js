@@ -166,6 +166,12 @@ window.__ModuleLoader__.load({
 .mt-def-zone{display:flex;align-items:center;gap:8px;margin-top:6px;min-width:0}
 .mt-def-zone .mt-muted-sm{overflow-wrap:anywhere}
 .mt-def-roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.mt-picks{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.mt-pick{display:flex;gap:9px;align-items:flex-start;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:9px 11px;border-radius:10px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));background:var(--dsw-alias-bg-layer-1,transparent)}
+.mt-pick.on{border-color:var(--dsw-alias-brand-primary,#2f5fd0);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary,#2f5fd0) 16%,transparent)}
+.mt-pick-dot{width:14px;height:14px;border-radius:50%;border:2px solid var(--dsw-alias-line-secondary,var(--dsh-line,#c7cdd6));margin-top:2px;flex:none}
+.mt-pick.on .mt-pick-dot{border-color:var(--dsw-alias-brand-primary,#2f5fd0);background:var(--dsw-alias-brand-primary,#2f5fd0)}
+.mt-pick-tx{display:flex;flex-direction:column;gap:2px;min-width:0}
 .mt-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px 14px;margin-top:12px}
 .mt-field{display:flex;flex-direction:column;gap:5px;min-width:0}
 .mt-field-k{font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
@@ -1524,7 +1530,7 @@ function RosterTree({ snapshot, teams, onOpen }) {
       )
     }
 
-function InstructionCard({ title, hint, specs, makeParams, onClose }) {
+function InstructionCard({ title, hint, specs, makeParams, onClose, choices }) {
       const [values, setValues] = useState(() => Object.fromEntries(specs.map((spec) => [spec.key, spec.default ?? ''])))
       const [output, setOutput] = useState('')
       const [copied, setCopied] = useState(false)
@@ -1561,6 +1567,25 @@ function InstructionCard({ title, hint, specs, makeParams, onClose }) {
           h('button', { type: 'button', className: 'mt-btn', onClick: onClose }, '收起'),
         ),
         h('p', { className: 'mt-muted-sm', style: { marginTop: 6, lineHeight: 1.7 } }, hint),
+        (choices ?? []).length > 0
+          ? h(
+              'div',
+              { className: 'mt-picks' },
+              choices.map((choice) =>
+                h(
+                  'button',
+                  {
+                    key: choice.value,
+                    type: 'button',
+                    className: `mt-pick${values[choice.key] === choice.value ? ' on' : ''}`,
+                    onClick: () => set(choice.key, choice.value),
+                  },
+                  h('span', { className: 'mt-pick-dot' }),
+                  h('span', { className: 'mt-pick-tx' }, h('b', null, choice.label), h('span', { className: 'mt-muted-sm' }, choice.detail ?? '')),
+                ),
+              ),
+            )
+          : null,
         h(
           'div',
           { className: 'mt-form' },
@@ -1612,6 +1637,7 @@ function Team({ snapshot, onOpen, dissolve }) {
       const [appointingTeam, setAppointingTeam] = useState(null)
       const teams = snapshot.teams ?? []
       const members = snapshot.members ?? []
+      const roles = snapshot.roles ?? []
       const activeCount = members.filter((member) => member.status === 'active').length
       const leftAll = members.filter((member) => member.status === 'released' || member.status === 'archived').length
       if (teams.length === 0) return h('div', { className: 'mt-empty' }, '还没有团队。')
@@ -1655,9 +1681,15 @@ function Team({ snapshot, onOpen, dissolve }) {
         appointingTeam
           ? h(InstructionCard, {
               title: `聘成员到 ${appointingTeam}`,
-              hint: '面板只生成指令：发给队长后由 myteam_appoint 聘任。角色的写集不能与在册成员重叠，必要时带 zoneSubset。',
+              hint: `面板只生成指令：发给队长后由 myteam_appoint 聘任。角色的写集不能与在册成员重叠，必要时带 zoneSubset。本队目前在册 ${(snapshot.members ?? []).filter((member) => member.teamId === appointingTeam).length} 名，深度上限 2。`,
+              choices: roles.map((role) => ({
+                key: 'roleId',
+                value: role.id,
+                label: `${role.name || role.id}${role.hash ? ` · ${String(role.hash).slice(0, 8)}` : ''}`,
+                detail: `写集 ${role.writeZones.join(' / ') || '未声明'} · 工具 ${role.allow.join(', ') || '未声明'}`,
+              })),
               specs: [
-                { key: 'roleId', label: '角色 id（roles/ 目录里的）', placeholder: '例如：code-front' },
+                { key: 'roleId', label: '角色 id（点上面选，或直接填）', placeholder: '例如：code-front' },
                 { key: 'zoneSubset', label: 'zone 子集（逗号分隔，可空）', placeholder: 'frontend' },
                 { key: 'instanceName', label: '实例名（可空）', placeholder: '例如：结算页前端' },
                 { key: 'memberId', label: '预分配 memberId（可空）', placeholder: 'member-2-xxxx' },

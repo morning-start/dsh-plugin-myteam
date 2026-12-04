@@ -711,3 +711,15 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 真机：点 `t-deliver-demo` 再点 `t-gate-fixture` → 生成指令 → 发给队长 → `依赖已加上：t-gate-fixture → t-deliver-demo`。
 - 单测：加 / 幂等（`changed:false`）/ 防环 `DEPENDENCY_CYCLE` / 移除。
 - 截图 `docs/caption/graph-link-2026-12-04.png`。
+
+### 3.32 召唤成员 = 聘任表单（2026-12-04）
+
+- 设计稿 `p-summon` 是"召一个成员进来"：选角色（来自角色库、只读）、看容量与深度、确认。
+  这在本仓库就是 `myteam_appoint`——面板上已经有表单，缺的是**选角色的方式**：原来只有一个 `roleId` 输入框，
+  得自己记住 id。
+- 现在：角色以**单选列表**出现（名称 + hash 前 8 位 + 写集 + 工具），点一下带出 `roleId`；
+  标题行同时写「本队目前在册 N 名，深度上限 2」。选完仍可手改 id——列表是帮记的，不是唯一入口。
+- **和设计稿的差别**：设计稿写「名额 6 / 8」，模型里**没有成员数量上限**（只有 depth ≤ 2 限制了分身层级）。
+  所以这里只显示"在册 N 名"，不编一个分母——没有的约束不画出来。
+- 真机：点 `code-front` → 生成 `myteam_appoint {teamId, roleId:"code-front"}`（zone 由表单另填）。
+- 截图 `docs/caption/summon-role-picker-2026-12-04.png`。盘点表 24 已实现 / 1 可做未做。
