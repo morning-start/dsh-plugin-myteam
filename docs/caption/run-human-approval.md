@@ -629,3 +629,28 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   这条说明**面板的"读不到"必须能看出是数据问题还是接错**，否则会误以为是项目没定义。
 - 定义页同时显示角色 `hash sha256:1c7…`——在岗成员用的是不是当初那个角色，可以从这里对。
 - 截图 `docs/caption/definitions-page-2026-12-04.png`。
+
+### 3.27 撤销尝试（task.revoked）与裁决面板（2026-12-04）
+
+**先遇到问题，再补的能力**：真机上试给新成员派活，投递失败（`subagent "session-…" is unavailable`），
+但 `task.assigned` 已经把 attempt 建出来了。于是：
+
+- `myteam_task_cancel` 拒绝（有活跃 Attempt）；
+- `myteam_release` 拒绝（`MEMBER_BUSY`）；
+- `myteam_interrupt` 只**停会话**，不关 attempt——人只能干看着。
+
+这就是契约 #15 `task.revoked` 的用处，而它此前只有事件与 reducer，没有工具。
+
+- 新工具 `myteam_task_revoke`（第 28 个队长工具）：找 live attempt → 读成员会话 seq 当 `toSeq` →
+  写 `task.revoked`；任务回 `planned`、attempt 记 `outcome='revoked'`。
+- 真机：`已撤销尝试：t-verdict-demo3（任务退回可开工）` → 紧接着 `任务已取消`。
+  这条链路之前是断的，现在通了。
+- 单测：`revoke closes the live attempt, so the task can be cancelled or reassigned`
+  （先证明没 revoke 时 cancel 被挡 → revoke → planned/assignee=null/outcome=revoked → cancel 成功）。
+
+**裁决面板**：任务详情在 `status === 'gate'` 时多一块「裁决」——attemptId（预填最后一次）、
+结论（pass / fail / blocked）、理由（必填），生成 `myteam_review` 指令。
+
+> **没验到什么**：这一屏**没有截到真机图**。原因是本轮沙盒里成员投递一直失败
+> （`subagent unavailable`），造不出 gate 状态；代码编译、接线、逻辑都过了，但"看到它长什么样"这件事没做到。
+> 下轮先修投递（或用手上还活着的成员会话），再补这张图。**没图就不算完全验过。**

@@ -512,6 +512,104 @@ textarea.mt-input{resize:vertical;min-height:64px}
       )
     }
 
+function VerdictPanel({ task }) {
+      const attempts = task.attempts ?? []
+      const latest = attempts.length > 0 ? attempts[attempts.length - 1] : null
+      const [attemptId, setAttemptId] = useState(latest?.id ?? '')
+      const [outcome, setOutcome] = useState('pass')
+      const [note, setNote] = useState('')
+      const [output, setOutput] = useState('')
+      const [copied, setCopied] = useState(false)
+
+      const generate = () => {
+        if (attemptId.trim() === '') return setOutput('（先填 attemptId——裁决必须指向某一次尝试）')
+        if (note.trim() === '') return setOutput('（写一句理由：fail 没有理由，成员只能靠猜）')
+        setOutput(
+          `请调用 myteam_review，参数如下：\n${JSON.stringify(
+            { taskId: task.id, attemptId: attemptId.trim(), outcome, note: note.trim() },
+            null,
+            2,
+          )}`,
+        )
+        setCopied(false)
+      }
+
+      const copy = async () => {
+        try {
+          await navigator.clipboard.writeText(output)
+          setCopied(true)
+        } catch {
+          setCopied(false)
+        }
+      }
+
+      return h(
+        'div',
+        null,
+        h(
+          'div',
+          { className: 'mt-layer' },
+          h('b', null, '裁决'),
+          h('span', null, '任务在门禁上'),
+          h('i'),
+        ),
+        h(
+          'div',
+          { className: 'mt-state-card' },
+          h(
+            'p',
+            { className: 'mt-muted-sm', style: { lineHeight: 1.7 } },
+            '裁决是队长的动作：面板只生成指令。pass 之后任务还停在门禁，要再 complete 才算完成；fail 会把它退回池子里。',
+          ),
+          h(
+            'div',
+            { className: 'mt-form' },
+            h(
+              'label',
+              { className: 'mt-field' },
+              h('span', { className: 'mt-field-k' }, 'attemptId'),
+              h('input', { className: 'mt-input', value: attemptId, onChange: (event) => setAttemptId(event.target.value) }),
+            ),
+            h(
+              'label',
+              { className: 'mt-field' },
+              h('span', { className: 'mt-field-k' }, '结论'),
+              h(
+                'select',
+                { className: 'mt-input', value: outcome, onChange: (event) => setOutcome(event.target.value) },
+                h('option', { value: 'pass' }, 'pass · 通过'),
+                h('option', { value: 'fail' }, 'fail · 退回'),
+                h('option', { value: 'blocked' }, 'blocked · 卡住'),
+              ),
+            ),
+            h(
+              'label',
+              { className: 'mt-field', style: { gridColumn: '1 / -1' } },
+              h('span', { className: 'mt-field-k' }, '理由（必填）'),
+              h('textarea', { className: 'mt-input', rows: 2, value: note, onChange: (event) => setNote(event.target.value), placeholder: '例如：证据只覆盖了正常路径，缺边界用例' }),
+            ),
+          ),
+          h(
+            'div',
+            { className: 'mt-actions', style: { marginTop: 10 } },
+            h('button', { type: 'button', className: 'mt-btn primary', onClick: generate }, '生成裁决指令'),
+          ),
+          output
+            ? h(
+                'div',
+                null,
+                h('pre', { className: 'mt-pre', style: { whiteSpace: 'pre-wrap' } }, output),
+                h(
+                  'div',
+                  { className: 'mt-actions', style: { marginTop: 8 } },
+                  h('button', { type: 'button', className: 'mt-btn', onClick: copy }, copied ? '已复制' : '复制指令'),
+                ),
+              )
+            : null,
+        ),
+      )
+    }
+
 function TaskDetail({ task, members, onBack }) {
       const attempts = task.attempts ?? []
       const evidence = task.evidence ?? []
@@ -617,6 +715,7 @@ function TaskDetail({ task, members, onBack }) {
               ),
             )
           : null,
+        task.status === 'gate' ? h(VerdictPanel, { task }) : null,
         h('div', { className: 'mt-layer' }, h('b', null, '依赖'), h('span', null, `${(task.deps ?? []).length} 个`), h('i')),
         (task.deps ?? []).length === 0
           ? h('div', { className: 'mt-muted-sm' }, '没有依赖（可以直接开工）')

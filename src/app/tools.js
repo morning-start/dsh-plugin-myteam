@@ -294,6 +294,7 @@ export const CAPTAIN_TOOL_NAMES = Object.freeze([
   'myteam_task_create',
   'myteam_task_assign',
       'myteam_task_cancel',
+      'myteam_task_revoke',
   'myteam_drain',
   'myteam_review',
   'myteam_complete',
@@ -674,6 +675,52 @@ export function createCaptainTools(deps) {
         const result = await deps.tasks.createTask(deps.runtime.projection, actor, { ...args, zoneMap: zones.value })
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
         return { ok: true, taskId: result.value.taskId, message: `任务已建：${result.value.taskId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_task_revoke',
+      description:
+        'Revoke the live attempt of a running task and put it back to planned. ' +
+        'interrupt only stops the session; this is what actually closes the attempt so the task can be cancelled, ' +
+        'reassigned, or its member released.',
+      parameters: {
+        type: 'object',
+        properties: {
+          taskId: { type: 'string' },
+          reason: { type: 'string', description: 'why the attempt is being revoked; recorded for audit' },
+        },
+        required: ['taskId'],
+      },
+      async run(args, actor) {
+        const record = deps.runtime.projection.entities.get(`task__${args.taskId}`)
+        if (!record || record.state !== 'ok') {
+          return failure('NOT_FOUND', `task "${args.taskId}" does not exist or is unreadable`)
+        }
+        const live = (record.data.attempts ?? []).find((/** @type {any} */ attempt) => attempt.outcome === undefined)
+        if (!live) return failure('ATTEMPT_STALE', `task "${args.taskId}" has no live attempt to revoke`)
+        if (!live.sessionId) return failure('ATTEMPT_STALE', `attempt "${live.id}" has no session, so toSeq cannot be read`)
+
+        let toSeq
+        try {
+          toSeq = await deps.seqOf(live.sessionId)
+        } catch (cause) {
+          return failure(
+            'INTERNAL',
+            `member session "${live.sessionId}" seq cannot be read, so the attempt has no end window: ${
+              cause instanceof Error ? cause.message : String(cause)
+            }`,
+          )
+        }
+
+        const result = await deps.tasks.revokeTask(deps.runtime.projection, actor, {
+          taskId: args.taskId,
+          attemptId: live.id,
+          toSeq: typeof toSeq === 'object' && toSeq !== null && 'seq' in toSeq ? toSeq.seq : toSeq,
+          reason: args.reason,
+        })
+        if (!result.ok) return failure(result.error.code, result.error.message)
+        return { ok: true, taskId: args.taskId, message: `已撤销尝试：${args.taskId}（任务退回可开工）` }
       },
     }),
 

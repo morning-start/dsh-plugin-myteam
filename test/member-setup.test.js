@@ -45,7 +45,7 @@ test('the deny list is exactly the captain tools - adding one without listing it
   // 这条是防漂移的：有人加了一个队长工具却忘了放进 CAPTAIN_TOOL_NAMES，
   // 成员的子会话就又能"看见"建队
   assert.deepEqual([...captainNames].sort(), [...CAPTAIN_TOOL_NAMES].sort())
-  assert.equal(captainNames.length, 27)
+  assert.equal(captainNames.length, 28)
 })
 
 test('the member tools are never in the deny list: a member must still be able to report', () => {

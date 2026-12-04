@@ -319,6 +319,50 @@ export function createTaskCommands(deps) {
      * @param {{ taskId: string, attemptId: string, scopeOk?: boolean }} input
      */
     /**
+     * T2 撤销一次尝试（目录 #15）：把 running 退回 planned，attempt 记 outcome='revoked'。
+     *
+     * 为什么必须有它：`myteam_interrupt` 只是**停掉会话**，attempt 还开着。
+     * 于是"取消任务"和"释放成员"都会被 MEMBER_BUSY 挡住，人只能干看着——
+     * 真机上就这么卡住过一次。撤销是收口那一步，`toSeq` 必须由调用方读准（T9 越界窗口的终点）。
+     *
+     * @param {import('../domain/projection/core.js').Projection} projection
+     * @param {any} actor
+     * @param {{ taskId: string, attemptId?: string, toSeq: number, reason?: string }} input
+     */
+    async revokeTask(projection, actor, input) {
+      const authorized = requireCaptain(actor)
+      if (!authorized.ok) return authorized
+
+      const record = projection.entities.get(`task__${input.taskId}`)
+      if (!record || record.state !== ENTITY_STATE.OK) {
+        return fail('NOT_FOUND', `task "${input.taskId}" does not exist or is unreadable`)
+      }
+      const task = record.data
+      const live = (task.attempts ?? []).find((/** @type {any} */ attempt) => attempt.outcome === undefined)
+      if (!live) {
+        return fail('ATTEMPT_STALE', `task "${input.taskId}" has no live attempt to revoke`)
+      }
+      if (input.attemptId && input.attemptId !== live.id) {
+        return fail('ATTEMPT_STALE', `attempt "${input.attemptId}" is not the live one (${live.id})`)
+      }
+      if (typeof input.toSeq !== 'number' || !Number.isFinite(input.toSeq)) {
+        return fail('INVALID_PAYLOAD', 'revoke needs toSeq: the member session seq at the moment of revoking')
+      }
+
+      const event = createEvent({
+        type: 'task.revoked',
+        actor,
+        at: deps.clock.now(),
+        entity: { kind: 'task', id: input.taskId },
+        revision: record.revision + 1,
+        payload: { attemptId: live.id, toSeq: input.toSeq, reason: input.reason ?? null },
+      })
+      const written = await appendOne(projection, event)
+      if (!written.ok) return written
+      return ok({ taskId: input.taskId, attemptId: live.id, status: 'planned' })
+    },
+
+    /**
      * T6 取消任务：非终态才能取消；**不解除下游**（下游会一直等一个永远不会 done 的前置——
      * 这是事实，面板把 cancelled 画成终态而不是"没做"）。
      *

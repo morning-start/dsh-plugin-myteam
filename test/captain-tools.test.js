@@ -425,7 +425,7 @@ test('every captain tool states its required parameters, so the model cannot cal
     const tools = createCaptainTools({ runtime: s.rt, teams: s.teams, tasks: s.tasks, seqOf: async () => 0, rootOf: async () => s.root })
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      ['myteam_init', 'myteam_create_team', 'myteam_appoint', 'myteam_pause', 'myteam_resume', 'myteam_release', 'myteam_archive', 'myteam_task_create', 'myteam_task_cancel', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_effect_request', 'myteam_effect_settle', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
+      ['myteam_init', 'myteam_create_team', 'myteam_appoint', 'myteam_pause', 'myteam_resume', 'myteam_release', 'myteam_archive', 'myteam_task_create', 'myteam_task_revoke', 'myteam_task_cancel', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_effect_request', 'myteam_effect_settle', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
     )
     for (const tool of tools) {
       assert.equal(tool.parameters.type, 'object')
@@ -692,6 +692,36 @@ test('an effect claim is idempotent by key and hash, and settles once', async ()
       captainExec,
     )
     assert.equal(twice.ok, false, 'completed is terminal')
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('revoke closes the live attempt, so the task can be cancelled or reassigned', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' }, captainExec)
+
+    const assigned = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(assigned.ok, true, JSON.stringify(assigned))
+
+    // interrupt 只停会话，不关 attempt：取消任务仍被 MEMBER_BUSY 挡住（真机上这样卡过一次）
+    const blocked = await s.captainTools.myteam_task_cancel.execute({ taskId: 't1' }, captainExec)
+    assert.equal(blocked.ok, false)
+    assert.equal(blocked.code, 'INVALID_TRANSITION')
+
+    const revoked = await s.captainTools.myteam_task_revoke.execute({ taskId: 't1', reason: '成员没交卷' }, captainExec)
+    assert.equal(revoked.ok, true, JSON.stringify(revoked))
+    await s.rt.refresh()
+    const task = s.rt.projection.entities.get('task__t1').data
+    assert.equal(task.status, 'planned')
+    assert.equal(task.assignee, null)
+    assert.equal(task.attempts.at(-1).outcome, 'revoked')
+
+    const cancelled = await s.captainTools.myteam_task_cancel.execute({ taskId: 't1' }, captainExec)
+    assert.equal(cancelled.ok, true, JSON.stringify(cancelled))
   } finally {
     s.cleanup()
   }
