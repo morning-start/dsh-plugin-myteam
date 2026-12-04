@@ -521,3 +521,16 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   成员卡与详情都显示「已暂停」。
 - 单测：`pause stops new work, and resume gives it back`（暂停 → 派活被拒 MEMBER_NOT_ACTIVE → 恢复 → 派活成功）。
 - 截图：`docs/caption/member-paused-2026-12-04.png`、`docs/caption/team-paused-2026-12-04.png`。
+
+### 3.17 释放 / 归档成员（2026-12-04）
+
+- 新工具 `myteam_release` / `myteam_archive`（第 23、24 个队长工具）：
+  `member.released`（先） → `member.archived`（后），两步都显式；跳步返回 `INVALID_TRANSITION`。
+  释放前若有活跃 Attempt 或活分身，返回 `MEMBER_BUSY`（M4 / K4）。
+- **顺手修了一个真 bug**：`appendOne` 是"先写事件、再折投影"，所以非法转移会**先落盘**、再在 fold 时把实体
+  弄成 `unavailable`。`changeMemberStatus` 现在在写之前就查 `MEMBER_EDGES`（从 reducer 导出，单一真源），
+  非法转移一条事件都不写。这也是第一个"跳步归档"测试能红出来的原因。
+- 真机：对一个**有活 Attempt** 的成员调 release → `MEMBER_BUSY`（守卫有效）；
+  对已暂停的成员 release → `成员已释放`，archive → `成员已归档`；面板卡片显示「已归档」。
+- 单测：`release then archive: a member leaves the roster in two explicit steps`（跳步被拒 → 释放 → 归档 → 派活被拒）。
+- 截图 `docs/caption/member-archived-2026-12-04.png`。

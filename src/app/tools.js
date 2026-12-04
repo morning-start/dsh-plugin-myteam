@@ -288,6 +288,8 @@ export const CAPTAIN_TOOL_NAMES = Object.freeze([
   'myteam_appoint',
       'myteam_pause',
       'myteam_resume',
+      'myteam_release',
+      'myteam_archive',
   'myteam_task_create',
   'myteam_task_assign',
   'myteam_drain',
@@ -603,6 +605,43 @@ export function createCaptainTools(deps) {
         )
         if (!result.ok) return failure(result.error.code, result.error.message)
         return { ok: true, memberId: args.memberId, message: `成员已恢复：${args.memberId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_release',
+      description:
+        'Release a member: it stops taking work and leaves the roster (status released). ' +
+        'Refused while it still holds a live attempt or live clones.',
+      parameters: { type: 'object', properties: { memberId: { type: 'string' } }, required: ['memberId'] },
+      async run(args, actor) {
+        const record = deps.runtime.projection.entities.get(`member__${args.memberId}`)
+        if (!record || record.state !== 'ok') {
+          return failure('NOT_FOUND', `member "${args.memberId}" does not exist or is unreadable`)
+        }
+        const result = await deps.teams.releaseMember(deps.runtime.projection, actor, {
+          teamId: record.data.teamId,
+          memberId: args.memberId,
+        })
+        if (!result.ok) return failure(result.error.code, result.error.message)
+        return { ok: true, memberId: args.memberId, message: `成员已释放：${args.memberId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_archive',
+      description: 'Archive a released member. Only a released member can be archived; the record stays readable.',
+      parameters: { type: 'object', properties: { memberId: { type: 'string' } }, required: ['memberId'] },
+      async run(args, actor) {
+        const result = await deps.teams.changeMemberStatus(
+          deps.runtime.projection,
+          actor,
+          { memberId: args.memberId },
+          'member.archived',
+          'archived',
+        )
+        if (!result.ok) return failure(result.error.code, result.error.message)
+        return { ok: true, memberId: args.memberId, message: `成员已归档：${args.memberId}` }
       },
     }),
 

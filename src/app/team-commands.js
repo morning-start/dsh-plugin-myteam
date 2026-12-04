@@ -16,6 +16,7 @@
  */
 
 import { fail, ok } from '../kernel/result.js'
+import { MEMBER_EDGES } from '../domain/projection/member.js'
 import { planAppointment, planTeamCreation, requireActiveTeam } from '../domain/appointment.js'
 import { planClone } from '../domain/clone.js'
 import { createEvent } from '../domain/events.js'
@@ -244,6 +245,14 @@ export function createTeamCommands(deps) {
       }
       if (record.data.status === next) {
         return fail('INVALID_TRANSITION', `member "${input.memberId}" is already ${next}`)
+      }
+      // **写之前**就按转移表拒掉：appendOne 是"先写再折"，非法转移会留下一条坏事件。
+      const edge = MEMBER_EDGES[type]
+      if (!edge || !edge.from.includes(record.data.status)) {
+        return fail(
+          'INVALID_TRANSITION',
+          `${type} is only allowed from ${edge ? edge.from.join(' / ') : '（未知转移）'}; this member is "${record.data.status}"`,
+        )
       }
 
       const event = createEvent({

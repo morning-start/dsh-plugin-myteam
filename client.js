@@ -346,6 +346,7 @@ window.__ModuleLoader__.load({
       done: '已完成',
       cancelled: '已取消',
       released: '已释放',
+      archived: '已归档',
       paused: '已暂停',
     }
 

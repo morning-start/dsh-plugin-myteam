@@ -14,7 +14,7 @@ import { liveClonesOf } from '../workload.js'
 import { bad, hasLiveAttempt } from './context.js'
 
 /** 成员状态边 —— 目录 #5–#9 的前置列。 */
-const MEMBER_EDGES = Object.freeze({
+export const MEMBER_EDGES = Object.freeze({
   'member.paused': Object.freeze({ from: Object.freeze(['active']), to: 'paused' }),
   'member.resumed': Object.freeze({ from: Object.freeze(['paused']), to: 'active' }),
   'member.released': Object.freeze({ from: Object.freeze(['active', 'paused']), to: 'released' }),

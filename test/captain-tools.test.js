@@ -400,7 +400,7 @@ test('every captain tool states its required parameters, so the model cannot cal
     const tools = createCaptainTools({ runtime: s.rt, teams: s.teams, tasks: s.tasks, seqOf: async () => 0, rootOf: async () => s.root })
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      ['myteam_init', 'myteam_create_team', 'myteam_appoint', 'myteam_pause', 'myteam_resume', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
+      ['myteam_init', 'myteam_create_team', 'myteam_appoint', 'myteam_pause', 'myteam_resume', 'myteam_release', 'myteam_archive', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
     )
     for (const tool of tools) {
       assert.equal(tool.parameters.type, 'object')
@@ -542,6 +542,37 @@ test('pause stops new work, and resume gives it back', async () => {
 
     const assigned = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
     assert.equal(assigned.ok, true, JSON.stringify(assigned))
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('release then archive: a member leaves the roster in two explicit steps', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+
+    // 还在 active 就先归档：跳步必须被拒
+    const tooEarly = await s.captainTools.myteam_archive.execute({ memberId: 'm1' }, captainExec)
+    assert.equal(tooEarly.ok, false)
+    assert.equal(tooEarly.code, 'INVALID_TRANSITION')
+
+    const released = await s.captainTools.myteam_release.execute({ memberId: 'm1' }, captainExec)
+    assert.equal(released.ok, true, JSON.stringify(released))
+    await s.rt.refresh()
+    assert.equal(s.rt.projection.entities.get('member__m1').data.status, 'released')
+
+    const archived = await s.captainTools.myteam_archive.execute({ memberId: 'm1' }, captainExec)
+    assert.equal(archived.ok, true, JSON.stringify(archived))
+    await s.rt.refresh()
+    assert.equal(s.rt.projection.entities.get('member__m1').data.status, 'archived')
+
+    // 归档后再派活：成员已经不活跃
+    await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' }, captainExec)
+    const refused = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(refused.ok, false)
+    assert.equal(refused.code, 'MEMBER_NOT_ACTIVE')
   } finally {
     s.cleanup()
   }

@@ -150,7 +150,7 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 
 进行中：**批 8 收尾**（面板六页已按设计稿对齐：概览 / 任务 / 团队 / 运行 / 知识 / 记忆；任务详情页已接，看板卡片可点。设计稿里的表单页、弹层、审批页、名册树等还没做）。历史里程碑 tag：b1–b8、m1-approval、m2-preset、m3-member-delivery、m4-memory、m5-panel-visual。**v0.1.0 等剩余设计屏、暂停、Effect 都做完再打**（版本号 0.1.0）。
 
-已完成：主体解析 `resolvePrincipal`、**26 个工具**（4 个成员 + 22 个队长，沙盒里确认过工具注册形状）、
+已完成：主体解析 `resolvePrincipal`、**28 个工具**（4 个成员 + 24 个队长，沙盒里确认过工具注册形状）、
 面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；
 **U-7 修法**（`src/app/member-setup.js`：用 `deny` 在成员作用域里去掉队长工具）、
 **U-14 落点**（`subagents.interrupt` + `{ kind: 'user' }`）、
@@ -254,6 +254,11 @@ Effect 同 key + 同 payload hash = 重复（返第一份回执），同 key 不
 `member.paused` / `member.resumed`；有活跃 Attempt 时 `MEMBER_BUSY`（契约要求先收敛，想立刻停先 interrupt）。
 派活对非 active 成员本来就返回 `MEMBER_NOT_ACTIVE`，这次补的是"怎么暂停"。面板只显示「已暂停」+ 提示，
 **不放暂停按钮**——那是队长动作。
+
+**释放 / 归档成员**（2026-12-04）：`myteam_release` / `myteam_archive`（第 23、24 个队长工具）走
+`member.released → member.archived` 两步；跳步 `INVALID_TRANSITION`，有活 Attempt 或活分身 `MEMBER_BUSY`。
+**修了 `appendOne` 的先写后折问题**：成员状态转移现在写之前就查 `MEMBER_EDGES`（从 reducer 导出），
+非法转移不再落一条坏事件。
 
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
