@@ -320,6 +320,10 @@ fixture 只在 `tmp/sandboxes/dev`，不进仓库。
 写入端留给你拍板，提案在 `docs/contracts/03-提案-项目设置写入.md`（建议：人类命令改文件 + 审计留痕，
 不加 `project.updated` 事件，避免文件与事件互为副本）。盘点表 **25 已实现 / 0 可做未做**。
 
+**项目设置写入（提案 C 已采纳）**（2026-12-04）：`/myteam_project_update` 人类命令改 `project.json`
+（zone 增删 / 改名），原子写 + `zones.revision + 1`，**不写事件**；快照 `stamp` 含 `zones.revision`，改文件面板会刷新。
+设置页有添加 / 删除 zone 的表单。真机验过加删；单测 5 条。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

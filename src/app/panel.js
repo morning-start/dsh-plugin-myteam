@@ -255,6 +255,7 @@ export function buildPanelSnapshot(projection, options = {}) {
       [...projection.entities.values()].reduce((sum, record) => sum + (record.revision ?? 0), 0),
       options.project?.initialized === true ? 1 : 0,
       options.project?.projectId ?? '',
+      options.project?.zones?.revision ?? 0,
       (options.memory?.banks ?? []).length,
       (options.memory?.entries ?? []).length,
       options.audit?.[options.audit.length - 1]?.seq ?? 0,

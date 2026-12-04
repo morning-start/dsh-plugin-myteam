@@ -735,3 +735,15 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 快照 `project` 补了 `schemaVersion`。
 - 真机：设置页显示 `dev / dev 验证项目 / schemaVersion 1 / 7 个 zone / 1 个角色定义`。
 - 截图 `docs/caption/settings-page-2026-12-04.png`。盘点表 **25 已实现 / 0 可做未做**。
+
+### 3.34 项目设置写入：采纳提案 C（2026-12-04）
+
+- 用户拍板「按照建议来」→ 实现提案 C：`/myteam_project_update` 人类命令，**不写事件**。
+- 命令校验 zone 名（`a-z0-9-`）、glob 非空、删不存在的 zone 拒绝、空改动拒绝；
+  写 `project.json` 走 `DefinitionStore.write`（内部 `writeJsonAtomic`），`zones.revision + 1`。
+- 读不到 `project.json` 时提示先 `myteam_init`，**不新建文件**。
+- 面板：设置页加了 zone 名 + glob 两个输入与「添加 / 删除」；快照 `stamp` 现在含 `zones.revision`，
+  所以写完后面板自己刷新——否则改了文件页面还是旧的（和 §3.6 的修法同一个道理）。
+- 真机：加 `logs3` → zones 列表出现 `logs3`、消息「项目设置已更新：+logs3（project.json 已原子写入，zones.revision + 1）」；
+  删 `logs3` → 列表恢复原样。
+- 单测：`test/project-update-command.test.js` 5 条。

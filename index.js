@@ -48,6 +48,7 @@ export async function apply(ctx, config) {
     { handlePanelRequest },
     { createRunStartCommand },
     { createDissolveCommand },
+    { createProjectUpdateCommand },
     { openMemoryStore },
     { openEffectReceipts },
   ] = await Promise.all([
@@ -68,6 +69,7 @@ export async function apply(ctx, config) {
     import('./src/app/panel.js'),
     import('./src/app/run-start-command.js'),
     import('./src/app/dissolve-command.js'),
+    import('./src/app/project-update-command.js'),
     import('./src/adapters/memory-store.js'),
     import('./src/adapters/effect-receipts.js'),
   ])
@@ -293,6 +295,21 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   // 解散团队：`team.dissolved` 的**人类**入口（契约 01 #2，C29）。
   // 和批准计划一样是命令不是工具——队长不能解散自己的队。
   const dissolve = createDissolveCommand({ runtime: rt, teams })
+  // 项目设置：人类改 project.json 的入口（提案 C，docs/contracts/03）。
+  // 不写事件——定义落文件（D18）；这条命令只做校验 + 原子写 + zones.revision + 1。
+  const updateProject = createProjectUpdateCommand({ runtime: rt, rootOf, definitionsFor: (root) => rt.definitionsFor(root) })
+  ctx.effect(
+    () =>
+      ctx.commands.register({
+        name: 'myteam_project_update',
+        description: '人类改项目设置：name / 增加或删除 zone（原子写 project.json）',
+        input: { hint: '{"addZones":[{"zone":"smoke","globs":["smoke/**"]}]}' },
+        handler: async (invocation) =>
+          updateProject(invocation?.rawInput, invocation?.agent?.id ?? invocation?.agentId ?? null),
+      }),
+    'myteam/project-update-command',
+  )
+
   ctx.effect(
     () =>
       ctx.commands.register({

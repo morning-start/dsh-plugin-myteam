@@ -2063,7 +2063,7 @@ function RoleDetail({ role, members, onBack }) {
       )
     }
 
-function Settings({ snapshot }) {
+function Settings({ snapshot, onUpdate, message, busy }) {
       const project = snapshot.project
       const zones = project?.zones?.zones ?? null
       const skeleton = JSON.stringify(
@@ -2076,6 +2076,8 @@ function Settings({ snapshot }) {
         null,
         2,
       )
+      const [zoneName, setZoneName] = useState('')
+      const [globs, setGlobs] = useState('')
       const row = (key, value, mono) =>
         h(
           'div',
@@ -2124,9 +2126,70 @@ function Settings({ snapshot }) {
             { className: 'mt-muted-sm', style: { marginTop: 8, lineHeight: 1.8 } },
             '1. 在工作区根目录打开 project.json；2. 改 zones（zone 名 → glob 列表），保存；3. 回面板点「刷新」——快照的 stamp 变了就会重渲染。',
             h('br'),
-            '面板不写这个文件：人类直接改，还是走一条 project.updated 事件，是还没有拍板的问题（见 docs/contracts/03）。',
+            '面板只通过人类命令 /myteam_project_update 写（原子替换 + zones.revision + 1），**不写 project.updated 事件**——定义只落文件（D18）。',
           ),
-          h('pre', { className: 'mt-pre', style: { whiteSpace: 'pre-wrap' } }, skeleton),
+          onUpdate
+            ? h(
+                'div',
+                null,
+                h('p', { className: 'mt-muted-sm', style: { marginTop: 10 } }, '或者用人类命令写（原子替换 + zones.revision + 1；不产生事件）：'),
+                h(
+                  'div',
+                  { className: 'mt-form' },
+                  h(
+                    'label',
+                    { className: 'mt-field' },
+                    h('span', { className: 'mt-field-k' }, 'zone 名'),
+                    h('input', { className: 'mt-input', value: zoneName, onChange: (event) => setZoneName(event.target.value), placeholder: 'smoke' }),
+                  ),
+                  h(
+                    'label',
+                    { className: 'mt-field' },
+                    h('span', { className: 'mt-field-k' }, 'glob（逗号分隔）'),
+                    h('input', { className: 'mt-input', value: globs, onChange: (event) => setGlobs(event.target.value), placeholder: 'smoke/**' }),
+                  ),
+                ),
+                h(
+                  'div',
+                  { className: 'mt-actions', style: { marginTop: 10 } },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'mt-btn primary',
+                      disabled: busy,
+                      onClick: () =>
+                        onUpdate({
+                          addZones: [
+                            {
+                              zone: zoneName.trim(),
+                              globs: globs
+                                .split(',')
+                                .map((item) => item.trim())
+                                .filter((item) => item !== ''),
+                            },
+                          ],
+                        }),
+                    },
+                    busy ? '写入中…' : '添加 zone',
+                  ),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'mt-btn',
+                      disabled: busy,
+                      onClick: () => onUpdate({ removeZones: [zoneName.trim()] }),
+                    },
+                    '删除 zone',
+                  ),
+                ),
+                message
+                  ? h('div', { className: 'mt-action-err', style: { marginTop: 8 } }, message)
+                  : null,
+                h('pre', { className: 'mt-pre', style: { whiteSpace: 'pre-wrap', marginTop: 10 } }, skeleton),
+              )
+            : h('pre', { className: 'mt-pre', style: { whiteSpace: 'pre-wrap' } }, skeleton),
         ),
       )
     }
@@ -2532,6 +2595,8 @@ function MemberDetail({ member, teamName, onBack }) {
       const [dissolveId, setDissolveId] = useState(null)
       const [dissolveBusy, setDissolveBusy] = useState(false)
       const [dissolveError, setDissolveError] = useState(null)
+      const [projectBusy, setProjectBusy] = useState(false)
+      const [projectMessage, setProjectMessage] = useState(null)
       const [approveError, setApproveError] = useState(null)
       const { status, snapshot, error, refresh } = useSnapshot(ctx, activeSessionId)
 
@@ -2610,6 +2675,36 @@ function MemberDetail({ member, teamName, onBack }) {
             setDissolveError(cause instanceof Error ? cause.message : String(cause))
           } finally {
             setDissolveBusy(false)
+          }
+        },
+        [ctx, activeSessionId, refresh],
+      )
+
+      const runProjectUpdate = useCallback(
+        async (payload) => {
+          const remote = ctx?.remote?.commands
+          if (!remote || typeof remote.execute !== 'function') {
+            setProjectMessage('客户端没有拿到 ctx.remote.commands，改不了项目设置')
+            return
+          }
+          setProjectBusy(true)
+          setProjectMessage(null)
+          try {
+            const line = `/myteam_project_update ${JSON.stringify(payload)}`
+            const execution = await remote.execute(activeSessionId, line, [], new AbortController().signal)
+            const unwrapped =
+              execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
+            const result = unwrapped?.result
+            if (result?.kind === 'error') {
+              setProjectMessage(result.text ?? '没有改成')
+              return
+            }
+            setProjectMessage(result?.text ?? '已写入 project.json')
+            await refresh()
+          } catch (cause) {
+            setProjectMessage(cause instanceof Error ? cause.message : String(cause))
+          } finally {
+            setProjectBusy(false)
           }
         },
         [ctx, activeSessionId, refresh],
@@ -2699,7 +2794,12 @@ function MemberDetail({ member, teamName, onBack }) {
           return h(Definitions, { snapshot })
         }
         if (view === 'settings') {
-          return h(Settings, { snapshot })
+          return h(Settings, {
+            snapshot,
+            onUpdate: runProjectUpdate,
+            message: projectMessage,
+            busy: projectBusy,
+          })
         }
         if (view === 'team') {
           if (openMember) {
