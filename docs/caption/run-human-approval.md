@@ -1056,3 +1056,16 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 单测 565 pass（agent_log 2 条 + panel `subagents` 过滤 1 条）。
 - **没验到**：真实存在一个临时子代理时的列表与记录（这个预设造不出临时子代理；要验得用标准预设的会话，
   但那时团队视图本身不可用）。
+
+### 3.56 把 subagent 工具放进 MyTeam 预设（2026-12-05）
+
+- 用户要求"加进去"：让队长能临时派子代理，团队页的「子代理」区才有东西可列。
+- 改动：`cordis.patch.yml` 的 `myteam` preset 增加插件行
+  `- id: tool-subagent / name: "@deepseek-ai/dsh-tool-subagent"`（放在 compaction 之前）。
+  服务 `@deepseek-ai/dsh-subagent` 本来就在 profile 里（`maxActiveSubagents: 10 / maxDepth: 3`）。
+- 权限面：**只有队长会话**拿到这个工具；成员的 allow 是显式清单（read/glob/grep/write/pwsh 等），
+  不包含 subagent，所以成员不会自己再派子代理。
+- **没验到**：这个沙盒里「新会话」按钮点了没有反应（当前会话处于 `会话不可用`，新建视图切不过去），
+  而旧会话是在改预设之前创建的，拿不到新工具。因此"队长能调 subagent → 团队页列出它 → 看记录"这一条
+  **没有真机证据**，只有配置改动 + 预设重启无告警（若插件名解析不了，启动会打 `did not activate`）。
+- 门禁：`npm test` 565 pass；`check-project` 12 pass / 0 warn / 0 fail。

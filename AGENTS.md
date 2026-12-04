@@ -411,6 +411,10 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 每行「看记录」走 `/myteam_agent_log`（只读，与成员记录同一套格式化）。**没有父子信息**（宿主 API 要求 exact live caller），
 所以只列"当前加载的会话"，不编归属；MyTeam 预设本来也没有 `subagent` 工具，这个预设下能造出的子代理就是成员。565 pass。
 
+**MyTeam 预设加 subagent 工具**（2026-12-05）：`cordis.patch.yml` 的 preset 增加 `@deepseek-ai/dsh-tool-subagent`，
+队长可临时派子代理；成员 allow 清单里没有它（成员不会自己再派）。**没验到**：沙盒新会话建不出来（当前会话不可用），
+旧会话在改预设前创建、拿不到新工具，所以"派子代理 → 子代理区列出 → 看记录"仍无真机证据。565 pass / check 12 pass。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。
