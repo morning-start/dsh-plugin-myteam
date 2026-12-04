@@ -828,3 +828,14 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 真机：改职责 → `已更新全局角色：code-front → version 2`；文件里 history 有 `{revision:2, actor:human, summary:改职责验证}`；
   再存同样内容 → `没有变化…没有写文件，也没有涨版本`。
 - 截图 `docs/caption/global-role-edit-2026-12-04.png`。盘点表 **31 已实现 / 0 可做未做 / 8 缺契约**。
+
+### 3.41 蓝图与工作流：先写契约，不动代码（2026-12-04）
+
+- 用户说「蓝图契约 继续」→ 本轮只交付契约：[06-蓝图与工作流.md](../contracts/06-蓝图与工作流.md)。
+- 契约定了三件事：**存哪**（`<DSH_HOME>/myteam/global/{blueprints,workflows}/*.json`，文件是真源）、
+  **长什么样**（蓝图 = 队形 + defaults + workflowId，只存引用；工作流 = goal + gates + taskTemplates + deps 防环）、
+  **边界**（改定义不影响已建的队 / 已建的 Run；`plugin` 来源只读；实例化不新增工具）。
+- 顺手把契约 05 的坑写成了纪律：**写入前先算 contentHash**（`validateRole` 先跑的事实）。
+- 三个待拍板问题：Q1 蓝图是否"一键建队"（建议先不要）、Q2 `count>1` 的标题后缀（建议 `#1/#2`）、
+  Q3 `operations.jsonl` 是否必须（建议要，但只做旁证）。
+- 没写实现：这一层设计错了后面 6 屏都要返工，先让契约被看一遍。

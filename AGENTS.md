@@ -348,6 +348,10 @@ fixture 只在 `tmp/sandboxes/dev`，不进仓库。
 （没变不写、变了涨版本留历史）。坑：全局库不在 `stamp` 里 → 改了文件面板不刷新；已把全局角色 id+hash 加进指纹。
 盘点表 31 已实现 / 8 缺契约（剩蓝图 3、工作流 3、g-overview、g-publish 另一半）。
 
+**蓝图与工作流契约（草案）**（2026-12-04）：`docs/contracts/06-蓝图与工作流.md`——
+蓝图 = 队形 + defaults + workflowId（只存引用）；工作流 = goal + gates + taskTemplates（deps 复用 dag 防环）；
+文件存 `<DSH_HOME>/myteam/global/{blueprints,workflows}`；改定义不影响已建队 / 已建 Run；三个问题待拍板。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。
