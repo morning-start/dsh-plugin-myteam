@@ -122,6 +122,13 @@ window.__ModuleLoader__.load({
 .mt-bank-f{margin-top:8px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
 .mt-progress{height:4px;border-radius:999px;background:var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));overflow:hidden;margin-top:8px}
 .mt-progress i{display:block;height:100%;border-radius:999px;background:var(--mt-run,var(--dsw-alias-state-ok-primary,#15803d))}
+.mt-tree{border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:10px;padding:2px 14px;margin-top:10px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
+.mt-tr{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--mt-line-soft,var(--dsh-line,#e5e7eb));cursor:pointer}
+.mt-tr:last-child{border-bottom:0}
+.mt-tr.d1{padding-left:22px}
+.mt-tr.d2{padding-left:44px}
+.mt-tr.d2:before{content:'';position:absolute;margin-left:-12px;width:8px;height:8px;border-left:1px solid var(--dsh-line,#e5e7eb);border-bottom:1px solid var(--dsh-line,#e5e7eb)}
+.mt-tr-meta{font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mt-team{border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:12px;padding:14px;margin-top:12px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
 .mt-team-h{display:flex;align-items:center;gap:8px;font-size:14px}
 .mt-team-n{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font-variant-numeric:tabular-nums}
@@ -934,7 +941,75 @@ function Runs({ snapshot, onOpen }) {
       )
     }
 
+function RosterTree({ snapshot, teams, onOpen }) {
+      const members = snapshot.members ?? []
+      return h(
+        'div',
+        null,
+        teams.map((team) => {
+          const roster = members.filter((member) => member.teamId === team.id)
+          const subs = roster.filter((member) => member.parentId).length
+          const ids = new Set(roster.map((member) => member.id))
+          const roots = roster.filter((member) => !member.parentId || !ids.has(member.parentId))
+
+          /** @param {any} member @returns {any[]} */
+          const row = (member) => {
+            const name = member.instanceName || member.roleId
+            const kids = roster.filter((child) => child.parentId === member.id)
+            return [
+              h(
+                'div',
+                { key: member.id, className: `mt-tr d${member.depth}`, onClick: () => onOpen(member.id) },
+                h('span', { className: 'mt-av' }, name.slice(0, 1)),
+                h('span', { className: 'mt-nm' }, name),
+                h('span', { className: 'mt-tag' }, member.depth >= 2 ? `d${member.depth} · 硬上限` : `d${member.depth}`),
+                h(
+                  'span',
+                  { className: 'mt-tr-meta' },
+                  member.doing ? `${member.doing.id} · ${member.doing.title}` : '空闲',
+                  kids.length > 0 ? ` · ${kids.length} 个子成员` : '',
+                ),
+                h('span', { className: 'mt-grow' }),
+                h('span', { className: 'mt-mono mt-muted-sm' }, member.patterns[0] ?? '只读'),
+              ),
+              ...kids.flatMap((child) => row(child)),
+            ]
+          }
+
+          return h(
+            'section',
+            { key: team.id, className: 'mt-team' },
+            h(
+              'div',
+              { className: 'mt-team-h' },
+              h('span', { className: 'mt-dot run' }),
+              h('b', null, team.name || team.id),
+              h('span', { className: 'mt-team-n' }, `${roster.length} 名成员 · 含 ${subs} 子`),
+            ),
+            h(
+              'div',
+              { className: 'mt-tree' },
+              h(
+                'div',
+                { className: 'mt-tr d0' },
+                h('span', { className: 'mt-av' }, (team.name || team.id).slice(0, 1)),
+                h('span', { className: 'mt-nm' }, '队长位置'),
+                h('span', { className: 'mt-tag' }, 'd0'),
+                h(
+                  'span',
+                  { className: 'mt-tr-meta' },
+                  `位置，不是角色或成员 · gen ${team.captain?.generation ?? '—'} · ${STATUS_ZH[team.captain?.status] ?? team.captain?.status ?? '未知'}`,
+                ),
+              ),
+              ...roots.flatMap((member) => row(member)),
+            ),
+          )
+        }),
+      )
+    }
+
 function Team({ snapshot, onOpen }) {
+      const [tree, setTree] = useState(false)
       const teams = snapshot.teams ?? []
       const members = snapshot.members ?? []
       const activeCount = members.filter((member) => member.status === 'active').length
@@ -952,8 +1027,12 @@ function Team({ snapshot, onOpen }) {
           h('span', null, `${members.length} 名成员`),
           h('i', { className: 'mt-sep' }),
           h('span', null, `${activeCount} 名可接活`),
+          h('span', { className: 'mt-grow' }),
+          h('button', { type: 'button', className: 'mt-btn', onClick: () => setTree(!tree) }, tree ? '名册卡' : '名册树'),
         ),
-        teams.map((team) => {
+        tree
+          ? h(RosterTree, { snapshot, teams, onOpen })
+          : teams.map((team) => {
           const roster = members.filter((member) => member.teamId === team.id)
           const active = roster.filter((member) => member.status === 'active').length
           return h(
