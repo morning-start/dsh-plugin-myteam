@@ -258,6 +258,7 @@ export function buildPanelSnapshot(projection, options = {}) {
       (options.memory?.banks ?? []).length,
       (options.memory?.entries ?? []).length,
       options.audit?.[options.audit.length - 1]?.seq ?? 0,
+      unavailable.length,
     ].join('|'),
     degraded: unavailable.length > 0,
     unavailable,

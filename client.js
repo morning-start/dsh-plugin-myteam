@@ -135,6 +135,10 @@ window.__ModuleLoader__.load({
 .mt-steps b{color:var(--dsw-alias-label-primary,var(--dsh-fg,#1f2328))}
 .mt-pre{margin:12px 0 0;padding:10px 12px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:8px;background:var(--dsw-alias-bg-layer-2,transparent);overflow:auto;font-family:var(--dsh-font-code,ui-monospace,monospace);font-size:12px}
 .mt-steps code{font-family:var(--dsh-font-code,ui-monospace,monospace);font-size:12px}
+.mt-degraded{border:1px solid var(--dsw-alias-state-error-primary,#b91c1c);border-radius:10px;padding:10px 14px;margin:10px 0 0;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
+.mt-state-card{max-width:600px;margin:40px auto;padding:22px 24px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:12px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
+.mt-skel{display:grid;gap:10px;margin-top:16px}
+.mt-skel i{display:block;height:12px;border-radius:6px;background:var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));opacity:.5}
 .mt-team{border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:12px;padding:14px;margin-top:12px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
 .mt-team-h{display:flex;align-items:center;gap:8px;font-size:14px}
 .mt-team-n{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font-variant-numeric:tabular-nums}
@@ -377,20 +381,25 @@ window.__ModuleLoader__.load({
       const rows = snapshot.unavailable ?? []
       return h(
         'div',
-        { className: 'mt-banner' },
+        { className: 'mt-degraded' },
         h(
           'div',
-          null,
-          h('b', null, `有 ${rows.length} 个实体会不出来`),
+          { className: 'mt-team-h' },
+          h('span', { className: 'mt-dot fail' }),
+          h('b', null, `${rows.length} 个实体会不出来`),
+          h('span', { className: 'mt-grow' }),
+          h('span', { className: 'mt-muted-sm' }, '坏实体不会被过滤掉'),
+        ),
+        rows.slice(0, 20).map((row) =>
           h(
             'div',
-            { className: 'mt-mono', style: { whiteSpace: 'pre-wrap' } },
-            rows
-              .slice(0, 6)
-              .map((row) => `${row.kind} ${row.id}：${row.code} ${row.message}`)
-              .join('\n'),
+            { key: `${row.kind}-${row.id}`, className: 'mt-line' },
+            h('span', { className: 'mt-mono', style: { minWidth: 160 } }, `${row.kind} ${row.id}`),
+            h('span', { className: 'mt-line-tx', style: { whiteSpace: 'normal' } }, row.message),
+            h('span', { className: 'mt-line-meta' }, row.code),
           ),
         ),
+        rows.length > 20 ? h('div', { className: 'mt-muted-sm', style: { marginTop: 6 } }, `另有 ${rows.length - 20} 条没有列出`) : null,
       )
     }
 
@@ -1611,9 +1620,31 @@ function MemberDetail({ member, teamName, onBack }) {
       const openTask = snapshot?.board?.tasks?.find((task) => task.id === openTaskId) ?? null
 
       const body = (() => {
-        if (status === 'loading') return h('div', { className: 'mt-empty' }, '正在读取…')
+        if (status === 'loading') {
+          return h(
+            'div',
+            { className: 'mt-skel' },
+            h('i', { style: { width: '38%' } }),
+            h('i', { style: { width: '64%' } }),
+            h('i', { style: { width: '52%' } }),
+            h('i', { style: { width: '70%' } }),
+          )
+        }
         if (status === 'needs-session' || status === 'error') {
-          return h('div', { className: 'mt-err' }, error)
+          return h(
+            'div',
+            { className: 'mt-state-card' },
+            h('h2', { className: 'mt-h2' }, status === 'needs-session' ? '还没有绑定会话' : '面板读不到数据'),
+            h('p', { className: 'mt-muted-sm', style: { marginTop: 8, lineHeight: 1.7 } }, error),
+            h(
+              'div',
+              { className: 'mt-actions', style: { marginTop: 12 } },
+              h('button', { type: 'button', className: 'mt-btn primary', onClick: refresh }, '重试'),
+            ),
+            status === 'needs-session'
+              ? h('p', { className: 'mt-muted-sm', style: { marginTop: 10 } }, '在任意会话的顶栏点一下「团队」，再回到这里。')
+              : null,
+          )
         }
         if (snapshot?.project && snapshot.project.initialized === false) {
           return h(EmptyProject, { project: snapshot.project, onRefresh: refresh })

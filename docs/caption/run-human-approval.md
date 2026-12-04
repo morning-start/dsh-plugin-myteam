@@ -483,3 +483,16 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   （rev + 项目初始化位 + projectId + memory 数量 + 审计尾号），客户端认它。
 - 真机：把 `project.json` 暂时挪走 → 面板显示空项目页；挪回来 → 恢复成正常数据。
 - 截图 `docs/caption/empty-project-2026-12-04.png`；单测：init 三态（已存在 / 非法 zone / 新建）、快照 `project`。
+
+### 3.14 状态页：错误 / 加载 / 降级（2026-12-04）
+
+- **错误**：换成一张卡——标题（面板读不到数据 / 还没有绑定会话）、原因全文、「重试」；不再是
+  一行红字。真机：把沙盒进程杀掉再点「刷新」，页面就是这个卡；重启后再点就回来了。
+- **加载**：四条骨架条（不再只写「正在读取…」）。
+- **降级**：坏实体从一条横幅升级成一张卡，逐条列 `kind id · 原因 · 错误码`（最多 20 条，多的写「另有 N 条」），
+  顶部 chips 同时显示「N 个实体异常」。
+- 验证坏实体的办法：往事件目录里塞一条缺 `acceptance` 的 `task.created`，fold 把 `t-bad` 标成
+  `unavailable`（`INVALID_PAYLOAD`），面板如实显示；把文件删掉**必须重启沙盒**才会消——
+  运行时的键清单在打开时建好，外部删事件文件不在支持范围内（C29 的人工修复走修复工具，不是 `rm`）。
+- 顺带把 `unavailable.length` 也加进快照 `stamp`：否则坏实体出现/消失时轮询不会刷新。
+- 截图：`docs/caption/state-error-2026-12-04.png`、`docs/caption/state-degraded-2026-12-04.png`。
