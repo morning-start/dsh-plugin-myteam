@@ -119,6 +119,13 @@ window.__ModuleLoader__.load({
 .mt-line-tx{font-size:13px;line-height:1.55;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mt-line-meta{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));white-space:nowrap;flex:0 0 auto}
 .mt-bank-f{margin-top:8px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-team{border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:12px;padding:14px;margin-top:12px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
+.mt-team-h{display:flex;align-items:center;gap:8px;font-size:14px}
+.mt-team-n{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font-variant-numeric:tabular-nums}
+.mt-team-meta{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0 0;font-size:12px}
+.mt-team-meta .mt-k{color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-team-meta .mt-v{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt-team-roster{margin-top:10px}
 .mt-grow{flex:1;min-width:0}
 .mt-kws{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 .mt-kw{font-size:12px;padding:1px 7px;border-radius:6px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
@@ -747,34 +754,60 @@ window.__ModuleLoader__.load({
       )
     }
 
-    function Team({ snapshot, onOpen }) {
+function Team({ snapshot, onOpen }) {
       const teams = snapshot.teams ?? []
       const members = snapshot.members ?? []
+      const activeCount = members.filter((member) => member.status === 'active').length
       if (teams.length === 0) return h('div', { className: 'mt-empty' }, '还没有团队。')
+
       return h(
         'div',
         null,
         h(Unavailable, { snapshot }),
+        h(
+          'p',
+          { className: 'mt-mem-sub' },
+          h('span', null, `${teams.length} 个团队`),
+          h('i', { className: 'mt-sep' }),
+          h('span', null, `${members.length} 名成员`),
+          h('i', { className: 'mt-sep' }),
+          h('span', null, `${activeCount} 名可接活`),
+        ),
         teams.map((team) => {
           const roster = members.filter((member) => member.teamId === team.id)
+          const active = roster.filter((member) => member.status === 'active').length
           return h(
-            'div',
-            { key: team.id },
-            // 队长**不是成员**，所以是"位置"而不是一张卡（与设计稿一致）
+            'section',
+            { key: team.id, className: 'mt-team' },
             h(
               'div',
-              { className: 'mt-captain' },
-              h('b', null, `${team.name || team.id} · 队长位置`),
-              h('span', { className: 'mt-mono' }, `会话 ${shortId(team.captain?.sessionId)} · gen ${team.captain?.generation ?? '—'}`),
-              h('span', { className: 'mt-tag' }, STATUS_ZH[team.captain?.status] ?? team.captain?.status ?? '未知'),
-              h('span', { className: 'mt-grow' }),
-              h('span', { className: 'mt-mono', style: { opacity: 0.7 } }, `${roster.length} 名成员 · ${team.id}`),
+              { className: 'mt-team-h' },
+              h('span', { className: 'mt-dot run' }),
+              h('b', null, team.name || team.id),
+              h('span', { className: 'mt-tag' }, STATUS_ZH[team.status] ?? team.status ?? '—'),
+              h('span', { className: 'mt-team-n' }, `${roster.length} 名成员`),
+            ),
+            h(
+              'div',
+              { className: 'mt-team-meta' },
+              h('span', { className: 'mt-k' }, '队长'),
+              h(
+                'span',
+                { className: 'mt-v' },
+                `会话 ${shortId(team.captain?.sessionId)} · gen ${team.captain?.generation ?? '—'} · ${
+                  STATUS_ZH[team.captain?.status] ?? team.captain?.status ?? '未知'
+                }`,
+              ),
+              h('span', { className: 'mt-k' }, '成员'),
+              h('span', { className: 'mt-v' }, `${roster.length} 名 · ${active} 名可接活`),
+              h('span', { className: 'mt-k' }, '目标'),
+              h('span', { className: 'mt-v', title: team.goal || '' }, team.goal || '（没有目标）'),
             ),
             roster.length === 0
-              ? h('div', { className: 'mt-empty' }, '这个团队还没有成员。让队长任命（myteam_appoint）。')
+              ? h('div', { className: 'mt-empty', style: { marginTop: 10 } }, '这个团队还没有成员。让队长聘任（myteam_appoint）。')
               : h(
                   'div',
-                  { className: 'mt-cards' },
+                  { className: 'mt-cards mt-team-roster' },
                   roster.map((member) => h(MemberCard, { key: member.id, member, onOpen })),
                 ),
           )
