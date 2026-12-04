@@ -95,7 +95,7 @@ export function createTeamCommands(deps) {
      * F6 聘任（本体）。写集在聘任时**固化**（M5），之后项目改 zone 映射也不回溯。
      * @param {import('../domain/projection/core.js').Projection} projection
      * @param {any} actor
-     * @param {{ teamId: string, roleId: string, zoneSubset?: readonly string[], instanceName?: string, zoneMap: { zones: Record<string, readonly string[]> }, memberId?: string }} input
+     * @param {{ teamId: string, roleId: string, role?: any, zoneSubset?: readonly string[], instanceName?: string, zoneMap: { zones: Record<string, readonly string[]> }, memberId?: string }} input
      */
     async appointMember(projection, actor, input) {
       const authorized = requireCaptain(actor)
@@ -104,7 +104,10 @@ export function createTeamCommands(deps) {
       const team = requireActiveTeam(projection, input.teamId)
       if (!team.ok) return team
 
-      const loaded = await (input.roles ?? deps.roles).read(input.roleId)
+      // 调用方可能已经把角色解析好了（项目 → 全局的回退在工具层只做一次）
+      const loaded = input.role
+        ? { ok: true, value: input.role }
+        : await (input.roles ?? deps.roles).read(input.roleId)
       if (!loaded.ok) {
         // 目录把"引用的角色不存在"定为 ROLE_UNRESOLVED；MANIFEST_INVALID 之类的照原样上抛
         if (/** @type {any} */ (loaded).error.code === 'NOT_FOUND') {

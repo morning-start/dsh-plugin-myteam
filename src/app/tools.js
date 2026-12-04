@@ -351,6 +351,7 @@ export const MEMBER_TOOL_NAMES = Object.freeze([
  *   knowledge: { adoptKnowledge: Function, rejectKnowledge: Function, reviseKnowledge: Function, supersedeKnowledge: Function },
  *   seqOf: (sessionId: string) => Promise<number>,
  *   rootOf: (sessionId: string) => Promise<string | null>,
+ *   globalRoles?: () => any,
  *   agents?: { spawn: (spec: object) => Promise<any>, release: Function },
  *   ids?: { next: (kind: string) => string },
  * }} deps
@@ -531,7 +532,12 @@ export function createCaptainTools(deps) {
         // 成员的工具面与人设来自**角色定义**，不是来自一个专属预设：
         // 聘任时把角色的 profile / toolPolicy 读出来，交给创建钩子注入。
         const roles = deps.runtime.rolesFor(root)
-        const loadedRole = roles ? await roles.read(args.roleId) : null
+        let loadedRole = roles ? await roles.read(args.roleId) : null
+        // TM1：角色可以从**本项目 / 全局库**解析。项目里没有就回退到全局库（内置角色就在那里）。
+        if (loadedRole && !loadedRole.ok && loadedRole.error.code === 'NOT_FOUND' && deps.globalRoles) {
+          const globalRoles = deps.globalRoles()
+          if (globalRoles) loadedRole = await globalRoles.read(args.roleId)
+        }
         if (loadedRole && !loadedRole.ok) {
           return { ok: false, code: loadedRole.error.code, message: loadedRole.error.message }
         }
@@ -558,6 +564,7 @@ export function createCaptainTools(deps) {
         const result = await deps.teams.appointMember(deps.runtime.projection, actor, {
           teamId: args.teamId,
           roleId: args.roleId,
+          role: loadedRole?.ok ? loadedRole.value : undefined,
           zoneSubset: args.zoneSubset,
           instanceName: args.instanceName,
           memberId: args.memberId,

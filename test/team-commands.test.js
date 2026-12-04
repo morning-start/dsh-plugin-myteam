@@ -334,3 +334,34 @@ test('a human dissolves a team; the captain cannot, and dissolved is terminal', 
   assert.equal(again.ok, false)
   assert.equal(again.error.code, 'INVALID_TRANSITION')
 })
+
+test('an already-resolved role skips the project library (project → global fallback happens once, in the tool)', async () => {
+  const { store, definitions, roles, ids, clock, commands } = setup()
+  await seedRole(roles)
+  const team = await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core',
+    name: '核心队',
+    goal: '跑通',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  const teamId = team.value.teamId
+
+  const resolved = await roles.read('code-front')
+  assert.equal(resolved.ok, true)
+
+  // 传 input.role 时不应再读 roles 仓库：read 换成会炸的实现来证明
+  const throwing = {
+    ...createRoleRepository(definitions),
+    read: async () => {
+      throw new Error('should not read the project role library when input.role is given')
+    },
+  }
+  const withThrowingRepo = createTeamCommands({ store, roles: throwing, ids, clock })
+  const result = await withThrowingRepo.appointMember(await projectionOf(store), captain, {
+    teamId,
+    roleId: 'code-front',
+    role: resolved.value,
+    zoneMap: { zones: { frontend: ['src/web/**'] } },
+  })
+  assert.equal(result.ok, true, JSON.stringify(result))
+})

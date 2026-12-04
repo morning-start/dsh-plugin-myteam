@@ -397,6 +397,11 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 启动时种进全局库；`meta.builtin: true` 只读（编辑 / 下架拒绝，面板标「内置」只留「复制到项目」）；
 新建项目默认 zone = product / app / tests，正好让三人同时聘任。**未验**：三人群真机跑完整闭环（沙盒项目缺 zone）。
 
+**内置三人群真机聘任成功**（2026-12-04）：加 zone 后队长建 `team-1-0c993348` 并聘出 product/engineer/reviewer
+（member-3-55094af3 / member-5-60197d55 / member-7-548d7ac4）。
+**修**：`myteam_appoint` 原来只读项目角色库，内置角色在全局库 → 补"项目 → 全局"回退（契约 02/04 TM1 支持）。
+**没验到**：派活起（`subagent is unavailable`，与 §3.32 同一宿主限制），所以闭环保留为待验。557 pass。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

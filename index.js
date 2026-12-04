@@ -361,7 +361,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   for (const tool of createMemberTools({ runtime: rt, member, knowledge, memory: memoryStore.ok ? memoryStore.value : null, ids })) {
     ctx.effect(() => ctx.tools.register(tool), `myteam/${tool.name}`)
   }
-  for (const tool of createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf, agents, ids, memory: memoryStore.ok ? memoryStore.value : null, effects: effectReceipts.ok ? effectReceipts.value : null })) {
+  for (const tool of createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf, agents, ids, globalRoles: () => rt.rolesFor(globalRoot), memory: memoryStore.ok ? memoryStore.value : null, effects: effectReceipts.ok ? effectReceipts.value : null })) {
     ctx.effect(() => ctx.tools.register(tool), `myteam/${tool.name}`)
   }
 

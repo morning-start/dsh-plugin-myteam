@@ -987,3 +987,22 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 真机：全局库 4 角色（3 内置 + 1 旧自定义）/ 1 蓝图 / 2 工作流；内置卡只显示「复制到项目」。
 - **没验到**：用三人群真机跑"聘任 → 派活 → 审查 → 完成"整轮（沙盒项目缺 zone；新项目要新会话才带默认 zone）。
 - 单测 556 pass（seeding 4 + 只读守卫 3）。
+
+### 3.52 内置三人群第一次真机聘任：能聘，派活被宿主挡住（2026-12-04）
+
+- 先把 `noval-studio/project.json` 的三个 zone 加上（`/myteam_project_update` 一次加 product / app / tests，
+  `zones.revision 1 → 2`），再让队长：建队 → 聘 product / engineer / reviewer。
+- **聘任成功**（真机原文）：
+  - `team-1-0c993348`
+  - `member-3-55094af3（session-2-64ffde65）` ← product
+  - `member-5-60197d55（session-4-e3aa1f43）` ← engineer
+  - `member-7-548d7ac4（session-6-9c92d68c）` ← reviewer
+- 但**第一次聘任失败过**：`roles/product.json does not exist`。原因：`myteam_appoint` 只读**项目**角色库；
+  内置角色只种在**全局库**。契约 02 / 04（TM1）写的是"项目 / 全局库都算解析来源"，所以补了回退：
+  项目读不到 `NOT_FOUND` → 读全局角色库（只回退一次，`input.role` 直接传下去，避免二次读）。
+  单测：`input.role` 时不再碰项目库（用会抛错的仓库证明）。
+- **派活被宿主挡住**：`myteam_task_assign` 报子会话不可用（`subagent … is unavailable`，NOT_RESUMABLE），
+  `drain` 空、`resume` 也救不回来。队长随后自行 `release` 并重聘了一个 engineer，队里因此多了一条记录。
+  这和台账 §3.32「投递能力本身仍是宿主限制」是同一条限制，**不是内置角色的问题**。
+- 结论：**builtin 三角色的定义、只读、聘任、zone 解析都通了**；从"派活"开始的那半圈在这个沙盒里跑不动。
+  要验完需要能在真机上投递 subagent 的环境（本机 profile 的桌面宿主）。
