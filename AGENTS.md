@@ -148,7 +148,7 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 **批 6**（写文件守卫 + 越界事后核）、**批 7**（真会话：`Sessions` / `ChangeLog` / `Agents` 三个适配器、
 守卫挂上 `tools.guard`、`index.js` 首次真接线，沙盒里确认过 `apply` 走到挂守卫）。
 
-进行中：**批 8 收尾**（面板六页已按设计稿对齐：概览 / 任务 / 团队 / 运行 / 知识 / 记忆；任务详情页已接，看板卡片可点。设计稿里的表单页、弹层、审批页、名册树等还没做）。历史里程碑 tag：b1–b8、m1-approval、m2-preset、m3-member-delivery、m4-memory、m5-panel-visual。**v0.1.0 等剩余设计屏、暂停、Effect 都做完再打**（版本号 0.1.0）。
+进行中：**批 8 收尾**（面板六页已按设计稿对齐：概览 / 任务 / 团队 / 运行 / 知识 / 记忆；任务详情页已接，看板卡片可点。设计稿里的表单页、弹层、审批页、名册树等还没做）。历史里程碑 tag：b1–b8、m1-approval、m2-preset、m3-member-delivery、m4-memory、m5-panel-visual。**v0.1.0 等剩余设计屏（表单 / 弹层 / 归档发布）做完再打**（版本号 0.1.0；暂停与 Effect 已完成）。
 
 已完成：主体解析 `resolvePrincipal`、**31 个工具**（4 个成员 + 27 个队长，沙盒里确认过工具注册形状）、
 面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；
@@ -227,7 +227,7 @@ Effect 同 key + 同 payload hash = 重复（返第一份回执），同 key 不
 真机 smoke 确认宿主接受 spec 并写入成功。**记忆工具已接**：队长 `myteam_memory_open/write/archive`、
 成员 **`myteam_memory_note`**——成员入口不能与队长工具重名，否则成员作用域的 `deny` 会把成员自己的入口也摘掉
 （`test/member-setup.test.js` 钉住）。真机开过 `bank-smoke` 并写入 `entry-1-fd6f5723`。
-**Effect 工具按约定先不开**；面板「记忆」标签页已接（快照 `memory` 段现读存储，读失败给 `error`，
+**Effect 工具已接**（见下面 2026-12-04 那一段）；面板「记忆」标签页已接（快照 `memory` 段现读存储，读失败给 `error`，
 成员/队长写记忆都能带 `source`，所以"这条经验来自哪条任务"可追）。
 
 **派活会带上团队经验**（2026-12-04）：`myteam_task_assign` 组装工作单时附上本团队记忆库最近 5 条经验
