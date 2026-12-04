@@ -2353,6 +2353,225 @@ function Settings({ snapshot, onUpdate, message, busy, onMigrate, migrateMessage
       )
     }
 
+function GlobalLibrary(props) {
+      const [tab, setTab] = useState('roles')
+      const global = props.snapshot.global
+      const counts = {
+        roles: (global?.roles ?? []).length,
+        blueprints: (global?.blueprints ?? []).length,
+        workflows: (global?.workflows ?? []).length,
+      }
+      const tabButton = (id, label) =>
+        h(
+          'button',
+          { type: 'button', className: `mt-btn${tab === id ? ' primary' : ''}`, onClick: () => setTab(id) },
+          `${label} ${counts[id]}`,
+        )
+      return h(
+        'div',
+        null,
+        h(
+          'div',
+          { className: 'mt-actions', style: { marginBottom: 10 } },
+          tabButton('roles', '角色'),
+          tabButton('blueprints', '蓝图'),
+          tabButton('workflows', '工作流'),
+          h('span', { className: 'mt-grow' }),
+          h('span', { className: 'mt-muted-sm mt-mono' }, global?.root ?? ''),
+        ),
+        tab === 'roles'
+          ? h(GlobalRoles, props)
+          : tab === 'blueprints'
+            ? h(BlueprintTab, { snapshot: props.snapshot })
+            : h(WorkflowTab, { snapshot: props.snapshot }),
+      )
+    }
+
+function BlueprintTab({ snapshot }) {
+      const global = snapshot.global
+      const blueprints = global?.blueprints ?? []
+      const workflowName = new Map((global?.workflows ?? []).map((item) => [item.id, item.name || item.id]))
+      const gateLabel = { command: '命令验证', review: '审查', archive: '存档' }
+
+      return h(
+        'div',
+        null,
+        global?.blueprintError
+          ? h('div', { className: 'mt-action-err', style: { marginBottom: 10 } }, `读不到蓝图库：${global.blueprintError}`)
+          : null,
+        blueprints.length === 0
+          ? h(
+              'section',
+              { className: 'mt-team' },
+              h('div', { className: 'mt-team-h' }, h('b', null, '蓝图库是空的'), h('span', { className: 'mt-grow' }), h('span', { className: 'mt-tag' }, '空库')),
+              h(
+                'p',
+                { className: 'mt-muted-sm', style: { marginTop: 8, lineHeight: 1.8 } },
+                '蓝图只存引用：队形写角色 id + 数量，挂一个工作流 id；改角色或工作流不会改蓝图，',
+                h('br'),
+                '也不会改已经建好的队。文件在 ',
+                h('span', { className: 'mt-mono' }, `${global?.root ?? ''}/blueprints/<id>.json`),
+                '（契约 06）。',
+              ),
+            )
+          : h(
+              'div',
+              { className: 'mt-def-roles', style: { marginTop: 4 } },
+              blueprints.map((blueprint) =>
+                h(
+                  'section',
+                  { key: blueprint.id, className: 'mt-team' },
+                  h(
+                    'div',
+                    { className: 'mt-team-h' },
+                    h('b', null, blueprint.name || blueprint.id),
+                    h('span', { className: 'mt-tag mt-mono' }, blueprint.id),
+                    h('span', { className: 'mt-grow' }),
+                    h('span', { className: 'mt-tag' }, blueprint.origin ?? 'user'),
+                    blueprint.version ? h('span', { className: 'mt-tag' }, `v${blueprint.version}`) : null,
+                  ),
+                  h('p', { className: 'mt-muted-sm', style: { marginTop: 6 } }, blueprint.purpose ?? '（没有写用途）'),
+                  h(
+                    'div',
+                    { className: 'mt-def-zone' },
+                    h('span', { className: 'mt-k' }, '队形'),
+                    h(
+                      'span',
+                      { className: 'mt-v mt-mono' },
+                      blueprint.roster.length === 0
+                        ? '（空）'
+                        : blueprint.roster.map((slot) => `${slot.roleId} ×${slot.count}`).join('  '),
+                    ),
+                  ),
+                  h(
+                    'div',
+                    { className: 'mt-def-zone' },
+                    h('span', { className: 'mt-k' }, '工作流'),
+                    h(
+                      'span',
+                      { className: 'mt-v mt-mono' },
+                      blueprint.workflowId ? `${workflowName.get(blueprint.workflowId) ?? blueprint.workflowId}` : '（未挂）',
+                    ),
+                  ),
+                  blueprint.defaults
+                    ? h(
+                        'div',
+                        { className: 'mt-def-zone' },
+                        h('span', { className: 'mt-k' }, '默认'),
+                        h(
+                          'span',
+                          { className: 'mt-v mt-mono' },
+                          `并发 ${blueprint.defaults.concurrency} · ${(blueprint.defaults.boardColumns ?? []).length} 列 · ${blueprint.defaults.laneBy} · 门禁 ${(blueprint.defaults.gates ?? []).map((gate) => gateLabel[gate] ?? gate).join(' → ') || '无'}`,
+                        ),
+                      )
+                    : null,
+                  blueprint.hash
+                    ? h('div', { className: 'mt-def-zone' }, h('span', { className: 'mt-k' }, 'hash'), h('span', { className: 'mt-v mt-mono' }, String(blueprint.hash).slice(0, 20)))
+                    : null,
+                ),
+              ),
+            ),
+      )
+    }
+
+function WorkflowTab({ snapshot }) {
+      const global = snapshot.global
+      const workflows = global?.workflows ?? []
+      const blueprintUse = new Map()
+      for (const blueprint of global?.blueprints ?? []) {
+        if (blueprint.workflowId) blueprintUse.set(blueprint.workflowId, (blueprintUse.get(blueprint.workflowId) ?? 0) + 1)
+      }
+      const gateLabel = { command: '命令验证', review: '审查', archive: '存档' }
+
+      return h(
+        'div',
+        null,
+        global?.workflowError
+          ? h('div', { className: 'mt-action-err', style: { marginBottom: 10 } }, `读不到工作流库：${global.workflowError}`)
+          : null,
+        workflows.length === 0
+          ? h(
+              'section',
+              { className: 'mt-team' },
+              h('div', { className: 'mt-team-h' }, h('b', null, '工作流库是空的'), h('span', { className: 'mt-grow' }), h('span', { className: 'mt-tag' }, '空库')),
+              h(
+                'p',
+                { className: 'mt-muted-sm', style: { marginTop: 8, lineHeight: 1.8 } },
+                '工作流是"活怎么走"：目标、完成条件、门禁链、若干 TaskTemplate 及其依赖。定义不含真实任务；',
+                h('br'),
+                '实例化之后才在项目里生成 Run 与任务。文件在 ',
+                h('span', { className: 'mt-mono' }, `${global?.root ?? ''}/workflows/<id>.json`),
+                '（契约 06）。',
+              ),
+            )
+          : h(
+              'div',
+              { className: 'mt-def-roles', style: { marginTop: 4 } },
+              workflows.map((workflow) =>
+                h(
+                  'section',
+                  { key: workflow.id, className: 'mt-team' },
+                  h(
+                    'div',
+                    { className: 'mt-team-h' },
+                    h('b', null, workflow.name || workflow.id),
+                    h('span', { className: 'mt-tag mt-mono' }, workflow.id),
+                    h('span', { className: 'mt-grow' }),
+                    h('span', { className: 'mt-tag' }, workflow.origin ?? 'user'),
+                    workflow.version ? h('span', { className: 'mt-tag' }, `v${workflow.version}`) : null,
+                  ),
+                  h('p', { className: 'mt-muted-sm', style: { marginTop: 6 } }, workflow.goal ?? '（没有写目标）'),
+                  h(
+                    'div',
+                    { className: 'mt-def-zone' },
+                    h('span', { className: 'mt-k' }, '完成条件'),
+                    h('span', { className: 'mt-v' }, workflow.completionCondition ?? '（没有写）'),
+                  ),
+                  h(
+                    'div',
+                    { className: 'mt-def-zone' },
+                    h('span', { className: 'mt-k' }, '门禁链'),
+                    h(
+                      'span',
+                      { className: 'mt-v mt-mono' },
+                      workflow.gates.length === 0 ? '无' : workflow.gates.map((gate) => gateLabel[gate] ?? gate).join(' → '),
+                    ),
+                  ),
+                  h(
+                    'div',
+                    { className: 'mt-def-zone' },
+                    h('span', { className: 'mt-k' }, '被引用'),
+                    h('span', { className: 'mt-v' }, `${blueprintUse.get(workflow.id) ?? 0} 个蓝图`),
+                  ),
+                  h(
+                    'div',
+                    { className: 'mt-card', style: { marginTop: 8 } },
+                    workflow.templates.map((template) =>
+                      h(
+                        'div',
+                        { key: template.key, className: 'mt-line' },
+                        h(
+                          'span',
+                          { className: 'mt-line-tx', style: { whiteSpace: 'normal' } },
+                          `${template.key} ${template.title} · ${template.roleId}${template.count > 1 ? ` ×${template.count}` : ''}`,
+                        ),
+                        h(
+                          'span',
+                          { className: 'mt-line-meta' },
+                          `${template.deps.length > 0 ? `依赖 ${template.deps.join(',')} · ` : '无前置 · '}${template.acceptance} AC`,
+                        ),
+                      ),
+                    ),
+                  ),
+                  workflow.hash
+                    ? h('div', { className: 'mt-def-zone' }, h('span', { className: 'mt-k' }, 'hash'), h('span', { className: 'mt-v mt-mono' }, String(workflow.hash).slice(0, 20)))
+                    : null,
+                ),
+              ),
+            ),
+      )
+    }
+
 function GlobalRoles({ snapshot, onUpdate, message, busy }) {
       const global = snapshot.global
       const roles = global?.roles ?? []
@@ -3197,7 +3416,7 @@ function MemberDetail({ member, teamName, onBack }) {
           return h(Definitions, { snapshot })
         }
         if (view === 'global') {
-          return h(GlobalRoles, {
+          return h(GlobalLibrary, {
             snapshot,
             onUpdate: runGlobalUpdate,
             message: globalMessage,

@@ -289,7 +289,7 @@ settle 走 `requested → accepted → completed / failed`，非法边拒。`pay
 人设 / 工具面 / 写集 / 内容 hash，全读文件（D18）。快照新增 `roles` 数组与 `project.zones`。
 坑：`index.js` 里重复写 `zones` 键，后者覆盖前者，页面显示"没有读到 zones"——只留完整映射才对。
 
-**设计稿盘点**（2026-12-04）：docs/caption/screen-inventory-2026-12-04.md 把 39 屏分成三类——已实现 31、可做未做 0、缺契约/缺层 8。收口 v0.1.0 看那份表。
+**设计稿盘点**（2026-12-04）：docs/caption/screen-inventory-2026-12-04.md 把 39 屏分成三类——已实现 35、可做未做 0、缺契约/缺层 4。收口 v0.1.0 看那份表。
 
 **撤销尝试**（2026-12-04）：`myteam_task_revoke`（第 28 个队长工具）写 `task.revoked`（契约 #15）——
 真机上 `interrupt` 只停会话、不关 attempt，结果 cancel / release 都被 `MEMBER_BUSY` 挡住；
@@ -306,19 +306,19 @@ fixture 只在 `tmp/sandboxes/dev`，不进仓库。
 
 **单角色详情**（2026-12-04）：定义页的角色卡可点进详情（人设全文 / 工具面 / 写集读集 / Skills / hash /
 在岗人数 / 最近改动）；快照 `roles` 补了 `instructions`、`readZones`、`skills`、`history`。盘点表同步到
-**31 已实现 / 0 可做未做**。
+**35 已实现 / 0 可做未做**。
 
 **依赖编辑**（2026-12-04）：`myteam_task_dep`（第 29 个队长工具，契约 #12/#13）补上了原来只有用例层没有工具的缺口；
 面板在依赖图里用**点击式连线**（点两个节点生成指令），**不是设计稿的拖拽**——理由与代价写在台账 §3.31。
-盘点表 31 已实现 / 0 可做未做。
+盘点表 35 已实现 / 0 可做未做。
 
 **召唤成员**（2026-12-04）：`p-summon` 就是聘任——面板表单加了**角色单选列表**（名称/hash/写集/工具）与
 「在册 N 名、深度上限 2」；**不显示设计稿的"名额 6/8"**，因为模型里没有成员数量上限，没的约束不画。
-盘点表 31 已实现 / 0 可做未做。
+盘点表 35 已实现 / 0 可做未做。
 
 **设置页 + 写入提案**（2026-12-04）：设置页只读（项目字段 / 存储域名 / 改 `project.json` 的三步 + 骨架），
 写入端留给你拍板，提案在 `docs/contracts/03-提案-项目设置写入.md`（建议：人类命令改文件 + 审计留痕，
-不加 `project.updated` 事件，避免文件与事件互为副本）。盘点表 **31 已实现 / 0 可做未做**。
+不加 `project.updated` 事件，避免文件与事件互为副本）。盘点表 **35 已实现 / 0 可做未做**。
 
 **项目设置写入（提案 C 已采纳）**（2026-12-04）：`/myteam_project_update` 人类命令改 `project.json`
 （zone 增删 / 改名），原子写 + `zones.revision + 1`，**不写事件**；快照 `stamp` 含 `zones.revision`，改文件面板会刷新。
@@ -326,15 +326,15 @@ fixture 只在 `tmp/sandboxes/dev`，不进仓库。
 
 **任务归档**（2026-12-04）：`task.archived`（目录 #34）+ `myteam_task_archive`（第 30 个队长工具）；
 **不改 status**，只回填 `archivedAt`（归档≠撤销完成）；面板看板有「显示归档（N）」开关。
-真机对 `task-4-8ec07cff` 验过。盘点表 31 已实现 / 8 缺契约。
+真机对 `task-4-8ec07cff` 验过。盘点表 35 已实现 / 4 缺契约。
 
 **发布走 Effect**（2026-12-04）：已完成任务详情有「发布」卡，生成 `myteam_effect_request` 指令
 （`requestKey = release_<taskId>_<version>`，键只允许 `[A-Za-z0-9_-]`）；不新增事件。
-真机验过 request → accepted → completed 与重复请求不重放。盘点表 31 已实现 / 8 缺契约。
+真机验过 request → accepted → completed 与重复请求不重放。盘点表 35 已实现 / 4 缺契约。
 
 **迁移检查**（2026-12-04）：`/myteam_migrate` 只做 dry-run（数事件 / 按 schemaVersion 分组 / 报告读不出来的条目），
 `dryRun:false` 明确拒绝（无升级步骤、无备份）；新增 `runtime.rawEvents()`。真机 68 条事件全部 v1，无可迁移。
-盘点表 31 已实现 / 8 缺契约。
+盘点表 35 已实现 / 4 缺契约。
 
 **回执列表**（2026-12-04）：`EffectReceipts.list()` + 快照 `effects` 段 + 设置页「副作用回执」
 （requestKey / 状态，按 key 排序倒显）。真机看到 `release_task-…_v0_1_0 completed` 等三条。
@@ -342,15 +342,20 @@ fixture 只在 `tmp/sandboxes/dev`，不进仓库。
 **全局层第一刀**（2026-12-04）：全局角色库落在 `<DSH_HOME or ~/.dsh>/myteam/global/roles/*.json`（文件，D18），
 复用项目角色同一套 repository / 校验；`/myteam_role_publish` 人类命令发布（同 id 同内容不重写、不同内容拒绝）；
 面板「全局」页只读列出。真机验过发布 + 重复发布；教训：替身只能替 IO，不能替校验。
-盘点表 31 已实现 / 8 缺契约。
+盘点表 35 已实现 / 4 缺契约。
 
 **编辑全局角色**（2026-12-04）：`/myteam_global_role_update` + 面板内联表单；走项目角色同一套 `updateRole`
 （没变不写、变了涨版本留历史）。坑：全局库不在 `stamp` 里 → 改了文件面板不刷新；已把全局角色 id+hash 加进指纹。
-盘点表 31 已实现 / 8 缺契约（剩蓝图 3、工作流 3、g-overview、g-publish 另一半）。
+盘点表 35 已实现 / 4 缺契约（剩蓝图 3、工作流 3、g-overview、g-publish 另一半）。
 
 **蓝图与工作流契约（草案）**（2026-12-04）：`docs/contracts/06-蓝图与工作流.md`——
 蓝图 = 队形 + defaults + workflowId（只存引用）；工作流 = goal + gates + taskTemplates（deps 复用 dag 防环）；
 文件存 `<DSH_HOME>/myteam/global/{blueprints,workflows}`；改定义不影响已建队 / 已建 Run；三个问题待拍板。
+
+**蓝图 / 工作流只读四屏**（2026-12-04）：`domain/blueprint.js` + `domain/workflow.js`（deps 复用 dag）、
+`app/definition-repository.js`（**先算 hash 再校验**）、「全局」页三个页签。
+坑：坏文件不在 map 里 → `stamp` 不变 → error 被当"没变化"丢掉；三个 error 也进指纹后才显示。
+盘点表 35 已实现 / 4 缺契约。
 
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；

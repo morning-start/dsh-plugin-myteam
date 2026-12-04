@@ -839,3 +839,16 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 三个待拍板问题：Q1 蓝图是否"一键建队"（建议先不要）、Q2 `count>1` 的标题后缀（建议 `#1/#2`）、
   Q3 `operations.jsonl` 是否必须（建议要，但只做旁证）。
 - 没写实现：这一层设计错了后面 6 屏都要返工，先让契约被看一遍。
+
+### 3.42 蓝图 / 工作流的只读四屏（2026-12-04）
+
+- 按契约 06 第一步做只读：domain 两个校验器（蓝图 / 工作流，工作流 deps 复用 `dag`）、
+  app 一个共用文件仓库 `definition-repository.js`、面板「全局」页拆成 角色 / 蓝图 / 工作流 三个页签。
+- **`write` 的顺序是刻意的**：先算 `contentHash` 再 `validate`——角色仓库是反过来的，那个坑已经吃过一次。
+- **真机踩坑**：故意放一个 `roster: []` 的坏文件，蓝图页**没有报错**。原因：坏文件不在 map 里，
+  `stamp` 不变，客户端把新快照（带 error）当"没变化"丢了。修法：三个 error 字符串也进 `stamp`。
+  这已经是同一类问题的第二次（上一次是全局角色改了文件不刷新）——**指纹要覆盖"一切可观察的变化"，包括错误**。
+- 真机：`读不到蓝图库：blueprints/broken.json is not a valid blueprint definition: a blueprint needs at least one roster slot`；
+  删掉坏文件刷新 → 提示消失。
+- 单测 9 条（domain 5 + 仓库 4）。截图 `docs/caption/global-blueprints-2026-12-04.png`、`global-workflows-2026-12-04.png`。
+- 盘点表 **35 已实现 / 0 可做未做 / 4 缺契约**：`g-blueprint-edit`、`g-workflow-edit`、`g-overview`、`g-publish` 另一半。

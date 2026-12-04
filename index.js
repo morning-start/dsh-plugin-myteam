@@ -52,6 +52,10 @@ export async function apply(ctx, config) {
     { createMigrateCommand },
     { createRolePublishCommand },
     { createGlobalRoleUpdateCommand },
+    { createDefinitionRepository },
+    { createDefinitionStore },
+    { validateBlueprint, blueprintHashOf },
+    { validateWorkflow, workflowHashOf },
     { openMemoryStore },
     { openEffectReceipts },
   ] = await Promise.all([
@@ -76,6 +80,10 @@ export async function apply(ctx, config) {
     import('./src/app/migrate-command.js'),
     import('./src/app/role-publish-command.js'),
     import('./src/app/global-role-update-command.js'),
+    import('./src/app/definition-repository.js'),
+    import('./src/adapters/definition-store.js'),
+    import('./src/domain/blueprint.js'),
+    import('./src/domain/workflow.js'),
     import('./src/adapters/memory-store.js'),
     import('./src/adapters/effect-receipts.js'),
   ])
@@ -90,6 +98,22 @@ export async function apply(ctx, config) {
   const { homedir } = await import('node:os')
   const { join } = await import('node:path')
   const globalRoot = join(process.env.DSH_HOME || join(homedir(), '.dsh'), 'myteam', 'global')
+
+  const globalDefinitions = createDefinitionStore(globalRoot)
+  const globalBlueprints = createDefinitionRepository({
+    definitions: globalDefinitions,
+    dir: 'blueprints',
+    validate: validateBlueprint,
+    hashOf: blueprintHashOf,
+    label: 'blueprint',
+  })
+  const globalWorkflows = createDefinitionRepository({
+    definitions: globalDefinitions,
+    dir: 'workflows',
+    validate: validateWorkflow,
+    hashOf: workflowHashOf,
+    label: 'workflow',
+  })
 
   const runtime = await createRuntime({
     storageDomain: ctx.storageDomain,
@@ -270,6 +294,40 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
           } catch (cause) {
             globalError = cause instanceof Error ? cause.message : String(cause)
           }
+          // 全局蓝图 / 工作流（契约 06）：文件在 `<globalRoot>/{blueprints,workflows}`，
+          // 读不到（包括文件坏了）就记 error，列表照实留空——不拿示例内容填空。
+          const globalBlueprintMap = new Map()
+          let globalBlueprintError = null
+          try {
+            const ids = await globalBlueprints.list()
+            if (ids.ok) {
+              for (const id of ids.value) {
+                const one = await globalBlueprints.read(id)
+                if (one.ok) globalBlueprintMap.set(id, one.value)
+                else globalBlueprintError = one.error?.message ?? 'blueprint read failed'
+              }
+            } else {
+              globalBlueprintError = ids.error?.message ?? 'blueprint list failed'
+            }
+          } catch (cause) {
+            globalBlueprintError = cause instanceof Error ? cause.message : String(cause)
+          }
+          const globalWorkflowMap = new Map()
+          let globalWorkflowError = null
+          try {
+            const ids = await globalWorkflows.list()
+            if (ids.ok) {
+              for (const id of ids.value) {
+                const one = await globalWorkflows.read(id)
+                if (one.ok) globalWorkflowMap.set(id, one.value)
+                else globalWorkflowError = one.error?.message ?? 'workflow read failed'
+              }
+            } else {
+              globalWorkflowError = ids.error?.message ?? 'workflow list failed'
+            }
+          } catch (cause) {
+            globalWorkflowError = cause instanceof Error ? cause.message : String(cause)
+          }
           // 审计页要的是**事件尾巴**：显式读一次，读失败照实写 error（不显示成空表）。
           let audit = null
           let auditError = null
@@ -317,6 +375,10 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
             globalRoles,
             globalRoot,
             globalError,
+            globalBlueprints: globalBlueprintMap,
+            globalBlueprintError,
+            globalWorkflows: globalWorkflowMap,
+            globalWorkflowError,
             audit,
             auditError,
             project,

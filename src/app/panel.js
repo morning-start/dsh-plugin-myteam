@@ -135,6 +135,54 @@ function roleView(id, role) {
   }
 }
 
+/**
+ * 蓝图卡（契约 06 §三）：队形 + 挂的工作流 + 默认值。
+ * @param {string} id
+ * @param {any} blueprint
+ */
+function blueprintView(id, blueprint) {
+  return {
+    id,
+    name: blueprint?.name ?? null,
+    origin: blueprint?.origin ?? null,
+    purpose: blueprint?.purpose ?? null,
+    roster: (blueprint?.roster ?? []).map((slot) => ({ roleId: slot.roleId, count: slot.count })),
+    workflowId: blueprint?.workflowId ?? null,
+    defaults: blueprint?.defaults ?? null,
+    version: blueprint?.meta?.version ?? null,
+    hash: blueprint?.meta?.contentHash ?? null,
+    history: (blueprint?.meta?.history ?? []).slice(-3).map((item) => ({ revision: item.revision ?? null, summary: item.summary ?? null })),
+  }
+}
+
+/**
+ * 工作流卡（契约 06 §四）：门禁链 + 模板（含依赖与验收条数）。
+ * @param {string} id
+ * @param {any} workflow
+ */
+function workflowView(id, workflow) {
+  return {
+    id,
+    name: workflow?.name ?? null,
+    origin: workflow?.origin ?? null,
+    goal: workflow?.goal ?? null,
+    completionCondition: workflow?.completionCondition ?? null,
+    gates: [...(workflow?.gates ?? [])],
+    templates: (workflow?.taskTemplates ?? []).map((template) => ({
+      key: template.key,
+      title: template.title,
+      roleId: template.roleId,
+      count: template.count,
+      deps: [...(template.deps ?? [])],
+      gates: [...(template.gates ?? [])],
+      acceptance: (template.acceptance ?? []).length,
+    })),
+    version: workflow?.meta?.version ?? null,
+    hash: workflow?.meta?.contentHash ?? null,
+    history: (workflow?.meta?.history ?? []).slice(-3).map((item) => ({ revision: item.revision ?? null, summary: item.summary ?? null })),
+  }
+}
+
 export function buildPanelSnapshot(projection, options = {}) {
   /** @param {string} kind */
   const rows = (kind) => listOf(projection, kind)
@@ -307,12 +355,21 @@ export function buildPanelSnapshot(projection, options = {}) {
       options.audit?.[options.audit.length - 1]?.seq ?? 0,
       // 全局角色库是文件（契约 05），改它不产生事件：把 id + contentHash 拼进指纹，
       // 否则改了全局库面板不会刷新——这和 project.json 的 zones.revision 是同一个道理。
-      options.globalRoles
-        ? [...options.globalRoles.entries()]
-            .map(([id, role]) => id + (role?.meta?.contentHash ?? ''))
-            .sort()
-            .join('|')
-        : '',
+      [
+        // 错误也是**可观察变化**：一个文件坏掉时它不在 map 里，指纹不变就会把 error 一起丢掉。
+        options.globalError ?? '',
+        options.globalBlueprintError ?? '',
+        options.globalWorkflowError ?? '',
+        ...(options.globalRoles ? [...options.globalRoles.entries()].map(([id, role]) => `r:${id}${role?.meta?.contentHash ?? ''}`) : []),
+        ...(options.globalBlueprints
+          ? [...options.globalBlueprints.entries()].map(([id, item]) => `b:${id}${item?.meta?.contentHash ?? ''}`)
+          : []),
+        ...(options.globalWorkflows
+          ? [...options.globalWorkflows.entries()].map(([id, item]) => `w:${id}${item?.meta?.contentHash ?? ''}`)
+          : []),
+      ]
+        .sort()
+        .join('|'),
       unavailable.length,
       roles ? roles.size : 0,
     ].join('|'),
@@ -341,6 +398,14 @@ export function buildPanelSnapshot(projection, options = {}) {
             .map(([id, role]) => roleView(id, role))
             .sort((a, b) => (a.id < b.id ? -1 : 1)),
           error: options.globalError ?? null,
+          blueprints: options.globalBlueprints
+            ? [...options.globalBlueprints.entries()].map(([id, item]) => blueprintView(id, item)).sort((a, b) => (a.id < b.id ? -1 : 1))
+            : [],
+          blueprintError: options.globalBlueprintError ?? null,
+          workflows: options.globalWorkflows
+            ? [...options.globalWorkflows.entries()].map(([id, item]) => workflowView(id, item)).sort((a, b) => (a.id < b.id ? -1 : 1))
+            : [],
+          workflowError: options.globalWorkflowError ?? null,
         }
       : null,
     totals: {
