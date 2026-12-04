@@ -12,6 +12,9 @@
  *    而声明了又不用会让插件一直等它。
  */
 
+import { openProject } from './src/domain/project.js'
+import { createProjectBootstrap } from './src/app/project-bootstrap.js'
+
 export const name = 'myteam'
 
 // 这五个服务在批 7 的探针里都实测存在（`hasTools/hasSessions/hasAgents/hasWorkspaceChanges/hasWorkingDirectory`）。
@@ -312,6 +315,30 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
       return null
     }
   }
+
+  const ensureProjectInitialized = createProjectBootstrap({
+    presetOf,
+    rootOf,
+    definitionsFor: (root) => rt.definitionsFor(root),
+    openProject,
+  })
+
+  // 会话级自动初始化：**只要这个会话是用 MyTeam 模式开的**，就在根 agent 创建时把项目建起来，
+  // 不等面板被点开。不是 MyTeam 的会话一个字节都不写（三条边界见 project-bootstrap.js）。
+  ctx.effect(
+    () =>
+      ctx.on('agent/created', (payload) => {
+        const agent = payload?.agent
+        const id = agent?.id
+        if (typeof id !== 'string' || id === '') return
+        // 成员是聘任时造出来的（pendingMembers 登记过），只处理根 agent
+        if (pendingMembers.has(id)) return
+        const depth = agent?.depth ?? agent?.delegationDepth ?? 0
+        if (depth !== 0) return
+        void ensureProjectInitialized(id)
+      }),
+    'myteam/project-bootstrap',
+  )
 
   for (const tool of createMemberTools({ runtime: rt, member, knowledge, memory: memoryStore.ok ? memoryStore.value : null, ids })) {
     ctx.effect(() => ctx.tools.register(tool), `myteam/${tool.name}`)

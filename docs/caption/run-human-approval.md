@@ -923,3 +923,24 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   - 面板十一个页签、蓝图 / 工作流库、全局角色编辑、复制 / 下架、设置页、裁决面板等都已接上。
 - **tag 不代表可以发布**：`v0.1.0` 仍未打、未推；`g-publish` 的反向发布（项目→全局）未做；
   项目视图的**正例**（MyTeam 预设会话能看 + 自动初始化）在沙盒里没验到（现有会话全是 `standard`）。
+
+### 3.48 会话级自动初始化（2026-12-04）
+
+- 用户补充：**用 MyTeam 模式打开会话的那一刻就该把项目建起来**，不等面板点开；不是 MyTeam 的会话"不给看"
+  （无论项目初始化没初始化）。
+- 实现：`src/app/project-bootstrap.js`（纯编排，注入 presetOf / rootOf / definitionsFor / openProject，4+1 条单测），
+  `index.js` 在 `agent/created` 里只对**根 agent**（depth 0、且不是 pendingMembers 里的成员）触发；
+  面板打开时的自动初始化仍然保留（同一条规则，幂等）。
+- 三条边界：预设不是 myteam → 不写；已有 `project.json` → 不碰；拿不到工作目录 / 定义存储 → 不写、只报原因。
+  **异常一律吞掉并报原因**——自动初始化失败不能让插件加载失败。
+- **真机踩到并修掉一个 fatal**：`definitions.read()` 在文件不存在时**抛 ENOENT**（不是返回 null）。
+  第一次接线后沙盒启动直接 `dsh: fatal load failure: ENOENT … noval-studio\project.json`。
+  修法：显式吃 ENOENT 当"不存在"，其它读失败如实报；并补了一条钉住这个行为的单测。
+- 真机证据（正例）：沙盒启动后 `E:\Workplace\App\noval-studio\project.json` **被自动创建**：
+  `{ "projectId": "noval-studio", "zones": { "zones": {}, "revision": 1 }, "schemaVersion": 1 }`——
+  说明存在一个 MyTeam 预设的会话，且会话级 hook 真的跑了、真的写了。
+  （副作用说明：它写的是真实工作区 `E:\Workplace\App\noval-studio`，这正是这个功能要做的。）
+- 反例（真机）：`standard` 预设的会话里没有 `/myteam_panel`，页签现在显示
+  「团队视图不可用（预设：非 MyTeam（命令未注册））」，不再弹"命令未解析"的原始错误。
+  截图 `docs/caption/team-view-denied-standard-2026-12-04.png`。
+- 单测：bootstrap 5 条。总数 **548 pass / 0 fail**；`check-project` 12 pass。

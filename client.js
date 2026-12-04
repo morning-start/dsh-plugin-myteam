@@ -3719,7 +3719,8 @@ function MemberDetail({ member, teamName, onBack }) {
       })()
 
       const presetInfo = snapshot?.session ?? null
-      if (scope === 'project' && presetInfo && presetInfo.isMyTeam !== true) {
+      const commandMissing = typeof error === 'string' && /未解析|not resolved/i.test(error)
+      if (scope === 'project' && (commandMissing || (presetInfo && presetInfo.isMyTeam !== true))) {
         return h(
           'div',
           { className: 'mt-root' },
@@ -3731,7 +3732,7 @@ function MemberDetail({ member, teamName, onBack }) {
               'p',
               { className: 'mt-muted-sm', style: { lineHeight: 1.9 } },
               '这个会话不是用「MyTeam 团队」预设启动的（预设：',
-              h('span', { className: 'mt-mono' }, presetInfo.preset ?? '未知'),
+              h('span', { className: 'mt-mono' }, presetInfo?.preset ?? (commandMissing ? '非 MyTeam（命令未注册）' : '未知')),
               '），所以这里不读当前项目，也不会自动初始化项目。',
               h('br'),
               '全局库仍然可以看：左侧栏「MyTeam」。',
