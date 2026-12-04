@@ -71,6 +71,13 @@ export const taskLifecycleReducers = {
     return ok({ ...data, deps: data.deps.filter((/** @type {string} */ dep) => dep !== payload.dep), updatedAt: event.at })
   },
 
+  'task.archived'(data, payload, event) {
+    if (!data) return bad('task.archived on a task that does not exist')
+    if (data.status !== 'done') return fail('INVALID_TRANSITION', 'only a done task can be archived')
+    if (data.archivedAt) return fail('INVALID_TRANSITION', 'task is already archived')
+    return ok({ ...data, archivedAt: event.at })
+  },
+
   'task.cancelled'(data, payload, event) {
     if (!data) return bad('task.cancelled on a task that does not exist')
     const target = transition(data, 'cancel')

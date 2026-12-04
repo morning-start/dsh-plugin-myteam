@@ -46,6 +46,7 @@ export const EVENT_TYPES = Object.freeze([
   'task.verdict',
   'task.completed',
   'task.cancelled',
+  'task.archived',
   'command.reported',
   'command.applied',
   'command.rejected',

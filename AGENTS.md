@@ -151,7 +151,7 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 
 进行中：**批 8 收尾**（面板六页已按设计稿对齐：概览 / 任务 / 团队 / 运行 / 知识 / 记忆；任务详情页已接，看板卡片可点。设计稿里的表单页、弹层、审批页、名册树等还没做）。历史里程碑 tag：b1–b8、m1-approval、m2-preset、m3-member-delivery、m4-memory、m5-panel-visual。**v0.1.0 等剩余设计屏（表单 / 弹层 / 归档发布）做完再打**（版本号 0.1.0；暂停与 Effect 已完成）。
 
-已完成：主体解析 `resolvePrincipal`、**33 个工具**（4 个成员 + 29 个队长，沙盒里确认过工具注册形状）、
+已完成：主体解析 `resolvePrincipal`、**34 个工具**（4 个成员 + 30 个队长，沙盒里确认过工具注册形状）、
 面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；
 **U-7 修法**（`src/app/member-setup.js`：用 `deny` 在成员作用域里去掉队长工具）、
 **U-14 落点**（`subagents.interrupt` + `{ kind: 'user' }`）、
@@ -289,7 +289,7 @@ settle 走 `requested → accepted → completed / failed`，非法边拒。`pay
 人设 / 工具面 / 写集 / 内容 hash，全读文件（D18）。快照新增 `roles` 数组与 `project.zones`。
 坑：`index.js` 里重复写 `zones` 键，后者覆盖前者，页面显示"没有读到 zones"——只留完整映射才对。
 
-**设计稿盘点**（2026-12-04）：docs/caption/screen-inventory-2026-12-04.md 把 39 屏分成三类——已实现 25、可做未做 0、缺契约/缺层 14。收口 v0.1.0 看那份表。
+**设计稿盘点**（2026-12-04）：docs/caption/screen-inventory-2026-12-04.md 把 39 屏分成三类——已实现 26、可做未做 0、缺契约/缺层 14。收口 v0.1.0 看那份表。
 
 **撤销尝试**（2026-12-04）：`myteam_task_revoke`（第 28 个队长工具）写 `task.revoked`（契约 #15）——
 真机上 `interrupt` 只停会话、不关 attempt，结果 cancel / release 都被 `MEMBER_BUSY` 挡住；
@@ -323,6 +323,10 @@ fixture 只在 `tmp/sandboxes/dev`，不进仓库。
 **项目设置写入（提案 C 已采纳）**（2026-12-04）：`/myteam_project_update` 人类命令改 `project.json`
 （zone 增删 / 改名），原子写 + `zones.revision + 1`，**不写事件**；快照 `stamp` 含 `zones.revision`，改文件面板会刷新。
 设置页有添加 / 删除 zone 的表单。真机验过加删；单测 5 条。
+
+**任务归档**（2026-12-04）：`task.archived`（目录 #34）+ `myteam_task_archive`（第 30 个队长工具）；
+**不改 status**，只回填 `archivedAt`（归档≠撤销完成）；面板看板有「显示归档（N）」开关。
+真机对 `task-4-8ec07cff` 验过。盘点表 26 已实现 / 13 缺契约。
 
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；

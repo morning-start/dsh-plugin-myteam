@@ -68,6 +68,7 @@ export function buildBoard(projection) {
     revision: record.revision,
     priority: record.data.priority ?? null,
     acceptance: [...(record.data.acceptance ?? [])],
+    archivedAt: record.data.archivedAt ?? null,
     attempts: (record.data.attempts ?? []).map((attempt) => ({
       id: attempt.id,
       generation: attempt.generation ?? null,

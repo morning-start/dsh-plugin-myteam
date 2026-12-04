@@ -295,6 +295,7 @@ export const CAPTAIN_TOOL_NAMES = Object.freeze([
   'myteam_task_dep',
       'myteam_task_assign',
       'myteam_task_cancel',
+      'myteam_task_archive',
       'myteam_task_revoke',
   'myteam_drain',
   'myteam_review',
@@ -745,6 +746,19 @@ export function createCaptainTools(deps) {
         })
         if (!result.ok) return failure(result.error.code, result.error.message)
         return { ok: true, taskId: args.taskId, message: `任务已取消：${args.taskId}` }
+      },
+    }),
+
+    build({
+      name: 'myteam_task_archive',
+      description:
+        'Archive a done task so the default board stops listing it. The status stays done; ' +
+        'Run completion and dependency readiness still see it as finished.',
+      parameters: { type: 'object', properties: { taskId: { type: 'string' } }, required: ['taskId'] },
+      async run(args, actor) {
+        const result = await deps.tasks.archiveTask(deps.runtime.projection, actor, { taskId: args.taskId })
+        if (!result.ok) return failure(result.error.code, result.error.message)
+        return { ok: true, taskId: args.taskId, message: `任务已归档：${args.taskId}（状态仍是 done，只是默认看板不列它）` }
       },
     }),
 

@@ -234,3 +234,30 @@ test('removing a dependency writes one event; removing an absent one writes noth
   // 断开之后 t2 立刻变成就绪
   assert.deepEqual(buildBoard(after).columns.ready.sort(), ['t1', 't2'])
 })
+test('archiving only touches a done task, and keeps the status done', async () => {
+  const { store, commands } = setup()
+  /** @param {any} task */
+  const projectionOfTask = (task) => ({
+    entities: new Map([['task__t1', { kind: 'task', id: 't1', revision: 1, state: 'ok', data: task }]]),
+  })
+  const done = { id: 't1', status: 'done', acceptance: ['能跑'], deps: [], attempts: [], verdicts: [], evidence: [] }
+
+  const archived = await commands.archiveTask(projectionOfTask({ ...done }), captain, { taskId: 't1' })
+  assert.equal(archived.ok, true, JSON.stringify(archived))
+  assert.equal(store.size, 1, 'one action, one event')
+  const scanned = await store.scanAll()
+  assert.equal(/** @type {any} */ (scanned).value[0].type, 'task.archived')
+
+  const again = await commands.archiveTask(
+    projectionOfTask({ ...done, archivedAt: 5 }),
+    captain,
+    { taskId: 't1' },
+  )
+  assert.equal(again.ok, false)
+  assert.equal(again.error.code, 'INVALID_TRANSITION')
+
+  const running = await commands.archiveTask(projectionOfTask({ ...done, status: 'running' }), captain, { taskId: 't1' })
+  assert.equal(running.ok, false)
+  assert.equal(running.error.code, 'INVALID_TRANSITION')
+  assert.equal(store.size, 1, 'refusals write nothing')
+})

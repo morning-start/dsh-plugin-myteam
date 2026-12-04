@@ -1024,7 +1024,18 @@ function Tasks({ snapshot, onOpen }) {
       const [linkOutput, setLinkOutput] = useState('')
       const [linkCopied, setLinkCopied] = useState(false)
       const [creating, setCreating] = useState(false)
-      const board = snapshot.board ?? { columns: {}, tasks: [] }
+      const [showArchived, setShowArchived] = useState(false)
+      const rawBoard = snapshot.board ?? { columns: {}, tasks: [] }
+      const visibleTasks = (rawBoard.tasks ?? []).filter((task) => showArchived || !task.archivedAt)
+      const visibleIds = new Set(visibleTasks.map((task) => task.id ?? task.taskId))
+      const board = {
+        ...rawBoard,
+        tasks: visibleTasks,
+        columns: Object.fromEntries(
+          Object.entries(rawBoard.columns ?? {}).map(([bucket, ids]) => [bucket, ids.filter((id) => visibleIds.has(id))]),
+        ),
+      }
+      const view = { ...snapshot, board }
       const byId = new Map((board.tasks ?? []).map((task) => [task.id ?? task.taskId, task]))
       const memberName = new Map((snapshot.members ?? []).map((m) => [m.id, m.instanceName || m.roleId]))
       const DOT = { ready: 'run', blocked: 'idle', running: 'run', gate: 'gate', done: 'idle', cancelled: 'idle' }
@@ -1039,6 +1050,15 @@ function Tasks({ snapshot, onOpen }) {
           h('i', { className: 'mt-sep' }),
           h('span', null, `${(board.columns?.gate ?? []).length} 个待裁决`),
           h('span', { className: 'mt-grow' }),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: `mt-btn${showArchived ? ' primary' : ''}`,
+              onClick: () => setShowArchived(!showArchived),
+            },
+            showArchived ? '隐藏归档' : `显示归档${(rawBoard.tasks ?? []).some((task) => task.archivedAt) ? `（${(rawBoard.tasks ?? []).filter((task) => task.archivedAt).length}）` : ''}`,
+          ),
           h('button', { type: 'button', className: 'mt-btn primary', onClick: () => setCreating(!creating) }, creating ? '收起表单' : '新建任务'),
           h('button', { type: 'button', className: `mt-btn${mode === 'board' ? ' primary' : ''}`, onClick: () => setMode('board') }, '看板'),
           h('button', { type: 'button', className: `mt-btn${mode === 'lanes' ? ' primary' : ''}`, onClick: () => setMode('lanes') }, '泳道'),
@@ -1091,7 +1111,7 @@ function Tasks({ snapshot, onOpen }) {
           : null,
         mode === 'graph'
           ? h(TaskGraph, {
-              snapshot,
+              snapshot: view,
               onOpen,
               linkMode,
               selectedId: linkFrom,
@@ -1112,7 +1132,7 @@ function Tasks({ snapshot, onOpen }) {
               },
             })
           : mode === 'lanes'
-            ? h(TaskLanes, { snapshot, onOpen })
+            ? h(TaskLanes, { snapshot: view, onOpen })
             : h(
           'div',
           { className: 'mt-cols', style: { marginTop: 12 } },
@@ -1141,6 +1161,7 @@ function Tasks({ snapshot, onOpen }) {
                         'div',
                         { className: 'mt-task-h' },
                         h('span', { className: 'mt-mono' }, shortId(id)),
+                        task.archivedAt ? h('span', { className: 'mt-tag' }, '已归档') : null,
                         task.zone ? h('span', { className: 'mt-tag' }, task.zone) : null,
                       ),
                       h('div', { className: 'mt-t1' }, task.title ?? id),

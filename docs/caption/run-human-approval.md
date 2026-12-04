@@ -751,3 +751,18 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - **偶发失败（未定位）**：`npm test` 本轮 12 次运行里出现过 2 次 `fail 1`，之后连续 6 次全绿，未能复现；
   `--test-reporter=tap` 连跑 5 次也全绿。与本轮改动无直接关联的线索：同一台机器上曾出现
   `windows-acl workspace grant failed (Win32 5)`（文件权限瞬断）。这条记在这里，不假装它不存在。
+
+### 3.35 任务归档（task.archived，2026-12-04）
+
+- 用户拍板「按照建议来」后补的第一件契约级缺口：`task.archived`（目录 #34）。
+- 口径：**不改 status**，只回填 `archivedAt`——归档是"从默认看板收起来"，不是"撤销完成"。
+  如果改成第六种状态，所有判 `status === 'done'` 的地方（Run 完成条件、依赖就绪）都要跟着改，
+  而"归档"根本不该影响这些判断。
+- 前置：只有 `done` 且未归档的任务能归档（`INVALID_TRANSITION`）；重复归档也拒。
+- 工具 `myteam_task_archive`（第 30 个队长工具）；面板看板多一个「显示归档（N）」开关，
+  归档卡带「已归档」标签。
+- 真机：`task-4-8ec07cff` → `任务已归档 …（状态仍是 done，只是默认看板不列它）`；
+  默认看板「已完成 1」，开关显示「显示归档（1）」，打开后回到 2 且卡片有「已归档」。
+- 单测：app 层一条（done 可归档 / 重复拒 / 非 done 拒 / 拒绝不写事件）；工具数与名字表同步到 30。
+- 截图 `docs/caption/task-archived-hidden-2026-12-04.png`、`task-archived-2026-12-04.png`。
+  盘点表 **26 已实现 / 0 可做未做 / 13 缺契约**。

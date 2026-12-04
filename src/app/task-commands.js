@@ -319,6 +319,46 @@ export function createTaskCommands(deps) {
      * @param {{ taskId: string, attemptId: string, scopeOk?: boolean }} input
      */
     /**
+     * F15 归档一个已完成的任务（目录 #34）。
+     *
+     * 归档**不改状态**：它仍然是 `done`，只是 `archivedAt` 被回填，默认看板不再显示它。
+     * 这一点是刻意的——"归档"是收起来，不是"撤销完成"；把它变成第六种状态会让所有
+     * 判 `status === 'done'` 的地方（Run 完成条件、依赖就绪）都要跟着改。
+     *
+     * @param {import('../domain/projection/core.js').Projection} projection
+     * @param {any} actor
+     * @param {{ taskId: string }} input
+     */
+    async archiveTask(projection, actor, input) {
+      const authorized = requireCaptain(actor)
+      if (!authorized.ok) return authorized
+
+      const record = projection.entities.get(`task__${input.taskId}`)
+      if (!record || record.state !== ENTITY_STATE.OK) {
+        return fail('NOT_FOUND', `task "${input.taskId}" does not exist or is unreadable`)
+      }
+      const task = record.data
+      if (task.status !== 'done') {
+        return fail('INVALID_TRANSITION', `task "${input.taskId}" is ${task.status}; only a done task can be archived`)
+      }
+      if (task.archivedAt) {
+        return fail('INVALID_TRANSITION', `task "${input.taskId}" is already archived`)
+      }
+
+      const event = createEvent({
+        type: 'task.archived',
+        actor,
+        at: deps.clock.now(),
+        entity: { kind: 'task', id: input.taskId },
+        revision: record.revision + 1,
+        payload: {},
+      })
+      const written = await appendOne(projection, event)
+      if (!written.ok) return written
+      return ok({ taskId: input.taskId, archivedAt: event.at })
+    },
+
+    /**
      * T2 撤销一次尝试（目录 #15）：把 running 退回 planned，attempt 记 outcome='revoked'。
      *
      * 为什么必须有它：`myteam_interrupt` 只是**停掉会话**，attempt 还开着。
