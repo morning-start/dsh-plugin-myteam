@@ -309,3 +309,28 @@ test('releasing a member of another team is NOT_FOUND, not a silent no-op', asyn
   const result = await commands.releaseMember(await projectionOf(store), captain, { teamId: 'other', memberId: 'm1' })
   assert.equal(/** @type {any} */ (result).error.code, 'NOT_FOUND')
 })
+test('a human dissolves a team; the captain cannot, and dissolved is terminal', async () => {
+  const { store, commands } = setup()
+  const created = await commands.createTeam(await projectionOf(store), captain, {
+    name: '核心队',
+    goal: '把东西做出来',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  assert.equal(created.ok, true)
+  const teamId = /** @type {any} */ (created).value.teamId
+
+  const projection = await projectionOf(store)
+  const forbidden = await commands.dissolveTeam(projection, captain, { teamId })
+  assert.equal(forbidden.ok, false)
+  assert.equal(forbidden.error.code, 'FORBIDDEN')
+
+  const dissolved = await commands.dissolveTeam(projection, { kind: 'human' }, { teamId, reason: '交付完成' })
+  assert.equal(dissolved.ok, true, JSON.stringify(dissolved))
+  const after = await projectionOf(store)
+  assert.equal(after.entities.get(`team__${teamId}`).data.status, 'dissolved')
+  assert.equal(after.entities.get(`team__${teamId}`).data.dissolveReason, '交付完成')
+
+  const again = await commands.dissolveTeam(after, { kind: 'human' }, { teamId })
+  assert.equal(again.ok, false)
+  assert.equal(again.error.code, 'INVALID_TRANSITION')
+})

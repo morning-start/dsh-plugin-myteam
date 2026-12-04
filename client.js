@@ -348,6 +348,7 @@ window.__ModuleLoader__.load({
       cancelled: '已取消',
       released: '已释放',
       archived: '已归档',
+      dissolved: '已解散',
       paused: '已暂停',
     }
 
@@ -1156,7 +1157,7 @@ function RosterTree({ snapshot, teams, onOpen }) {
       )
     }
 
-function Team({ snapshot, onOpen }) {
+function Team({ snapshot, onOpen, dissolve }) {
       const [tree, setTree] = useState(false)
       const teams = snapshot.teams ?? []
       const members = snapshot.members ?? []
@@ -1168,6 +1169,7 @@ function Team({ snapshot, onOpen }) {
         'div',
         null,
         h(Unavailable, { snapshot }),
+        dissolve?.error ? h('div', { className: 'mt-action-err', style: { marginTop: 10 } }, dissolve.error) : null,
         h(
           'p',
           { className: 'mt-mem-sub' },
@@ -1196,6 +1198,18 @@ function Team({ snapshot, onOpen }) {
               h('span', { className: 'mt-dot run' }),
               h('b', null, team.name || team.id),
               h('span', { className: 'mt-tag' }, STATUS_ZH[team.status] ?? team.status ?? '—'),
+              dissolve && team.status !== 'dissolved'
+                ? dissolve.confirmingId === team.id
+                  ? [
+                      h(
+                        'button',
+                        { key: 'yes', type: 'button', className: 'mt-btn primary', disabled: dissolve.busy, onClick: () => dissolve.onConfirm(team.id) },
+                        dissolve.busy ? '解散中…' : '确认解散',
+                      ),
+                      h('button', { key: 'no', type: 'button', className: 'mt-btn', onClick: dissolve.onCancel }, '取消'),
+                    ]
+                  : h('button', { key: 'ask', type: 'button', className: 'mt-btn', onClick: () => dissolve.onAsk(team.id) }, '解散')
+                : null,
               h('span', { className: 'mt-team-n' }, `${live.length} 名在册${left.length > 0 ? ` · ${left.length} 名已离开` : ''}`),
             ),
             h(
@@ -1731,6 +1745,9 @@ function MemberDetail({ member, teamName, onBack }) {
       // 批准是**人类动作**：二次确认 + 走会话命令（`/myteam_run_start`），不走工具。
       const [confirmingRunId, setConfirmingRunId] = useState(null)
       const [approving, setApproving] = useState(false)
+      const [dissolveId, setDissolveId] = useState(null)
+      const [dissolveBusy, setDissolveBusy] = useState(false)
+      const [dissolveError, setDissolveError] = useState(null)
       const [approveError, setApproveError] = useState(null)
       const { status, snapshot, error, refresh } = useSnapshot(ctx, activeSessionId)
 
@@ -1779,6 +1796,40 @@ function MemberDetail({ member, teamName, onBack }) {
       const openRun = snapshot?.runs?.find((run) => run.id === openRunId) ?? null
       const openKnowledge = snapshot?.knowledge?.find((entry) => entry.id === openKnowledgeId) ?? null
       const openTask = snapshot?.board?.tasks?.find((task) => task.id === openTaskId) ?? null
+
+      const doDissolve = useCallback(
+        async (teamId) => {
+          const remote = ctx?.remote?.commands
+          if (!remote || typeof remote.execute !== 'function') {
+            setDissolveError('客户端没有拿到 ctx.remote.commands，无法解散')
+            return
+          }
+          setDissolveBusy(true)
+          setDissolveError(null)
+          try {
+            const line = `/myteam_dissolve ${JSON.stringify({ teamId, reason: '面板确认解散' })}`
+            const execution = await remote.execute(activeSessionId, line, [], new AbortController().signal)
+            if (execution && typeof execution === 'object' && 'ok' in execution && execution.ok === false) {
+              setDissolveError(`命令失败：${execution.error?.message ?? '没有说明'}`)
+              return
+            }
+            const unwrapped =
+              execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
+            const result = unwrapped?.result
+            if (result?.kind === 'error') {
+              setDissolveError(result.text ?? '解散失败')
+              return
+            }
+            setDissolveId(null)
+            await refresh()
+          } catch (cause) {
+            setDissolveError(cause instanceof Error ? cause.message : String(cause))
+          } finally {
+            setDissolveBusy(false)
+          }
+        },
+        [ctx, activeSessionId, refresh],
+      )
 
       const body = (() => {
         if (status === 'loading') {
@@ -1868,7 +1919,21 @@ function MemberDetail({ member, teamName, onBack }) {
               onBack: () => setOpenMemberId(null),
             })
           }
-          return h(Team, { snapshot, onOpen: setOpenMemberId })
+          return h(Team, {
+            snapshot,
+            onOpen: setOpenMemberId,
+            dissolve: {
+              confirmingId: dissolveId,
+              busy: dissolveBusy,
+              error: dissolveError,
+              onAsk: (teamId) => {
+                setDissolveError(null)
+                setDissolveId(teamId)
+              },
+              onCancel: () => setDissolveId(null),
+              onConfirm: doDissolve,
+            },
+          })
         }
         return h(Overview, { snapshot, go })
       })()

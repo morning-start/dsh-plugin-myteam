@@ -267,5 +267,38 @@ export function createTeamCommands(deps) {
       if (!written.ok) return written
       return ok({ memberId: input.memberId, status: next })
     },
+
+    /**
+     * 解散团队 —— **人类专属**（契约 01 #2，C29）。队长不能解散自己的队，
+     * 否则"解散"会变成模型逃避审查的手段。`dissolved` 是终态，重复解散直接拒。
+     *
+     * @param {import('../domain/projection/core.js').Projection} projection
+     * @param {any} actor
+     * @param {{ teamId: string, reason?: string }} input
+     */
+    async dissolveTeam(projection, actor, input) {
+      if (actor?.kind !== 'human') {
+        return fail('FORBIDDEN', 'only a human can dissolve a team (C29); the captain cannot dissolve its own team')
+      }
+      const record = projection.entities.get(`team__${input.teamId}`)
+      if (!record || record.state !== ENTITY_STATE.OK) {
+        return fail('NOT_FOUND', `team "${input.teamId}" does not exist or is unreadable`)
+      }
+      if (record.data.status === 'dissolved') {
+        return fail('INVALID_TRANSITION', `team "${input.teamId}" is already dissolved (TM3: dissolved is terminal)`)
+      }
+
+      const event = createEvent({
+        type: 'team.dissolved',
+        actor,
+        at: deps.clock.now(),
+        entity: { kind: 'team', id: input.teamId },
+        revision: record.revision + 1,
+        payload: { reason: input.reason ?? null },
+      })
+      const written = await appendOne(projection, event)
+      if (!written.ok) return written
+      return ok({ teamId: input.teamId, status: 'dissolved' })
+    },
   }
 }

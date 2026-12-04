@@ -260,6 +260,10 @@ Effect 同 key + 同 payload hash = 重复（返第一份回执），同 key 不
 **修了 `appendOne` 的先写后折问题**：成员状态转移现在写之前就查 `MEMBER_EDGES`（从 reducer 导出），
 非法转移不再落一条坏事件。
 
+**解散团队**（2026-12-04）：`/myteam_dissolve`（会话命令，**人类专属**，契约 01 #2）写 `team.dissolved`；
+用例层要求 actor 是 human，队长没有这条路。面板两步确认后走命令；解散后状态「已解散」、按钮消失。
+真机对一次性「演示队」验过（`rev 36 → 37`）。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

@@ -540,3 +540,16 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 团队卡片头改成「N 名在册 · M 名已离开」；成员区先列在册（active / paused），已释放 / 已归档单独一块「已离开」（整块降透明度，仍可点进详情）。
 - 顶部计数行在有人离开时补「（N 已离开）」；名册树里非在册成员多一枚状态标签。
 - 真机：1 名在册 · 1 名已离开；截图 docs/caption/roster-left-group-2026-12-04.png。
+
+### 3.19 解散团队（人类专属，2026-12-04）
+
+- 新会话命令 `/myteam_dissolve {"teamId":"…","reason":"…"}`，写 `team.dissolved`；
+  用例层硬性要求 actor 是 **human**（契约 01 #2 的「人类（C29）」）——队长调不到这条路，
+  解散不会变成模型逃避审查的手段。`dissolved` 是终态，重复解散 `INVALID_TRANSITION`。
+- 面板：团队卡上的「解散」→「确认解散 / 取消」两步，走会话命令（和批准计划同一条通道）；
+  解散后状态标签「已解散」，按钮消失。
+- 真机：先让队长建了一个一次性的「演示队」（`team-1-6fa5d6cb`），面板两步确认后
+  `rev 36 → 37`，状态变「已解散」；`完成队` 没有被动到。
+- 单测：`a human dissolves a team; the captain cannot, and dissolved is terminal`（app 层）+
+  `test/dissolve-command.test.js` 三条（空参数 / 坏 JSON / 缺 teamId 不写事件；成功回报；拒绝照实说）。
+- 截图 `docs/caption/team-dissolved-2026-12-04.png`。

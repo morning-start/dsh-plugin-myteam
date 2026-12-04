@@ -47,6 +47,7 @@ export async function apply(ctx, config) {
     { createClock, createIds },
     { handlePanelRequest },
     { createRunStartCommand },
+    { createDissolveCommand },
     { openMemoryStore },
     { openEffectReceipts },
   ] = await Promise.all([
@@ -66,6 +67,7 @@ export async function apply(ctx, config) {
     import('./src/kernel/ids.js'),
     import('./src/app/panel.js'),
     import('./src/app/run-start-command.js'),
+    import('./src/app/dissolve-command.js'),
     import('./src/adapters/memory-store.js'),
     import('./src/adapters/effect-receipts.js'),
   ])
@@ -287,6 +289,20 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   // 人类批准计划：`run.started` 的唯一入口。
   // 命令只有 `{ kind: 'user' }` 一种来源（命令记录 log-only，从不进模型面），
   // 所以"人敲的"是结构保证；**不要**把它改成工具，否则模型能批准自己的计划。
+  // 解散团队：`team.dissolved` 的**人类**入口（契约 01 #2，C29）。
+  // 和批准计划一样是命令不是工具——队长不能解散自己的队。
+  const dissolve = createDissolveCommand({ runtime: rt, teams })
+  ctx.effect(
+    () =>
+      ctx.commands.register({
+        name: 'myteam_dissolve',
+        description: '人类解散团队：把 active 的 Team 置为 dissolved（终态）',
+        input: { hint: '{"teamId":"team-1-xxxx","reason":"交付完成"}' },
+        handler: async (invocation) => dissolve(invocation?.rawInput),
+      }),
+    'myteam/dissolve-command',
+  )
+
   const runStart = createRunStartCommand({ runtime: rt, runs })
   ctx.effect(
     () =>
