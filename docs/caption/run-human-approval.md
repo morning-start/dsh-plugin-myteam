@@ -448,3 +448,12 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   下面按 parentId 递归排成员，缩进按深度，d≥2 标「硬上限」；每行右侧是写集第一条，中间是在做的任务。
 - 点击任意一行进成员详情。
 - 截图 docs/caption/roster-tree-2026-12-04.png（当前团队没有子成员，所以只有 d0 + d1 两档）。
+
+### 3.11 审计页（2026-12-04）
+
+- 新标签「审计」：最近 100 条事件，倒序，每行 `#序号 事件类型  actor · 时间`。
+- 数据：`runtime.recentEvents(limit)` 显式读一次事件日志（不在热路径）；`/myteam_panel` 把它塞进快照的 `audit`，
+  读失败给 `auditError`——**不显示成空表**。
+- 序号按位置给（事件记录不保证带 `seq`，存储只保证顺序），所以面板上看到的是 1..N 的连续编号。
+- 真机：能清楚看到 `run.started` 的 actor 是 **human**，其余是 captain / member。
+- 截图 `docs/caption/audit-page-2026-12-04.png`；单测：运行时 `recentEvents`、快照 `audit` 与 `auditError`。

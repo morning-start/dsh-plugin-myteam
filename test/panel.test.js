@@ -169,3 +169,15 @@ test('an empty project yields an empty snapshot rather than throwing', () => {
   assert.deepEqual(snapshot.commands, [])
   assert.equal(snapshot.rev, 0)
 })
+test('the snapshot carries the audit tail, and a read failure is a failure not an empty table', () => {
+  const projection = projectOf([])
+  const withAudit = buildPanelSnapshot(projection, {
+    audit: [{ seq: 1, type: 'task.created', at: 100, actorKind: 'captain', entityKind: 'task', entityId: 't1' }],
+  })
+  assert.equal(withAudit.audit.length, 1)
+  assert.equal(withAudit.audit[0].type, 'task.created')
+
+  const failed = buildPanelSnapshot(projection, { auditError: 'store is down' })
+  assert.equal(failed.audit, null)
+  assert.match(failed.auditError, /store is down/)
+})

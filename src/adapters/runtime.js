@@ -16,6 +16,7 @@
  */
 
 import { fail, ok } from '../kernel/result.js'
+import { sortEvents } from '../kernel/order.js'
 import { foldEvents } from '../domain/projection/index.js'
 import { validateProject, zoneMapOf } from '../domain/project.js'
 import { createRoleRepository } from '../app/role-store.js'
@@ -111,6 +112,31 @@ export async function createRuntime(deps) {
     /** 当前投影（调用方只读；refresh 之后才变） */
     get projection() {
       return current
+    },
+    /**
+     * 最近的事件尾巴（审计页用）。**显式请求才读全量**：它不在任何热路径上，
+     * 只在人打开审计页 / 发 `/myteam_panel` 时被调用一次。
+     *
+     * @param {number} limit
+     * @returns {Promise<{ ok: true, value: Array<{ seq: number, type: string, at: number, actorKind: string | null, entityKind: string | null, entityId: string | null }> } | { ok: false, error: { code: string, message: string, retryable: boolean } }>}
+     */
+    async recentEvents(limit = 100) {
+      const scanned = await store.scanAll()
+      if (!scanned.ok) return scanned
+      const events = sortEvents(/** @type {any} */ (scanned).value)
+      const tail = events.slice(-Math.max(1, Math.floor(limit)))
+      const offset = events.length - tail.length
+      return ok(
+        tail.map((event, index) => ({
+          // 事件记录不一定带 seq（存储实现只保证顺序）；序号按**位置**给，保证审计表能对上。
+          seq: event.seq ?? offset + index + 1,
+          type: event.type,
+          at: event.at,
+          actorKind: event.actor?.kind ?? null,
+          entityKind: event.kind ?? null,
+          entityId: event.id ?? null,
+        })),
+      )
     },
     /**
      * 重新扫一遍事件、重折、重建守卫索引。

@@ -64,3 +64,21 @@ test('dispose closes the event domain, so the next open is not blocked by a sing
   assert.equal(second.ok, true, 'a domain left open would answer "already open" and force read-only (D4)')
   await second.value.dispose()
 })
+test('recentEvents returns the tail with actor and entity, newest last', async () => {
+  const runtime = await createRuntime({ storageDomain: new MemoryStorageDomain() })
+  const { store } = runtime.value
+  await store.append(teamCreated('core', 100))
+  await store.append(memberAppointed({ id: 'm1', at: 110 }))
+
+  const recent = await runtime.value.recentEvents(10)
+  assert.equal(recent.ok, true)
+  assert.equal(recent.value.length, 2)
+  assert.equal(recent.value[0].type, 'team.created')
+  assert.equal(recent.value[1].type, 'member.appointed')
+  assert.equal(recent.value[1].at, 110)
+
+  const one = await runtime.value.recentEvents(1)
+  assert.equal(one.value.length, 1)
+  assert.equal(one.value[0].type, 'member.appointed')
+  await runtime.value.dispose()
+})

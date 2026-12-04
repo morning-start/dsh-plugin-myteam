@@ -46,6 +46,7 @@ window.__ModuleLoader__.load({
       { id: 'runs', label: '运行', icon: 'M4 7h12a3 3 0 0 1 3 3v7M7 4l-3 3 3 3M20 17l-3 3-3-3' },
       { id: 'knowledge', label: '知识', icon: 'M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h6' },
       { id: 'memory', label: '记忆', icon: 'M12 3a7 7 0 0 0-7 7c0 3 2 5 4 6v3h6v-3c2-1 4-3 4-6a7 7 0 0 0-7-7z' },
+      { id: 'audit', label: '审计', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2' },
     ]
 
     const BUCKETS = [
@@ -1111,6 +1112,38 @@ function Team({ snapshot, onOpen }) {
      * 数据不在投影里：`/myteam_panel` 的快照带 `memory` 段（现读存储）。读不到时写字，
      * 不显示成"没有记忆"——那正是这套设计反复避免的假象。
      */
+    function Audit({ snapshot }) {
+      const audit = snapshot.audit
+      if (!audit) {
+        return h('div', { className: 'mt-empty' }, snapshot.auditError ? `审计读不到：${snapshot.auditError}` : '没有审计数据。')
+      }
+      if (audit.length === 0) return h('div', { className: 'mt-empty' }, '事件日志是空的。')
+      return h(
+        'div',
+        null,
+        h(
+          'p',
+          { className: 'mt-mem-sub' },
+          h('span', null, `最近 ${audit.length} 条事件`),
+          h('i', { className: 'mt-sep' }),
+          h('span', null, '按 seq 倒序，最新在上'),
+        ),
+        h(
+          'div',
+          { className: 'mt-card', style: { marginTop: 12 } },
+          [...audit].reverse().map((event, index) =>
+            h(
+              'div',
+              { key: event.seq ?? `ev-${index}`, className: 'mt-line' },
+              h('span', { className: 'mt-mono', style: { minWidth: 46 } }, `#${event.seq}`),
+              h('span', { className: 'mt-line-tx' }, event.type),
+              h('span', { className: 'mt-line-meta' }, `${event.actorKind ?? '—'} · ${timeOf(event.at)}`),
+            ),
+          ),
+        ),
+      )
+    }
+
 function Memory({ snapshot }) {
       const memory = snapshot.memory
       if (!memory) return h('div', { className: 'mt-empty' }, '记忆存储没有打开，面板读不到记忆。')
@@ -1457,6 +1490,9 @@ function MemberDetail({ member, teamName, onBack }) {
         }
         if (view === 'memory') {
           return h(Memory, { snapshot })
+        }
+        if (view === 'audit') {
+          return h(Audit, { snapshot })
         }
         if (view === 'team') {
           if (openMember) {

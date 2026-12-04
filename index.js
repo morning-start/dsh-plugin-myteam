@@ -233,10 +233,22 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
           } catch {
             /* 定义读不到不是面板的失败：卡片会写"定义未读到" */
           }
+          // 审计页要的是**事件尾巴**：显式读一次，读失败照实写 error（不显示成空表）。
+          let audit = null
+          let auditError = null
+          try {
+            const recent = await rt.recentEvents(100)
+            if (recent?.ok) audit = recent.value
+            else auditError = recent?.error?.message ?? '审计读取失败'
+          } catch (cause) {
+            auditError = cause instanceof Error ? cause.message : String(cause)
+          }
           return handlePanelRequest(rt.projection, invocation.rawInput, {
             now: clock.now(),
             roles,
             memory: memoryStore.ok ? memoryStore.value : null,
+            audit,
+            auditError,
           })
         },
       }),

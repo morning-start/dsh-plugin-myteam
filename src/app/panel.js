@@ -257,6 +257,9 @@ export function buildPanelSnapshot(projection, options = {}) {
     runs,
     knowledge,
     board,
+    // 审计页：事件尾巴由适配器读好传进来（domain 不碰 IO），读失败时给 error 而不是空表。
+    audit: options.audit ?? null,
+    auditError: options.auditError ?? null,
     totals: {
       teams: teams.length,
       members: members.length,
