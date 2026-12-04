@@ -506,3 +506,18 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 数据不需要新接口：`snapshot.board.tasks` 里已有 `deps` 与 `view`。
 - 截图 `docs/caption/task-graph-2026-12-04.png`。截图里那条 `t-graph → task-4-8ec07cff` 是
   **合成事件**（沙盒里的 fixture，真链路里由队长的 `myteam_task_create` 写），只为画出连线。
+
+### 3.16 暂停 / 恢复成员（2026-12-04）
+
+- 新工具 `myteam_pause` / `myteam_resume`（第 21、22 个队长工具），写 `member.paused` / `member.resumed`，
+  走契约 01 #5/#6 的转移表：**有活跃 Attempt 时拒绝**（`MEMBER_BUSY`），已有分身的也拒绝。
+- Q4 的口径落地：暂停**只拦新派活**——`planAssignment` 早就对非 `active` 成员返回 `MEMBER_NOT_ACTIVE`，
+  这次补的是"怎么把人暂停"这一半。
+- 契约与 Q4 的表面冲突（Q4 说在跑的不强制打断，契约说必须无活跃 Attempt）按契约执行：
+  想立刻停，先 `myteam_interrupt`；想保留在跑的那次，等它结束再暂停。两条都是显式动作。
+- 面板：状态标签会显示「已暂停」；成员详情的顶部多一条提示「新活不会再派给它；恢复要队长调用 myteam_resume」。
+  **面板不放暂停按钮**——`member.paused` 的 actor 只能是队长，面板不能替模型写。
+- 真机：`myteam_pause member-3-c1f5350c` → `成员已暂停：…（新活不会再派给它）`；顶部「可接活」从 2 变 1，
+  成员卡与详情都显示「已暂停」。
+- 单测：`pause stops new work, and resume gives it back`（暂停 → 派活被拒 MEMBER_NOT_ACTIVE → 恢复 → 派活成功）。
+- 截图：`docs/caption/member-paused-2026-12-04.png`、`docs/caption/team-paused-2026-12-04.png`。

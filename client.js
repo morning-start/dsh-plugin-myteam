@@ -346,6 +346,7 @@ window.__ModuleLoader__.load({
       done: '已完成',
       cancelled: '已取消',
       released: '已释放',
+      paused: '已暂停',
     }
 
     const RUN_STATUS_ZH = {
@@ -1624,6 +1625,12 @@ function MemberDetail({ member, teamName, onBack }) {
           h('span', { className: 'mt-chip' }, member.hasSession ? '会话已绑定' : '会话未绑定'),
           h('span', { className: 'mt-chip mt-mono' }, member.roleHash ? `hash ${String(member.roleHash).slice(0, 12)}` : 'hash 未读到'),
         ),
+        member.status === 'paused'
+          ? h('div', { className: 'mt-banner plan', style: { margin: '10px 0 0' } },
+              h('span', { className: 'mt-banner-ic' }, '!'),
+              h('div', null, h('b', null, '这个成员已暂停'), h('span', null, '新活不会再派给它；恢复要队长调用 myteam_resume。')),
+            )
+          : null,
         h('div', { className: 'mt-layer' }, h('b', null, '在做的事'), h('i')),
         h(
           'div',

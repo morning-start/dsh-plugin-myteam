@@ -220,5 +220,43 @@ export function createTeamCommands(deps) {
       if (!written.ok) return written
       return ok({ memberId: input.memberId, .../** @type {any} */ (written).value })
     },
+
+    /**
+     * 暂停 / 恢复是**队长的动作**（契约 01 #5/#6）。
+     *
+     * Q4 的口径：暂停只拦新派活，在跑的那次不强制打断——但契约同时又要求
+     * "无活跃 Attempt" 才能暂停（M4 的变体），两条合起来就是：要暂停一个正在干活的成员，
+     * 得先等它结束或由队长显式 `myteam_interrupt`。这里按契约走，冲突由 `MEMBER_BUSY` 如实说。
+     *
+     * @param {import('../domain/projection/core.js').Projection} projection
+     * @param {any} actor
+     * @param {{ memberId: string }} input
+     * @param {'member.paused' | 'member.resumed'} type
+     * @param {'paused' | 'active'} next
+     */
+    async changeMemberStatus(projection, actor, input, type, next) {
+      const authorized = requireCaptain(actor)
+      if (!authorized.ok) return authorized
+
+      const record = projection.entities.get(`member__${input.memberId}`)
+      if (!record || record.state !== ENTITY_STATE.OK) {
+        return fail('NOT_FOUND', `member "${input.memberId}" does not exist or is unreadable`)
+      }
+      if (record.data.status === next) {
+        return fail('INVALID_TRANSITION', `member "${input.memberId}" is already ${next}`)
+      }
+
+      const event = createEvent({
+        type,
+        actor,
+        at: deps.clock.now(),
+        entity: { kind: 'member', id: input.memberId },
+        revision: record.revision + 1,
+        payload: {},
+      })
+      const written = await appendOne(projection, event)
+      if (!written.ok) return written
+      return ok({ memberId: input.memberId, status: next })
+    },
   }
 }

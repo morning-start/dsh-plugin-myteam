@@ -286,6 +286,8 @@ export const CAPTAIN_TOOL_NAMES = Object.freeze([
   'myteam_init',
       'myteam_create_team',
   'myteam_appoint',
+      'myteam_pause',
+      'myteam_resume',
   'myteam_task_create',
   'myteam_task_assign',
   'myteam_drain',
@@ -565,6 +567,42 @@ export function createCaptainTools(deps) {
             ? `成员已聘任：${result.value.event.entity.id}（会话 ${sessionRef.id}）`
             : `成员已聘任：${result.value.event.entity.id}，但**没有会话**——他接不了活（Agents 未接线）`,
         }
+      },
+    }),
+
+    build({
+      name: 'myteam_pause',
+      description:
+        'Pause a member: it keeps its seat and write set, but assignment refuses new work until resumed. ' +
+        'Refused while the member still has a live attempt — interrupt it first.',
+      parameters: { type: 'object', properties: { memberId: { type: 'string' } }, required: ['memberId'] },
+      async run(args, actor) {
+        const result = await deps.teams.changeMemberStatus(
+          deps.runtime.projection,
+          actor,
+          { memberId: args.memberId },
+          'member.paused',
+          'paused',
+        )
+        if (!result.ok) return failure(result.error.code, result.error.message)
+        return { ok: true, memberId: args.memberId, message: `成员已暂停：${args.memberId}（新活不会再派给它）` }
+      },
+    }),
+
+    build({
+      name: 'myteam_resume',
+      description: 'Resume a paused member so it can take new work again.',
+      parameters: { type: 'object', properties: { memberId: { type: 'string' } }, required: ['memberId'] },
+      async run(args, actor) {
+        const result = await deps.teams.changeMemberStatus(
+          deps.runtime.projection,
+          actor,
+          { memberId: args.memberId },
+          'member.resumed',
+          'active',
+        )
+        if (!result.ok) return failure(result.error.code, result.error.message)
+        return { ok: true, memberId: args.memberId, message: `成员已恢复：${args.memberId}` }
       },
     }),
 
