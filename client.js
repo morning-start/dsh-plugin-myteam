@@ -151,6 +151,15 @@ window.__ModuleLoader__.load({
 .mt-graph-dot.gate{fill:var(--mt-gate,var(--dsw-alias-state-warning-primary,#b45309))}
 .mt-graph-id{font-family:var(--dsh-font-code,ui-monospace,monospace);font-size:11px;fill:var(--dsw-alias-label-primary,var(--dsh-fg,#1f2328))}
 .mt-graph-title{font-size:12px;fill:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-lanes{display:grid;grid-template-columns:150px repeat(6,minmax(0,1fr));gap:4px 6px;margin-top:12px}
+.mt-lane-cell{min-height:52px;min-width:0;padding:4px;border-bottom:1px solid var(--mt-line-soft,var(--dsh-line,#e5e7eb))}
+.mt-lane-cell .mt-task{font-size:12px;min-width:0}
+.mt-lane-cell .mt-task .mt-t1{white-space:normal;overflow-wrap:anywhere}
+.mt-lane-cell .mt-task-m{white-space:normal;overflow-wrap:anywhere}
+.mt-lane-head{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));padding:4px 6px;border-bottom:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb))}
+.mt-lane-who{display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px solid var(--mt-line-soft,var(--dsh-line,#e5e7eb))}
+.mt-lane-cell{min-height:52px;min-width:0;padding:4px;border-bottom:1px solid var(--mt-line-soft,var(--dsh-line,#e5e7eb))}
+.mt-lane-cell .mt-task{font-size:12px;min-width:0}
 .mt-team{border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:12px;padding:14px;margin-top:12px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
 .mt-team-h{display:flex;align-items:center;gap:8px;font-size:14px}
 .mt-team-n{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font-variant-numeric:tabular-nums}
@@ -718,8 +727,75 @@ function TaskDetail({ task, members, onBack }) {
       )
     }
 
+function TaskLanes({ snapshot, onOpen }) {
+      const tasks = snapshot.board?.tasks ?? []
+      const members = snapshot.members ?? []
+      const lanes = [
+        ...members.map((member) => ({
+          key: member.id,
+          label: member.instanceName || member.roleId,
+          sub: member.roleId,
+        })),
+        { key: '__none', label: '未指派', sub: '' },
+      ]
+      const inCell = (lane, bucket) =>
+        tasks.filter(
+          (task) => (lane.key === '__none' ? !task.assignee : task.assignee === lane.key) && task.view === bucket,
+        )
+
+      return h(
+        'div',
+        { className: 'mt-lanes' },
+        h('div', { className: 'mt-lane-head' }, '成员'),
+        BUCKETS.map(([bucket, label]) =>
+          h(
+            'div',
+            { key: `h-${bucket}`, className: 'mt-lane-head' },
+            label,
+            h('span', { className: 'mt-col-n' }, String(tasks.filter((task) => task.view === bucket).length)),
+          ),
+        ),
+        lanes.flatMap((lane) => [
+          h(
+            'div',
+            { key: `${lane.key}-who`, className: 'mt-lane-who' },
+            h('span', { className: 'mt-av' }, String(lane.label).slice(0, 1)),
+            h(
+              'div',
+              { style: { minWidth: 0 } },
+              h('div', { className: 'mt-nm' }, lane.label),
+              lane.sub ? h('div', { className: 'mt-muted-sm' }, lane.sub) : null,
+            ),
+          ),
+          ...BUCKETS.map(([bucket]) => {
+            const list = inCell(lane, bucket)
+            return h(
+              'div',
+              { key: `${lane.key}-${bucket}`, className: 'mt-lane-cell' },
+              list.length === 0
+                ? h('span', { className: 'mt-muted-sm' }, '—')
+                : list.map((task) =>
+                    h(
+                      'button',
+                      {
+                        key: task.id,
+                        type: 'button',
+                        className: 'mt-task',
+                        style: { textAlign: 'left', width: '100%', font: 'inherit', color: 'inherit', cursor: 'pointer', marginBottom: 4 },
+                        onClick: () => onOpen(task.id),
+                      },
+                      h('div', { className: 'mt-t1' }, task.title ?? task.id),
+                      h('div', { className: 'mt-task-m' }, task.zone ? `zone ${task.zone}` : '无 zone'),
+                    ),
+                  ),
+            )
+          }),
+        ]),
+      )
+    }
+
 function Tasks({ snapshot, onOpen }) {
-      const [graph, setGraph] = useState(false)
+      const [mode, setMode] = useState('board')
       const board = snapshot.board ?? { columns: {}, tasks: [] }
       const byId = new Map((board.tasks ?? []).map((task) => [task.id ?? task.taskId, task]))
       const memberName = new Map((snapshot.members ?? []).map((m) => [m.id, m.instanceName || m.roleId]))
@@ -735,11 +811,15 @@ function Tasks({ snapshot, onOpen }) {
           h('i', { className: 'mt-sep' }),
           h('span', null, `${(board.columns?.gate ?? []).length} 个待裁决`),
           h('span', { className: 'mt-grow' }),
-          h('button', { type: 'button', className: 'mt-btn', onClick: () => setGraph(!graph) }, graph ? '看板' : '依赖图'),
+          h('button', { type: 'button', className: `mt-btn${mode === 'board' ? ' primary' : ''}`, onClick: () => setMode('board') }, '看板'),
+          h('button', { type: 'button', className: `mt-btn${mode === 'lanes' ? ' primary' : ''}`, onClick: () => setMode('lanes') }, '泳道'),
+          h('button', { type: 'button', className: `mt-btn${mode === 'graph' ? ' primary' : ''}`, onClick: () => setMode('graph') }, '依赖图'),
         ),
-        graph
+        mode === 'graph'
           ? h(TaskGraph, { snapshot, onOpen })
-          : h(
+          : mode === 'lanes'
+            ? h(TaskLanes, { snapshot, onOpen })
+            : h(
           'div',
           { className: 'mt-cols', style: { marginTop: 12 } },
           BUCKETS.map(([bucket, label]) => {
