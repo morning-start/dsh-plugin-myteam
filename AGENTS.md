@@ -304,6 +304,10 @@ revoke 是收口那一步（任务回 planned，attempt 记 revoked）。**裁�
 截图在 `docs/caption/verdict-panel-2026-12-04.png`；面板生成的 `myteam_review` 指令真机执行成功（`已裁决：pass`）。
 fixture 只在 `tmp/sandboxes/dev`，不进仓库。
 
+**单角色详情**（2026-12-04）：定义页的角色卡可点进详情（人设全文 / 工具面 / 写集读集 / Skills / hash /
+在岗人数 / 最近改动）；快照 `roles` 补了 `instructions`、`readZones`、`skills`、`history`。盘点表同步到
+**22 已实现 / 3 可做未做**。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

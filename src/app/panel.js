@@ -286,6 +286,16 @@ export function buildPanelSnapshot(projection, options = {}) {
             writeZones: [...(role?.capability?.writeZones ?? [])],
             scope: role?.scope ?? null,
             hash: role?.meta?.contentHash ?? null,
+            // 单角色详情页要看全文：人设、读集、Skill、历史。读不到就是空，不编。
+            instructions: role?.profile?.instructions ?? null,
+            readZones: role?.capability?.readZones ?? null,
+            skills: [...(role?.capability?.skills ?? [])],
+            history: (role?.meta?.history ?? []).slice(-3).map((item) => ({
+              revision: item.revision ?? null,
+              at: item.at ?? null,
+              summary: item.summary ?? null,
+              hash: item.contentHash ?? null,
+            })),
           }))
           .sort((a, b) => (a.id < b.id ? -1 : 1))
       : [],

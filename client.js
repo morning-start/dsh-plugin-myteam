@@ -1874,10 +1874,99 @@ function Approval({ snapshot, confirmingId, busy, error, onAsk, onApprove, onCan
       )
     }
 
+function RoleDetail({ role, members, onBack }) {
+      const using = (members ?? []).filter((member) => member.roleId === role.id)
+      const chip = (key, value) => h('span', { key, className: 'mt-chip' }, value)
+      return h(
+        'div',
+        null,
+        h('button', { type: 'button', className: 'mt-back', onClick: onBack }, '‹ 返回定义'),
+        h(
+          'div',
+          { className: 'mt-mem-hd' },
+          h(
+            'div',
+            null,
+            h(
+              'h2',
+              { className: 'mt-h2' },
+              role.name || role.id,
+              h('span', { className: 'mt-tag mt-mono' }, role.id),
+              h('span', { className: 'mt-tag' }, role.scope || '未声明'),
+            ),
+            h(
+              'p',
+              { className: 'mt-mem-sub' },
+              h('span', { className: 'mt-mono' }, role.hash ? `hash ${role.hash}` : 'hash 未读到'),
+              h('i', { className: 'mt-sep' }),
+              h('span', null, `${using.length} 名在岗成员`),
+            ),
+          ),
+        ),
+        h('div', { className: 'mt-layer' }, h('b', null, '职责'), h('i')),
+        h('div', { className: 'mt-card' }, role.purpose || '未声明'),
+        h('div', { className: 'mt-layer' }, h('b', null, '人设全文'), h('span', null, '注入在 runtime-context'), h('i')),
+        role.instructions
+          ? h('pre', { className: 'mt-pre', style: { whiteSpace: 'pre-wrap' } }, role.instructions)
+          : h('div', { className: 'mt-empty' }, '角色没有写 instructions。聘任时就不会注入人设。'),
+        h('div', { className: 'mt-layer' }, h('b', null, '工具面'), h('i')),
+        h(
+          'div',
+          { className: 'mt-chipbar' },
+          role.allow.length === 0 ? chip('none-allow', 'allow 未声明') : role.allow.map((tool) => chip(`a-${tool}`, tool)),
+          h('span', { className: 'mt-grow' }),
+          role.deny.length === 0 ? chip('none-deny', 'deny 未声明') : role.deny.map((tool) => chip(`d-${tool}`, tool)),
+        ),
+        h('div', { className: 'mt-layer' }, h('b', null, '写集 / 读集'), h('i')),
+        h(
+          'div',
+          { className: 'mt-chipbar' },
+          role.writeZones.length === 0 ? chip('none-w', '写集未声明') : role.writeZones.map((zone) => chip(`w-${zone}`, `写 ${zone}`)),
+          role.readZones === '*'
+            ? chip('read-all', '读 全部')
+            : (role.readZones ?? []).length === 0
+              ? chip('none-r', '读集未声明')
+              : (role.readZones ?? []).map((zone) => chip(`r-${zone}`, `读 ${zone}`)),
+        ),
+        (role.skills ?? []).length > 0
+          ? h(
+              'div',
+              null,
+              h('div', { className: 'mt-layer' }, h('b', null, 'Skill'), h('i')),
+              h('div', { className: 'mt-chipbar' }, role.skills.map((skill) => chip(`s-${skill}`, skill))),
+            )
+          : null,
+        (role.history ?? []).length > 0
+          ? h(
+              'div',
+              null,
+              h('div', { className: 'mt-layer' }, h('b', null, '最近改动'), h('span', null, `${role.history.length} 条`), h('i')),
+              h(
+                'div',
+                { className: 'mt-card' },
+                role.history.map((item, position) =>
+                  h(
+                    'div',
+                    { key: position, className: 'mt-line' },
+                    h('span', { className: 'mt-line-tx' }, `r${item.revision ?? '—'} · ${item.summary ?? '（无说明）'}`),
+                    h('span', { className: 'mt-line-meta' }, item.hash ? String(item.hash).slice(0, 10) : '—'),
+                  ),
+                ),
+              ),
+            )
+          : null,
+      )
+    }
+
 function Definitions({ snapshot }) {
+      const [openRoleId, setOpenRoleId] = useState(null)
       const project = snapshot.project
       const roles = snapshot.roles ?? []
       const zones = project?.zones?.zones ?? null
+      const openRole = roles.find((role) => role.id === openRoleId) ?? null
+      if (openRole) {
+        return h(RoleDetail, { role: openRole, members: snapshot.members ?? [], onBack: () => setOpenRoleId(null) })
+      }
       return h(
         'div',
         null,
@@ -1929,7 +2018,12 @@ function Definitions({ snapshot }) {
               roles.map((role) =>
                 h(
                   'section',
-                  { key: role.id, className: 'mt-team' },
+                  {
+                    key: role.id,
+                    className: 'mt-team',
+                    style: { cursor: 'pointer' },
+                    onClick: () => setOpenRoleId(role.id),
+                  },
                   h(
                     'div',
                     { className: 'mt-team-h' },
@@ -1938,6 +2032,7 @@ function Definitions({ snapshot }) {
                     h('span', { className: 'mt-tag mt-mono' }, role.id),
                     h('span', { className: 'mt-grow' }),
                     h('span', { className: 'mt-muted-sm', title: role.hash ?? '' }, role.hash ? `hash ${String(role.hash).slice(0, 10)}` : 'hash 未读到'),
+                    h('span', { className: 'mt-muted-sm' }, '查看 ›'),
                   ),
                   h(
                     'div',

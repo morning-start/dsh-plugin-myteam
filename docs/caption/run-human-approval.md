@@ -686,3 +686,14 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   表单仍在（pass 之后任务还停在门禁，要再 complete）。
 - 结论：**这一屏从"没验过"升级为"验过（gate 状态由 fixture 提供）"**。
   没验到的仍然只有一件事：**真实的成员交卷路径**。
+
+### 3.30 单角色详情页（2026-12-04）
+
+- 定义页的角色卡可以点进去：人设全文 / 工具面（allow、deny 分列）/ 写集与读集（`*` 显示为「读 全部」）/
+  Skills / 完整 `contentHash` / 当前有几名在岗成员 / 最近改动（有 history 才显示）。
+- 快照的 `roles` 顺手补了 `instructions`、`readZones`、`skills`、`history`（最近 3 条）——
+  仍然是**从角色文件读**，不是投影。
+- 真机：`code-front` 显示「5 名在岗成员」、`读 全部`、deny「未声明」——这些字段缺失时写"未声明"，
+  不拿示例内容填空。
+- 盘点表同步：已实现 20 → **22**（`p-verdict`、`p-role` 移入），可做未做 5 → **3**。
+- 截图 `docs/caption/role-detail-2026-12-04.png`。
