@@ -959,3 +959,19 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   总数 **549 pass / 0 fail**。
 - 找到 MyTeam 会话的办法记一下（下次别又翻 64 个缓存文件）：侧栏工作区标题要展开（`span.wnFoaW_projectText`），
   会话名在 `span.wnFoaW_title`；会话头 chip 就写着「MyTeam 团队 / 标准模式」。
+
+### 3.50 角色改成卡片（2026-12-04）
+
+- 用户：「团队里每个角色改成卡片的形式。现在一个角色占一行，看起来很奇怪。」
+- 改了两处角色列表（同一套卡片样式）：
+  1. **定义页**（项目级 `roles/*.json`）：卡片 = 名字 + id + 两行职责 + chips（工具 N / 写集 N / 在岗 N / scope）
+     + 页脚（hash 前 13 位 + 查看 ›）；整卡可点进详情。
+  2. **全局页 · 角色页签**：同样的卡片，页脚放「编辑 / 复制到项目 / 下架」；编辑时卡片 `grid-column: 1 / -1` 展开，
+     表单还在卡片里（不自造第二个详情页）。
+- CSS：`.mt-role-chips / .mt-role-card / .mt-role-cards`（`repeat(auto-fill,minmax(250px,1fr))`），
+  职责两行 `-webkit-line-clamp:2`，页脚 `margin-top:auto` 让同排卡片底部对齐。
+- 真机：noval-studio 项目里复制了 `code-front` 之后，定义页卡片显示
+  `工具 2 / 写集 1 / 在岗 2 / project`，hash `sha256:e1b222…`，`查看 ›`；全局页卡片按钮 `编辑 / 复制到项目 / 下架` 都在。
+- 截图 `docs/caption/role-cards-project-2026-12-04.png`、`docs/caption/role-cards-global-2026-12-04.png`。
+- 顺手补上：全局角色卡的「复制到项目 / 下架」原本没接进卡片（只有编辑），这次随页脚一起接回。
+- 单测 549 pass（这一轮只动客户端渲染，没有新增用例）。

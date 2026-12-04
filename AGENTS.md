@@ -389,6 +389,10 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 `2 团队/5 成员/11 任务/rev 68`；同一会话的 `noval-studio/project.json` CreationTime = 启动时刻，证明会话级自动初始化真写了文件。
 反例 `standard` 会话显示"团队视图不可用（命令未注册）"。快照 `session` 段已加单测，549 pass。
 
+**角色改卡片**（2026-12-04）：定义页与全局页的角色列表都换成紧凑卡片（`auto-fill minmax(250px,1fr)`）——
+名字 + id + 两行职责 + chips（工具/写集/在岗/scope）+ 页脚（hash + 查看/操作），不再"一角色一整行"。
+顺手把全局角色卡漏掉的「复制到项目 / 下架」接回页脚。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

@@ -170,6 +170,15 @@ window.__ModuleLoader__.load({
 .mt-def-zone{display:flex;align-items:center;gap:8px;margin-top:6px;min-width:0}
 .mt-def-zone .mt-muted-sm{overflow-wrap:anywhere}
 .mt-def-roles{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
+.mt-role-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-top:12px}
+.mt-role-card{border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:12px;padding:12px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent));display:flex;flex-direction:column;gap:8px;min-width:0;text-align:left;font:inherit;color:inherit}
+.mt-role-card.clickable{cursor:pointer}
+.mt-role-card:hover{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,#2f5fd0) 35%,var(--dsw-alias-line-secondary,#e5e7eb))}
+.mt-role-card-h{display:flex;align-items:center;gap:6px;min-width:0;font-size:13px}
+.mt-role-card-h b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mt-role-purpose{font-size:12px;line-height:1.65;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.mt-role-chips{display:flex;flex-wrap:wrap;gap:4px}
+.mt-role-foot{display:flex;align-items:center;gap:6px;margin-top:auto;padding-top:6px;font-size:11px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
 .mt-picks{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .mt-pick{display:flex;gap:9px;align-items:flex-start;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:9px 11px;border-radius:10px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));background:var(--dsw-alias-bg-layer-1,transparent)}
 .mt-pick.on{border-color:var(--dsw-alias-brand-primary,#2f5fd0);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary,#2f5fd0) 16%,transparent)}
@@ -2824,14 +2833,18 @@ function GlobalRoles({ snapshot, onUpdate, message, busy, onGlobalAction, action
             )
           : h(
               'div',
-              { className: 'mt-def-roles', style: { marginTop: 12 } },
+              { className: 'mt-role-cards', style: { marginTop: 12 } },
               roles.map((role) =>
                 h(
                   'section',
-                  { key: role.id, className: 'mt-team' },
+                  {
+                    key: role.id,
+                    className: 'mt-role-card',
+                    style: editingId === role.id ? { gridColumn: '1 / -1' } : null,
+                  },
                   h(
                     'div',
-                    { className: 'mt-team-h' },
+                    { className: 'mt-role-card-h' },
                     h('b', null, role.name || role.id),
                     h('span', { className: 'mt-tag mt-mono' }, role.id),
                     h('span', { className: 'mt-grow' }),
@@ -2856,22 +2869,22 @@ function GlobalRoles({ snapshot, onUpdate, message, busy, onGlobalAction, action
                       editingId === role.id ? '收起' : '编辑',
                     ),
                   ),
-                  h('p', { className: 'mt-muted-sm', style: { marginTop: 6 } }, role.purpose ?? '（没有写职责）'),
+                  h('p', { className: 'mt-role-purpose' }, role.purpose ?? '（没有写职责）'),
                   h(
                     'div',
-                    { className: 'mt-def-zone' },
-                    h('span', { className: 'mt-k' }, '工具'),
-                    h('span', { className: 'mt-v mt-mono' }, role.allow.join(', ') || '只读（未声明）'),
+                    { className: 'mt-role-chips' },
+                    role.allow.length === 0
+                      ? h('span', { className: 'mt-tag' }, '只读')
+                      : h('span', { className: 'mt-tag mt-mono' }, '工具 ' + role.allow.length),
+                    h('span', { className: 'mt-tag mt-mono' }, role.writeZones.length === 0 ? '写集 0' : '写集 ' + role.writeZones.length),
                   ),
                   h(
                     'div',
-                    { className: 'mt-def-zone' },
-                    h('span', { className: 'mt-k' }, '写集'),
-                    h('span', { className: 'mt-v mt-mono' }, role.writeZones.join(', ') || '只读（未声明）'),
+                    { className: 'mt-role-foot' },
+                    h('span', { className: 'mt-mono', title: role.hash ?? '' }, role.hash ? String(role.hash).slice(0, 13) + '…' : 'hash 未读到'),
+                    h('span', { className: 'mt-grow' }),
+                    ...definitionActions('role', role.id, { onGlobalAction: (command, payload) => onGlobalAction && onGlobalAction(command, payload) }),
                   ),
-                  role.hash
-                    ? h('div', { className: 'mt-def-zone' }, h('span', { className: 'mt-k' }, 'hash'), h('span', { className: 'mt-v mt-mono' }, String(role.hash).slice(0, 20)))
-                    : null,
                   editingId === role.id
                     ? h(
                         'div',
@@ -3013,45 +3026,45 @@ function Definitions({ snapshot }) {
           ? h('div', { className: 'mt-empty', style: { marginTop: 12 } }, 'roles/ 目录里还没有角色定义。')
           : h(
               'div',
-              { className: 'mt-def-roles' },
-              roles.map((role) =>
-                h(
+              { className: 'mt-role-cards' },
+              roles.map((role) => {
+                const onDuty = (snapshot.members ?? []).filter((member) => member.roleId === role.id && member.status === 'active').length
+                return h(
                   'section',
                   {
                     key: role.id,
-                    className: 'mt-team',
-                    style: { cursor: 'pointer' },
+                    className: 'mt-role-card clickable',
                     onClick: () => setOpenRoleId(role.id),
+                    title: role.purpose || role.id,
                   },
                   h(
                     'div',
-                    { className: 'mt-team-h' },
+                    { className: 'mt-role-card-h' },
                     h('span', { className: 'mt-dot run' }),
                     h('b', null, role.name || role.id),
-                    h('span', { className: 'mt-tag mt-mono' }, role.id),
                     h('span', { className: 'mt-grow' }),
-                    h('span', { className: 'mt-muted-sm', title: role.hash ?? '' }, role.hash ? `hash ${String(role.hash).slice(0, 10)}` : 'hash 未读到'),
-                    h('span', { className: 'mt-muted-sm' }, '查看 ›'),
+                    h('span', { className: 'mt-tag mt-mono' }, role.id),
+                  ),
+                  h('p', { className: 'mt-role-purpose' }, role.purpose || '未声明职责'),
+                  h(
+                    'div',
+                    { className: 'mt-role-chips' },
+                    role.allow.length === 0
+                      ? h('span', { className: 'mt-tag' }, '只读')
+                      : h('span', { className: 'mt-tag mt-mono' }, `工具 ${role.allow.length}`),
+                    h('span', { className: 'mt-tag mt-mono' }, role.writeZones.length === 0 ? '写集 0' : `写集 ${role.writeZones.length}`),
+                    h('span', { className: 'mt-tag' }, onDuty > 0 ? `在岗 ${onDuty}` : '无人在岗'),
+                    h('span', { className: 'mt-tag' }, role.scope || '未声明'),
                   ),
                   h(
                     'div',
-                    { className: 'mt-team-meta' },
-                    h('span', { className: 'mt-k' }, '职责'),
-                    h('span', { className: 'mt-v' }, role.purpose || '未声明'),
-                    h('span', { className: 'mt-k' }, '工具'),
-                    h(
-                      'span',
-                      { className: 'mt-v' },
-                      role.allow.length === 0 ? '未声明 allow' : `allow ${role.allow.join(', ')}`,
-                      role.deny.length > 0 ? ` · deny ${role.deny.join(', ')}` : '',
-                    ),
-                    h('span', { className: 'mt-k' }, '写集'),
-                    h('span', { className: 'mt-v' }, role.writeZones.length === 0 ? '未声明' : role.writeZones.join(' / ')),
-                    h('span', { className: 'mt-k' }, '作用域'),
-                    h('span', { className: 'mt-v' }, role.scope || '未声明'),
+                    { className: 'mt-role-foot' },
+                    h('span', { className: 'mt-mono', title: role.hash ?? '' }, role.hash ? `${String(role.hash).slice(0, 13)}…` : 'hash 未读到'),
+                    h('span', { className: 'mt-grow' }),
+                    h('span', null, '查看 ›'),
                   ),
-                ),
-              ),
+                )
+              }),
             ),
       )
     }
