@@ -468,3 +468,18 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   审计页随后出现 `#31 run.started · human`——批准动作确实是**人**写的。
 - 截图：`docs/caption/approval-page-2026-12-04.png`（确认态）、
   `docs/caption/audit-after-approval-2026-12-04.png`（审计里的 human 记录）。
+
+### 3.13 空项目状态与 myteam_init（2026-12-04）
+
+- **`myteam_init`（第 20 个队长工具，bootstrap）**：没有身份也能调，写 `project.json`
+  （projectId / name / zones），第二次调用返回 `created:false`，**绝不覆盖**。空项目里 zones 给空映射也合法，
+  但聘任会被写集校验拦住——面板的指引里写明了这一点。
+- **空项目状态页**：快照多一段 `project`（`initialized / projectId / name / zones`），由 `/myteam_panel` 现读
+  `project.json`。没初始化时面板整块换成「还没有初始化项目」：原因 + 三步（初始化 / 配 zone / 建队）+
+  可复制的 `myteam_init` 调用 + 「重新读取」；头部计数改成「项目未初始化」，chips 只留「等待初始化」。
+  **不摆出一堆看起来正常的 0。**
+- **顺手修的真 bug**：客户端原来用 `rev`（只覆盖事件）判断"变了没有"，所以 `project.json`、记忆、审计尾巴
+  在**没有新事件**时变了面板也不刷新（空项目状态页就是因为这个一开始没出现）。快照新增 `stamp`
+  （rev + 项目初始化位 + projectId + memory 数量 + 审计尾号），客户端认它。
+- 真机：把 `project.json` 暂时挪走 → 面板显示空项目页；挪回来 → 恢复成正常数据。
+- 截图 `docs/caption/empty-project-2026-12-04.png`；单测：init 三态（已存在 / 非法 zone / 新建）、快照 `project`。

@@ -243,12 +243,41 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
           } catch (cause) {
             auditError = cause instanceof Error ? cause.message : String(cause)
           }
+          // 项目是否已初始化：只读一次 project.json，读不到就是"还没有"——不是错误，
+          // 面板要的是能照着做的指引，而不是一堆看起来正常的 0。
+          let project = null
+          try {
+            const sessionId = invocation?.agent?.id ?? invocation?.agentId ?? null
+            const root = typeof sessionId === 'string' ? await rootOf(sessionId) : null
+            if (!root) {
+              project = { initialized: false, reason: '这个会话没有工作目录，project.json 没有落点' }
+            } else {
+              const definitions = rt.definitionsFor(root)
+              const raw = definitions ? await definitions.read('project.json') : null
+              project = raw
+                ? {
+                    initialized: true,
+                    projectId: raw.projectId ?? null,
+                    name: raw.name ?? null,
+                    zones: Object.keys(raw.zones?.zones ?? {}),
+                  }
+                : { initialized: false, reason: '工作区里还没有 project.json' }
+            }
+          } catch (cause) {
+            const message = cause instanceof Error ? cause.message : String(cause)
+            project = {
+              initialized: false,
+              reason: /ENOENT|no such file/i.test(message) ? '工作区里还没有 project.json' : message,
+            }
+          }
+
           return handlePanelRequest(rt.projection, invocation.rawInput, {
             now: clock.now(),
             roles,
             memory: memoryStore.ok ? memoryStore.value : null,
             audit,
             auditError,
+            project,
           })
         },
       }),

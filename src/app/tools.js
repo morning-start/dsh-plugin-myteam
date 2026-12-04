@@ -26,6 +26,7 @@
  * 不刷新的话，工具会对着 `apply` 那一刻的旧投影做判断——那是"看起来正常"的最坏形态。
  */
 
+import { openProject } from '../domain/project.js'
 import { resolvePrincipal } from '../domain/identity.js'
 import { pendingCommands } from '../domain/drain.js'
 import { COMMAND_KINDS } from '../domain/projection/command.js'
@@ -282,7 +283,8 @@ export function createMemberTools(deps) {
  * 测试会钉住"两边完全一致"，防止有人加了第八个工具却忘了加进清单。
  */
 export const CAPTAIN_TOOL_NAMES = Object.freeze([
-  'myteam_create_team',
+  'myteam_init',
+      'myteam_create_team',
   'myteam_appoint',
   'myteam_task_create',
   'myteam_task_assign',
@@ -409,6 +411,60 @@ export function createCaptainTools(deps) {
   const teamIdParam = { type: 'string', description: 'the team id; omit to let the plugin mint one' }
 
   return [
+    build({
+      name: 'myteam_init',
+      description:
+        'Initialize project.json in this workspace (projectId, name, zone map). Safe to call again: ' +
+        'it reports created=false and never overwrites an existing project.',
+      // 同建队：初始化发生在任何身份存在之前
+      options: { bootstrap: true },
+      parameters: {
+        type: 'object',
+        properties: {
+          projectId: { type: 'string', description: 'kebab-case; defaults to the workspace folder name' },
+          name: { type: 'string', description: 'human name; defaults to projectId' },
+          zones: {
+            type: 'object',
+            additionalProperties: { type: 'array', items: { type: 'string' } },
+            description: 'zone name → glob patterns, e.g. {"app": ["app/**"], "docs": ["docs/**"]}',
+          },
+        },
+        required: [],
+      },
+      async run(args, actor, sessionId) {
+        if (typeof sessionId !== 'string' || sessionId === '') {
+          return failure('NO_BINDING', 'initializing a project needs a session to attribute it to')
+        }
+        const root = await deps.rootOf(sessionId)
+        if (!root) {
+          return failure('PROJECT_NOT_INITIALIZED', 'this session has no working directory, so project.json has no place to live')
+        }
+        const definitions = deps.runtime.definitionsFor(root)
+        if (!definitions) {
+          return failure('PROJECT_NOT_INITIALIZED', `no definition store is available under ${root}`)
+        }
+        const fallbackId = String(root)
+          .split(/[\\/]/)
+          .filter(Boolean)
+          .pop()
+        const projectId = args.projectId ?? String(fallbackId ?? 'myteam').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
+        const opened = await openProject(definitions, {
+          projectId,
+          name: args.name ?? projectId,
+          zones: args.zones ?? {},
+        })
+        if (!opened.ok) return failure(opened.error.code, opened.error.message)
+        return {
+          ok: true,
+          created: opened.value.created,
+          projectId: opened.value.project.projectId,
+          message: opened.value.created
+            ? `项目已初始化：${opened.value.project.projectId}（${Object.keys(opened.value.project.zones.zones).length} 个 zone）`
+            : `项目已存在：${opened.value.project.projectId}（没有覆盖）`,
+        }
+      },
+    }),
+
     build({
       name: 'myteam_create_team',
       description: 'Create a team. You become its captain, and the team starts with no members.',

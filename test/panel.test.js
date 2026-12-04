@@ -181,3 +181,12 @@ test('the snapshot carries the audit tail, and a read failure is a failure not a
   assert.equal(failed.audit, null)
   assert.match(failed.auditError, /store is down/)
 })
+
+test('the snapshot says whether the project is initialized', () => {
+  const missing = buildPanelSnapshot(projectOf([]), { project: { initialized: false, reason: 'no project.json' } })
+  assert.equal(missing.project.initialized, false)
+  assert.match(missing.project.reason, /project\.json/)
+
+  const ready = buildPanelSnapshot(projectOf([]), { project: { initialized: true, projectId: 'demo', name: '演示' } })
+  assert.equal(ready.project.projectId, 'demo')
+})

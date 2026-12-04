@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, renameSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -400,7 +400,7 @@ test('every captain tool states its required parameters, so the model cannot cal
     const tools = createCaptainTools({ runtime: s.rt, teams: s.teams, tasks: s.tasks, seqOf: async () => 0, rootOf: async () => s.root })
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      ['myteam_create_team', 'myteam_appoint', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
+      ['myteam_init', 'myteam_create_team', 'myteam_appoint', 'myteam_task_create', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
     )
     for (const tool of tools) {
       assert.equal(tool.parameters.type, 'object')
@@ -485,6 +485,35 @@ test('a memory store that cannot be listed never blocks the assignment', async (
     const assign = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
     assert.equal(assign.ok, true, JSON.stringify(assign))
     assert.equal(assign.delivered, true)
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('myteam_init reports the existing project instead of overwriting it', async () => {
+  const s = await setup()
+  try {
+    const again = await s.captainTools.myteam_init.execute({}, captainExec)
+    assert.equal(again.ok, true, JSON.stringify(again))
+    assert.equal(again.created, false)
+    assert.equal(again.projectId, 'demo')
+
+    // 已有项目时 zones 不参与校验（init 从不覆盖）——把文件挪走才测得到"新建"那条路
+    const projectFile = join(s.root, 'project.json')
+    assert.equal(existsSync(projectFile), true)
+    renameSync(projectFile, `${projectFile}.bak`)
+
+    const bad = await s.captainTools.myteam_init.execute({ projectId: 'demo2', zones: { app: [] } }, captainExec)
+    assert.equal(bad.ok, false, JSON.stringify(bad))
+    assert.equal(bad.code, 'INVALID_PAYLOAD')
+
+    const fresh = await s.captainTools.myteam_init.execute(
+      { projectId: 'demo2', name: '新项目', zones: { app: ['app/**'] } },
+      captainExec,
+    )
+    assert.equal(fresh.ok, true, JSON.stringify(fresh))
+    assert.equal(fresh.created, true)
+    assert.equal(fresh.projectId, 'demo2')
   } finally {
     s.cleanup()
   }

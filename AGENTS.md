@@ -150,7 +150,7 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 
 进行中：**批 8 收尾**（面板六页已按设计稿对齐：概览 / 任务 / 团队 / 运行 / 知识 / 记忆；任务详情页已接，看板卡片可点。设计稿里的表单页、弹层、审批页、名册树等还没做）。历史里程碑 tag：b1–b8、m1-approval、m2-preset、m3-member-delivery、m4-memory、m5-panel-visual。**v0.1.0 等剩余设计屏、暂停、Effect 都做完再打**（版本号 0.1.0）。
 
-已完成：主体解析 `resolvePrincipal`、**十八个工具**（三个成员 + 十五个队长，沙盒里确认过工具注册形状）、
+已完成：主体解析 `resolvePrincipal`、**24 个工具**（4 个成员 + 20 个队长，沙盒里确认过工具注册形状）、
 面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；
 **U-7 修法**（`src/app/member-setup.js`：用 `deny` 在成员作用域里去掉队长工具）、
 **U-14 落点**（`subagents.interrupt` + `{ kind: 'user' }`）、
@@ -237,6 +237,11 @@ Effect 同 key + 同 payload hash = 重复（返第一份回执），同 key 不
 **完成时顺手记经验**（2026-12-04）：`myteam_complete` 的可选参数 `lesson` 会在完成后写进团队 bank
 （`source` = 这条任务）。先完成、再写经验，**写失败不影响完成**；没有 bank 会自动开一个。
 真机：`任务已完成；经验已记入 bank-smoke`（entry 的 source 是 `task-4-8ec07cff`）。
+
+**空项目与初始化**（2026-12-04）：`myteam_init`（第 20 个队长工具，bootstrap）写 `project.json`，
+第二次调用只报 created:false、不覆盖。面板快照带 `project` 段；没初始化时整块换成指引页（原因 + 三步 +
+可复制的调用 + 重新读取），头部计数改成「项目未初始化」。顺带修了轮询的判据：以前只比 `rev`（仅事件），
+`project.json` / 记忆 / 审计尾巴变化时不会刷新；现在比 `stamp`。
 
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；

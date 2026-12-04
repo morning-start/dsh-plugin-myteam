@@ -249,6 +249,16 @@ export function buildPanelSnapshot(projection, options = {}) {
   return {
     // 轮询用它判断"变了没有"（D31）
     rev: [...projection.entities.values()].reduce((sum, record) => sum + (record.revision ?? 0), 0),
+    // rev 只覆盖事件；项目文件、记忆、审计尾巴都可能在没有新事件时变化，
+    // 所以再给一个**便宜的指纹**，客户端认它决定要不要重渲染。
+    stamp: [
+      [...projection.entities.values()].reduce((sum, record) => sum + (record.revision ?? 0), 0),
+      options.project?.initialized === true ? 1 : 0,
+      options.project?.projectId ?? '',
+      (options.memory?.banks ?? []).length,
+      (options.memory?.entries ?? []).length,
+      options.audit?.[options.audit.length - 1]?.seq ?? 0,
+    ].join('|'),
     degraded: unavailable.length > 0,
     unavailable,
     teams,
@@ -260,6 +270,7 @@ export function buildPanelSnapshot(projection, options = {}) {
     // 审计页：事件尾巴由适配器读好传进来（domain 不碰 IO），读失败时给 error 而不是空表。
     audit: options.audit ?? null,
     auditError: options.auditError ?? null,
+    project: options.project ?? null,
     totals: {
       teams: teams.length,
       members: members.length,

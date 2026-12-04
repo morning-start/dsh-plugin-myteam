@@ -131,6 +131,10 @@ window.__ModuleLoader__.load({
 .mt-tr.d2{padding-left:44px}
 .mt-tr.d2:before{content:'';position:absolute;margin-left:-12px;width:8px;height:8px;border-left:1px solid var(--dsh-line,#e5e7eb);border-bottom:1px solid var(--dsh-line,#e5e7eb)}
 .mt-tr-meta{font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt-steps{margin:12px 0 0 18px;padding:0;display:grid;gap:6px;font-size:13px;line-height:1.6;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
+.mt-steps b{color:var(--dsw-alias-label-primary,var(--dsh-fg,#1f2328))}
+.mt-pre{margin:12px 0 0;padding:10px 12px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:8px;background:var(--dsw-alias-bg-layer-2,transparent);overflow:auto;font-family:var(--dsh-font-code,ui-monospace,monospace);font-size:12px}
+.mt-steps code{font-family:var(--dsh-font-code,ui-monospace,monospace);font-size:12px}
 .mt-team{border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:12px;padding:14px;margin-top:12px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
 .mt-team-h{display:flex;align-items:center;gap:8px;font-size:14px}
 .mt-team-n{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font-variant-numeric:tabular-nums}
@@ -269,8 +273,14 @@ window.__ModuleLoader__.load({
           }
           const parsed = JSON.parse(result.text ?? '{}')
           setState((previous) => {
-            // `rev` 没变就不重渲染：轮询的意义就在这里（D31）
-            if (previous.snapshot && previous.snapshot.rev === parsed.rev) return previous
+            // `stamp` 没变就不重渲染（它比 rev 多盖了项目文件 / 记忆 / 审计尾巴）；
+            // 老服务端没有 stamp 时退回 rev，行为与以前一致。
+            const same = previous.snapshot
+              ? previous.snapshot.stamp
+                ? previous.snapshot.stamp === parsed.stamp
+                : previous.snapshot.rev === parsed.rev
+              : false
+            if (same) return previous
             return { status: 'ready', snapshot: parsed, error: null }
           })
         } catch (cause) {
@@ -1113,7 +1123,43 @@ function Team({ snapshot, onOpen }) {
      * 数据不在投影里：`/myteam_panel` 的快照带 `memory` 段（现读存储）。读不到时写字，
      * 不显示成"没有记忆"——那正是这套设计反复避免的假象。
      */
-    function Approval({ snapshot, confirmingId, busy, error, onAsk, onApprove, onCancel, onOpenRun }) {
+    function EmptyProject({ project, onRefresh }) {
+      return h(
+        'div',
+        { style: { maxWidth: 640, margin: '36px auto' } },
+        h('h2', { className: 'mt-h2' }, '还没有初始化项目'),
+        h(
+          'p',
+          { className: 'mt-muted-sm', style: { marginTop: 8, lineHeight: 1.7 } },
+          'myteam 在会话所在工作区里维护一个项目：事件日志、角色与团队定义、记忆与回执。初始化只写一个 project.json，在那之前不写任何业务文件。',
+        ),
+        h('p', { className: 'mt-muted-sm', style: { marginTop: 6 } }, `原因：${project.reason ?? '没有 project.json'}`),
+        h(
+          'ol',
+          { className: 'mt-steps' },
+          h('li', null, h('b', null, '初始化'), '：让队长在会话里调用 ', h('code', null, 'myteam_init'), '（可带 projectId / name / zones）。'),
+          h('li', null, h('b', null, '配 zone'), '：zones 决定角色能改哪些文件；不配就是空映射，聘任会被写集校验拦住。'),
+          h('li', null, h('b', null, '建队'), '：', h('code', null, 'myteam_create_team'), ' → 聘成员 → 派活。'),
+        ),
+        h(
+          'pre',
+          { className: 'mt-pre' },
+          'myteam_init {"projectId":"my-app","name":"我的项目","zones":{"app":["app/**"],"docs":["docs/**"]}}',
+        ),
+        h(
+          'div',
+          { className: 'mt-actions', style: { marginTop: 12 } },
+          h('button', { type: 'button', className: 'mt-btn primary', onClick: onRefresh }, '重新读取'),
+        ),
+        h(
+          'p',
+          { className: 'mt-muted-sm', style: { marginTop: 10 } },
+          '面板不能替你调工具：工具只对模型开放。所以这一步必须在会话里说一句。',
+        ),
+      )
+    }
+
+function Approval({ snapshot, confirmingId, busy, error, onAsk, onApprove, onCancel, onOpenRun }) {
       const planned = (snapshot.runs ?? []).filter((run) => run.status === 'planned')
       const proposed = (snapshot.knowledge ?? []).filter((entry) => entry.status === 'proposed')
       const pending = (snapshot.commands ?? []).filter((command) => command.view === 'pending')
@@ -1569,6 +1615,9 @@ function MemberDetail({ member, teamName, onBack }) {
         if (status === 'needs-session' || status === 'error') {
           return h('div', { className: 'mt-err' }, error)
         }
+        if (snapshot?.project && snapshot.project.initialized === false) {
+          return h(EmptyProject, { project: snapshot.project, onRefresh: refresh })
+        }
         if (view === 'approval') {
           return h(Approval, {
             snapshot,
@@ -1664,7 +1713,15 @@ function MemberDetail({ member, teamName, onBack }) {
               'div',
               null,
               h('h2', null, '团队视图', h('span', { className: 'mt-scope' }, '· 当前项目')),
-              h(
+              snapshot?.project?.initialized === false
+                ? h(
+                    'p',
+                    { className: 'mt-sub' },
+                    h('span', null, '项目未初始化'),
+                    h('i'),
+                    h('span', null, '让队长调用 myteam_init 之后这里才会有数据'),
+                  )
+                : h(
                 'p',
                 { className: 'mt-sub' },
                 h('span', null, `${counts?.teams ?? '—'} 个团队`),
@@ -1693,10 +1750,16 @@ function MemberDetail({ member, teamName, onBack }) {
           h(
             'div',
             { className: 'mt-bar' },
-            h('span', { className: 'mt-chip' }, `rev ${snapshot?.rev ?? '—'}`),
-            h('span', { className: 'mt-chip' }, `${counts?.commandsPending ?? 0} 个工作单待处理`),
-            h('span', { className: 'mt-chip' }, `${counts?.membersActive ?? 0} 人可接活`),
-            snapshot?.degraded ? h('span', { className: 'mt-chip' }, `${counts?.unavailable ?? 0} 个实体异常`) : null,
+            snapshot?.project?.initialized === false
+              ? h('span', { className: 'mt-chip' }, '等待初始化')
+              : [
+                  h('span', { key: 'rev', className: 'mt-chip' }, `rev ${snapshot?.rev ?? '—'}`),
+                  h('span', { key: 'cmd', className: 'mt-chip' }, `${counts?.commandsPending ?? 0} 个工作单待处理`),
+                  h('span', { key: 'active', className: 'mt-chip' }, `${counts?.membersActive ?? 0} 人可接活`),
+                  snapshot?.degraded
+                    ? h('span', { key: 'bad', className: 'mt-chip' }, `${counts?.unavailable ?? 0} 个实体异常`)
+                    : null,
+                ],
           ),
           h('div', { className: 'mt-body' }, body),
         ),
