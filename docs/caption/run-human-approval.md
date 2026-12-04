@@ -893,3 +893,23 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - **`g-overview` 删除**（用户决定）：它要的"跨项目总览"在只有当前会话根的前提下只能画假图；
   当前项目与全局库两处视图已经覆盖它想回答的问题。盘点表 39 → 38 屏有效，**38 已实现 / 0 可做未做 / 0 缺契约**。
 - 截图 `docs/caption/scope-project-2026-12-04.png`、`docs/caption/scope-global-2026-12-04.png`。
+
+### 3.46 全局 / 项目彻底分成两个视图（2026-12-04）
+
+- 用户要求：**全局屏幕 = 左侧栏「MyTeam」；项目级 = 会话里「轨迹」旁边的一个「团队视图」页签**；
+  项目视图只对**用 MyTeam 预设启动的会话**开放，其它会话不给看（也不自动初始化项目）。
+- 落实：
+  - 左侧栏 `myteam` 面板 → `scope: global`（全局角色 / 蓝图 / 工作流，显示 `<DSH_HOME>/myteam/global`）；
+  - `conversation.view` 槽位注册页签 `团队视图`（order 20，排在 对话/轨迹 之后）→ 项目面板；
+  - 去掉会话顶栏的「团队」「全局库」两个按钮（混视图的根源）；
+  - `main` 槽位注册两个 key：`myteam`（全局）与 `myteam-project`（项目页签用）。
+- 预设门禁：Host 从 **`session.header.agentPreset`**（真机确认的字段）读出预设，快照带 `session.preset / isMyTeam`；
+  不是 `myteam` 的会话，项目页签显示「团队视图不可用（预设：standard）」并且**一个字节都不读、不初始化**。
+- 自动初始化：预设是 myteam 且工作区没有 `project.json` 时，面板第一屏读数据时用 `openProject` 建一份（zones 空）。
+  **没验到**：沙盒里现有会话的 `agentPreset` 全是 `standard`（面板里的演示数据其实来自这些会话），
+  没有 myteam 预设的会话可点，所以"正例（myteam 能看）"与"自动初始化真的落了文件"这两条**未在真机确认**。
+- 真机确认的两条：
+  1. 左侧栏「MyTeam」→ 全局面板（角色 1 / 蓝图 0 / 工作流 1，路径是 `…/home/myteam/global`）；
+  2. `standard` 会话 → 「团队视图」页签 → 「团队视图不可用（预设：standard）…不读当前项目，也不会自动初始化项目」。
+- 顺带发现并修掉：`useSession` 是**带 selector 的 hook**（`useSession(selector)`），直接调用会 `selector is not a function` 并让整个槽位崩；
+  面板绑会话 id 的顺序改成：页签给的 `sessionId` → 模块缓存 → `useSessions` 里的第一项。

@@ -370,6 +370,11 @@ fixture 只在 `tmp/sandboxes/dev`，不进仓库。
 全局页显示 `全局库` + `<DSH_HOME>/myteam/global`（快照新增 `project.root`）。
 用户决定删掉 `g-overview`：跨项目总览只能画假图，两处已有视图已覆盖。**设计稿 38/38 收口**。
 
+**全局 / 项目两个视图分开**（2026-12-04）：左侧栏「MyTeam」= 全局库；会话「轨迹」旁的「团队视图」页签 = 项目级，
+且只对 `session.header.agentPreset === 'myteam'` 的会话开放（其它会话明确"不可用"，不读也不初始化）。
+去掉了顶栏两个按钮。坑：`useSession` 必须传 selector；面板绑会话 id 的兜底顺序是 页签 sessionId → 模块缓存 → 会话列表首项。
+**未验**：沙盒现有会话全是 standard，没有 myteam 会话可验正例与自动初始化。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

@@ -287,6 +287,21 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
    * （真机里是 `…\.dsh\profiles\desktop`），不是任何人的工作区。
    * 正确的读法是拿活会话对象问 `get(session)`。
    */
+  /**
+   * 会话是用哪个 agent preset 启动的。项目级视图只对 MyTeam 预设开放：
+   * 不是 MyTeam 的会话不读项目、也不自动初始化（"不给看"）。
+   */
+  const presetOf = async (sessionId) => {
+    try {
+      const live = ctx.sessions?.get?.(sessionId)
+      if (!live) return null
+      // 真机确认：会话头在 `live.header.agentPreset`（值是预设 id，例如 'myteam' / 'standard'）
+      return live.header?.agentPreset ?? live.agentPreset ?? live.preset ?? null
+    } catch {
+      return null
+    }
+  }
+
   const rootOf = async (sessionId) => {
     try {
       const live = ctx.sessions?.get?.(sessionId)
@@ -416,15 +431,40 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
           // 项目是否已初始化：只读一次 project.json，读不到就是"还没有"——不是错误，
           // 面板要的是能照着做的指引，而不是一堆看起来正常的 0。
           let project = null
+          let preset = null
+          let isMyTeamSession = false
+          let sessionId = null
           try {
-            const sessionId = invocation?.agent?.id ?? invocation?.agentId ?? null
+            sessionId = invocation?.agent?.id ?? invocation?.agentId ?? null
+            preset = typeof sessionId === 'string' ? await presetOf(sessionId) : null
+            isMyTeamSession = preset === 'myteam'
             const root = typeof sessionId === 'string' ? await rootOf(sessionId) : null
             if (!root) {
               project = { initialized: false, reason: '这个会话没有工作目录，project.json 没有落点' }
             } else {
               const definitions = rt.definitionsFor(root)
               const raw = definitions ? await definitions.read('project.json') : null
-              project = raw
+              if (!raw && isMyTeamSession) {
+                // "只有用 MyTeam 启动的会话才自动初始化项目"：别人的会话一个字节都不写
+                const fallbackId = String(root).split(/[\\/]/).filter(Boolean).pop()
+                const projectId = String(fallbackId ?? 'myteam').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
+                const opened = await openProject(definitions, { projectId, name: projectId, zones: {} })
+                if (opened.ok) {
+                  const reread = await definitions.read('project.json')
+                  project = {
+                    initialized: true,
+                    root,
+                    projectId: reread?.projectId ?? projectId,
+                    name: reread?.name ?? projectId,
+                    zones: reread?.zones ?? null,
+                    schemaVersion: reread?.schemaVersion ?? null,
+                    autoInitialized: opened.value.created,
+                  }
+                } else {
+                  project = { initialized: false, root, reason: `自动初始化失败：${opened.error?.message ?? 'unknown error'}` }
+                }
+              } else {
+                project = raw
                 ? {
                     initialized: true,
                     root,
@@ -434,6 +474,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
                     schemaVersion: raw.schemaVersion ?? null,
                   }
                 : { initialized: false, root, reason: '工作区里还没有 project.json' }
+              }
             }
           } catch (cause) {
             const message = cause instanceof Error ? cause.message : String(cause)
@@ -448,6 +489,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
             roles,
             memory: memoryStore.ok ? memoryStore.value : null,
             effects: effectReceipts.ok ? effectReceipts.value : null,
+            session: { preset, isMyTeam: isMyTeamSession },
             globalRoles,
             globalRoot,
             globalError,

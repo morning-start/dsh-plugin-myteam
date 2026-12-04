@@ -387,6 +387,7 @@ export function buildPanelSnapshot(projection, options = {}) {
     audit: options.audit ?? null,
     auditError: options.auditError ?? null,
     project: options.project ?? null,
+    session: options.session ?? null,
     // 定义页：角色清单（id / 人设 / 工具面 / 写集 / 内容 hash）。
     // 和成员卡同一个来源——读不到就是空数组，面板写"没有读到定义"，不编。
     roles: roles

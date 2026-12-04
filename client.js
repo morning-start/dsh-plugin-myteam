@@ -32,7 +32,10 @@ window.__ModuleLoader__.load({
     const { useCallback, useEffect, useState } = React
 
     let clientCtx = null
+    /** 左侧栏「MyTeam」= **全局**视图（全局角色 / 蓝图 / 工作流） */
     const PANEL_ID = 'myteam'
+    /** 会话页签「团队视图」= **项目级**视图（只在这个会话是 MyTeam 预设时可用） */
+    const PANEL_PROJECT_ID = 'myteam-project'
     const POLL_MS = 5000
     const STYLE_ID = 'myteam-panel-style'
 
@@ -48,7 +51,6 @@ window.__ModuleLoader__.load({
       { id: 'knowledge', label: '知识', icon: 'M5 4h10l4 4v12H5zM15 4v4h4M8 12h8M8 16h6' },
       { id: 'memory', label: '记忆', icon: 'M12 3a7 7 0 0 0-7 7c0 3 2 5 4 6v3h6v-3c2-1 4-3 4-6a7 7 0 0 0-7-7z' },
       { id: 'defs', label: '定义', icon: 'M4 5h16M4 12h10M4 19h7' },
-      { id: 'global', label: '全局', icon: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18' },
       { id: 'settings', label: '设置', icon: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM4 12h2M18 12h2M12 4v2M12 18v2' },
       { id: 'audit', label: '审计', icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2' },
     ]
@@ -3341,7 +3343,7 @@ function MemberDetail({ member, teamName, onBack }) {
 
     // ---- 面板本体 -------------------------------------------------------------
 
-    function MyTeamPanel() {
+    function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null } = {}) {
       // 槽位 props 里的 `useXxx` 是绑定好的 hook，**不能复制/展开**（会崩）；ctx 走模块级变量。
       const ctx = clientCtx
       const [view, setView] = useState('overview')
@@ -3367,7 +3369,14 @@ function MemberDetail({ member, teamName, onBack }) {
       const [blueprintMessage, setBlueprintMessage] = useState(null)
       const [workflowMessage, setWorkflowMessage] = useState(null)
       const [approveError, setApproveError] = useState(null)
-      const { status, snapshot, error, refresh } = useSnapshot(ctx, activeSessionId)
+      // 会话从哪来：页签给了 sessionId 就用它；左侧栏面板没有 sessionId，回落到模块缓存，
+      // 再不行取会话列表的第一项（最近活跃的那个）。
+      const sessionIds = typeof sessionsHook === 'function' ? sessionsHook((value) => value?.ids ?? null) : null
+      const fallbackSessionId = Array.isArray(sessionIds) && sessionIds.length > 0 ? sessionIds[0] : null
+      const sessionOfPanel =
+        typeof sessionId === 'string' && sessionId !== '' ? sessionId : activeSessionId ?? fallbackSessionId
+      if (typeof sessionId === 'string' && sessionId !== '') activeSessionId = sessionId
+      const { status, snapshot, error, refresh } = useSnapshot(ctx, sessionOfPanel)
 
       const approveRun = useCallback(
         async (runId) => {
@@ -3709,6 +3718,68 @@ function MemberDetail({ member, teamName, onBack }) {
         return h(Overview, { snapshot, go })
       })()
 
+      const presetInfo = snapshot?.session ?? null
+      if (scope === 'project' && presetInfo && presetInfo.isMyTeam !== true) {
+        return h(
+          'div',
+          { className: 'mt-root' },
+          h(
+            'div',
+            { className: 'mt-pane', style: { padding: '18px 20px' } },
+            h('h2', null, '团队视图不可用'),
+            h(
+              'p',
+              { className: 'mt-muted-sm', style: { lineHeight: 1.9 } },
+              '这个会话不是用「MyTeam 团队」预设启动的（预设：',
+              h('span', { className: 'mt-mono' }, presetInfo.preset ?? '未知'),
+              '），所以这里不读当前项目，也不会自动初始化项目。',
+              h('br'),
+              '全局库仍然可以看：左侧栏「MyTeam」。',
+            ),
+          ),
+        )
+      }
+      if (scope === 'global') {
+        return h(
+          'div',
+          { className: 'mt-root' },
+          h(
+            'div',
+            { className: 'mt-pane', style: { padding: '18px 20px' } },
+            h(
+              'header',
+              { className: 'mt-hd' },
+              h(
+                'div',
+                null,
+                h('h2', null, '全局库', h('span', { className: 'mt-scope' }, '· 与当前项目分开')),
+                h('p', { className: 'mt-sub' }, h('span', null, '全局角色 / 蓝图 / 工作流；改这里的定义不会改任何项目，项目里的副本要再发布一次才更新')),
+              ),
+              h(
+                'div',
+                { className: 'mt-hd-r' },
+                h('button', { type: 'button', className: 'mt-btn', onClick: () => refresh() }, '刷新'),
+              ),
+            ),
+            snapshot
+              ? h(GlobalLibrary, {
+                  snapshot,
+                  onUpdate: runGlobalUpdate,
+                  message: globalMessage,
+                  busy: globalBusy,
+                  onSaveBlueprint: (id, payload) => runDefinitionSave('/myteam_blueprint_save', payload, setBlueprintMessage),
+                  onSaveWorkflow: (id, payload) => runDefinitionSave('/myteam_workflow_save', payload, setWorkflowMessage),
+                  blueprintMessage,
+                  workflowMessage,
+                  definitionBusy,
+                  onGlobalAction: runGlobalAction,
+                  actionMessage: globalActionMessage,
+                })
+              : h('div', { className: 'mt-card' }, error ? `读不到全局库：${error}` : '正在读取全局库…'),
+          ),
+        )
+      }
+
       return h(
         'div',
         { className: 'mt-root' },
@@ -3794,65 +3865,13 @@ function MemberDetail({ member, teamName, onBack }) {
       )
     }
 
-    /**
-     * 会话顶栏的「团队」按钮。
-     *
-     * 它存在的唯一理由：**它是唯一确定能拿到会话 id 的地方**（`props.sessionId`）。
-     * 点它 → 记住会话 → 打开面板。面板随后用这个会话向 Host 要数据。
-     */
-    function SessionTeamButton(props) {
-      const sessionId = typeof props.sessionId === 'string' ? props.sessionId : props.session?.id ?? null
-      const click = () => {
-        if (typeof sessionId === 'string') activeSessionId = sessionId
-        try {
-          clientCtx?.layout?.selectPanel?.(PANEL_ID)
-        } catch {
-          /* selectPanel 对未注册 key 会抛；注册过就不会走到这里 */
-        }
-      }
-      return h(
-        'button',
-        {
-          type: 'button',
-          onClick: click,
-          title: '团队视图',
-          'aria-label': '团队视图',
-          style: {
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 6,
-            height: 28,
-            padding: '0 10px',
-            font: 'inherit',
-            fontSize: 13,
-            color: 'inherit',
-            background: 'transparent',
-            border: '1px solid var(--dsw-alias-line-secondary, #e5e7eb)',
-            borderRadius: 6,
-            cursor: 'pointer',
-          },
-        },
-        h(
-          'svg',
-          {
-            viewBox: '0 0 24 24',
-            width: 15,
-            height: 15,
-            fill: 'none',
-            stroke: 'currentColor',
-            strokeWidth: 1.75,
-            strokeLinecap: 'round',
-            strokeLinejoin: 'round',
-            'aria-hidden': true,
-          },
-          h('circle', { cx: 9, cy: 8, r: 3 }),
-          h('path', { d: 'M3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5M17 14a6 6 0 0 1 4 6' }),
-        ),
-        h('span', null, '团队'),
-      )
+        /** 左侧栏入口的图标 */
+    /** 会话页签「团队视图」：项目级视图。只有 MyTeam 预设的会话才读项目数据。 */
+    function MyTeamProjectView(props) {
+      const sessionId = typeof props.sessionId === 'string' ? props.sessionId : null
+      return h(MyTeamPanel, { scope: 'project', sessionId })
     }
 
-    /** 左侧栏入口的图标 */
     function MyTeamIcon() {
       return h(
         'svg',
@@ -3881,19 +3900,25 @@ function MemberDetail({ member, teamName, onBack }) {
         clientCtx = ctx
         ensureStyle()
 
-        // 中央面板：key 就是左侧栏那一项的 id（keyed 槽位只认 `key`）
+        // 中央面板（keyed）：左侧栏「MyTeam」→ 全局视图
         ctx.slots.inject('main', () =>
-          ctx.slots.register({ name: 'main', key: PANEL_ID }, (props) => h(MyTeamPanel, props)),
+          ctx.slots.register({ name: 'main', key: PANEL_ID }, (props) =>
+            h(MyTeamPanel, { scope: 'global', sessionId: props.sessionId ?? null, sessionsHook: props.useSessions }),
+          ),
+        )
+        // 项目视图：会话页签「团队视图」（不需要左侧栏入口）
+        ctx.slots.inject('main', () =>
+          ctx.slots.register({ name: 'main', key: PANEL_PROJECT_ID }, (props) => h(MyTeamProjectView, props)),
         )
         // 左侧栏入口
         ctx.slots.inject('sidebar.panellist', () =>
           ctx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 20, label: 'MyTeam' }, MyTeamIcon),
         )
-        // 会话顶栏的「团队」按钮：拿会话 id 的唯一确定入口
-        ctx.slots.inject('conversation.session.header.actions', () =>
+        // 会话页签：放在「对话 / 轨迹」后面（项目级视图的唯一入口）
+        ctx.slots.inject('conversation.view', () =>
           ctx.slots.register(
-            { name: 'conversation.session.header.actions', id: 'myteam-open', order: 30, label: '团队' },
-            SessionTeamButton,
+            { name: 'conversation.view', id: 'myteam-project', order: 20, label: '团队视图' },
+            (props) => h(MyTeamProjectView, props),
           ),
         )
       },
