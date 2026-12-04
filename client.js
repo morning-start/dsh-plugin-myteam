@@ -751,13 +751,41 @@ function Runs({ snapshot, onOpen }) {
         .map(([status, label]) => [status, label, entries.filter((entry) => entry.status === status)])
         .filter(([, , list]) => list.length > 0)
 
+      const proposed = entries.filter((entry) => entry.status === 'proposed').length
+      const adopted = entries.filter((entry) => entry.status === 'adopted').length
+
       return h(
         'div',
         null,
         h(Unavailable, { snapshot }),
         entries.length === 0
           ? h('div', { className: 'mt-empty' }, '还没有知识。成员或队长可以用 myteam_knowledge_propose 提案。')
-          : shown.map(([status, label, list]) =>
+          : h(
+              'div',
+              null,
+              h(
+                'p',
+                { className: 'mt-mem-sub' },
+                h('span', null, `${entries.length} 条知识`),
+                h('i', { className: 'mt-sep' }),
+                h('span', null, `${proposed} 条待采纳`),
+                h('i', { className: 'mt-sep' }),
+                h('span', null, `${adopted} 条已采纳`),
+              ),
+              proposed > 0
+                ? h(
+                    'div',
+                    { className: 'mt-banner plan' },
+                    h('span', { className: 'mt-banner-ic' }, '!'),
+                    h(
+                      'div',
+                      null,
+                      h('b', null, `${proposed} 条知识提案待确认`),
+                      h('span', null, '采纳后才进入已采纳条目；采纳需要至少一条证据。'),
+                    ),
+                  )
+                : null,
+              shown.map(([status, label, list]) =>
               h(
                 'div',
                 { key: status },
@@ -775,6 +803,7 @@ function Runs({ snapshot, onOpen }) {
                 ),
               ),
             ),
+          ),
       )
     }
 
