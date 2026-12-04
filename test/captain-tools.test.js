@@ -103,8 +103,33 @@ async function setup() {
       return { ok: true, value: { id: spec.bankId } }
     },
   }
+  // 效果回执替身：语义与 adapters/effect-receipts.js 一致（同 key 同 hash = duplicate，不同 hash = 冲突）
+  const effectTable = new Map()
+  const effects = {
+    async request({ requestKey, payloadHash }) {
+      const existing = effectTable.get(requestKey)
+      if (existing) {
+        if (existing.payloadHash === payloadHash) return { ok: true, value: { kind: 'duplicate', receipt: existing } }
+        return { ok: false, error: { code: 'EFFECT_CONFLICT', message: 'requestKey was already used with a different payload' } }
+      }
+      const receipt = { requestKey, payloadHash, status: 'requested', result: null }
+      effectTable.set(requestKey, receipt)
+      return { ok: true, value: { kind: 'new', receipt } }
+    },
+    async transition({ requestKey, to, result }) {
+      const existing = effectTable.get(requestKey)
+      if (!existing) return { ok: false, error: { code: 'NOT_FOUND', message: 'no receipt' } }
+      const allowed = { requested: ['accepted', 'failed'], accepted: ['completed', 'failed'], completed: [], failed: [] }
+      if (!(allowed[existing.status] ?? []).includes(to)) {
+        return { ok: false, error: { code: 'INVALID_PAYLOAD', message: `illegal edge ${existing.status} -> ${to}` } }
+      }
+      existing.status = to
+      existing.result = result ?? null
+      return { ok: true, value: existing }
+    },
+  }
   const captainTools = Object.fromEntries(
-    createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf: async () => root, agents, ids, memory }).map((tool) => [tool.name, tool]),
+    createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf: async () => root, agents, ids, memory, effects }).map((tool) => [tool.name, tool]),
   )
   const memberTools = Object.fromEntries(createMemberTools({ runtime: rt, member, knowledge, memory, ids }).map((tool) => [tool.name, tool]))
 
@@ -400,7 +425,7 @@ test('every captain tool states its required parameters, so the model cannot cal
     const tools = createCaptainTools({ runtime: s.rt, teams: s.teams, tasks: s.tasks, seqOf: async () => 0, rootOf: async () => s.root })
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      ['myteam_init', 'myteam_create_team', 'myteam_appoint', 'myteam_pause', 'myteam_resume', 'myteam_release', 'myteam_archive', 'myteam_task_create', 'myteam_task_cancel', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
+      ['myteam_init', 'myteam_create_team', 'myteam_appoint', 'myteam_pause', 'myteam_resume', 'myteam_release', 'myteam_archive', 'myteam_task_create', 'myteam_task_cancel', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_effect_request', 'myteam_effect_settle', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
     )
     for (const tool of tools) {
       assert.equal(tool.parameters.type, 'object')
@@ -617,6 +642,56 @@ test('a task with a live attempt cannot be cancelled out from under the member',
     assert.equal(refused.code, 'INVALID_TRANSITION')
     assert.match(refused.message, /live attempt/)
     assert.equal(typeof appointed.sessionId, 'string')
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('an effect claim is idempotent by key and hash, and settles once', async () => {
+  const s = await setup()
+  try {
+    // 副作用请求要主体：先建队，让这个会话成为队长
+    await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    const first = await s.captainTools.myteam_effect_request.execute(
+      { requestKey: 'deploy-1', payload: { target: 'staging' } },
+      captainExec,
+    )
+    assert.equal(first.ok, true, JSON.stringify(first))
+    assert.equal(first.duplicate, false)
+    assert.equal(first.receipt.status, 'requested')
+
+    const again = await s.captainTools.myteam_effect_request.execute(
+      { requestKey: 'deploy-1', payload: { target: 'staging' } },
+      captainExec,
+    )
+    assert.equal(again.ok, true, JSON.stringify(again))
+    assert.equal(again.duplicate, true, 'same key and hash must not replay')
+
+    const conflict = await s.captainTools.myteam_effect_request.execute(
+      { requestKey: 'deploy-1', payload: { target: 'production' } },
+      captainExec,
+    )
+    assert.equal(conflict.ok, false)
+    assert.equal(conflict.code, 'EFFECT_CONFLICT')
+
+    // requested -> accepted -> completed（终态），不能跳步
+    const accepted = await s.captainTools.myteam_effect_settle.execute(
+      { requestKey: 'deploy-1', status: 'accepted' },
+      captainExec,
+    )
+    assert.equal(accepted.ok, true, JSON.stringify(accepted))
+
+    const settled = await s.captainTools.myteam_effect_settle.execute(
+      { requestKey: 'deploy-1', status: 'completed', result: { ok: true } },
+      captainExec,
+    )
+    assert.equal(settled.ok, true, JSON.stringify(settled))
+
+    const twice = await s.captainTools.myteam_effect_settle.execute(
+      { requestKey: 'deploy-1', status: 'failed' },
+      captainExec,
+    )
+    assert.equal(twice.ok, false, 'completed is terminal')
   } finally {
     s.cleanup()
   }

@@ -564,3 +564,18 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   `INVALID_TRANSITION — is done; only a non-done task can be cancelled`；面板「已取消」列出现该卡。
 - 单测：取消非终态成功、重复取消被拒、有活 Attempt 时被拒、下游仍可被独立取消。
 - 截图 `docs/caption/task-cancelled-2026-12-04.png`。
+
+### 3.21 Effect 工具（2026-12-04）
+
+- `myteam_effect_request`（第 26 个队长工具）：先登记「要做这个外部动作」，返回 `new` 或 `duplicate`；
+  同 key 不同 payload → `EFFECT_CONFLICT`。**不执行外呼**——执行是调用方的事，这里只回答"该不该做、做过没有"。
+- `myteam_effect_settle`（第 27 个）：`accepted → completed / failed`，非法边不写（`INVALID_PAYLOAD`），
+  `requested → completed` 这种跳步会被拒——状态机在 `domain/effect.js`，只有一处。
+- **hash 放在 domain**：app 层不许 import `node:crypto`（`arch:layers` 当场红过）；`payloadHashOf` 用排好键的
+  规范化 JSON 算 `sha256:`，调用方拿到的就是同一个判定口径。
+- 真机三步全过：
+  `deploy-demo` 首次 → 已登记；再来一次同 payload →「重复请求 … 不重放」；
+  同 key 换 payload → `EFFECT_CONFLICT`。随后 `accepted` → `completed` 两次 settle 成功。
+  磁盘上的回执：`myteam_effects/receipts/deploy-demo.json`，
+  `status: completed`、`payloadHash: sha256:295aff…`、`result: {"ok":true}`。
+- 单测：同 key 同 hash 不重放 / 同 key 不同 hash 冲突 / requested→accepted→completed / 终态再 settle 被拒。

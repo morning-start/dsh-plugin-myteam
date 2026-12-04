@@ -5,6 +5,8 @@
  * 这个文件只回答「从当前状态能不能走到下一个状态」，不碰存储、不碰宿主。
  */
 
+import { createHash } from 'node:crypto'
+
 export const EFFECT_STATUSES = Object.freeze(['requested', 'accepted', 'completed', 'failed'])
 
 /** 只有这些边；终态没有出口。 */
@@ -14,6 +16,22 @@ export const EFFECT_TRANSITIONS = Object.freeze({
   completed: Object.freeze([]),
   failed: Object.freeze([]),
 })
+
+/**
+ * 规范化 payload 并算 hash。**放在 domain**：app 层不许 import `node:crypto`（arch:layers）。
+ *
+ * 规范化只排一层键就够：payload 是"这次外呼做什么"的扁平描述；
+ * 嵌套结构按 JSON.stringify 的默认顺序，调用方要稳定就自己拍平。
+ *
+ * @param {unknown} payload
+ * @returns {string} `sha256:<hex>`
+ */
+export function payloadHashOf(payload) {
+  const source = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {}
+  const value = /** @type {Record<string, unknown>} */ (source)
+  const canonical = JSON.stringify(value, Object.keys(value).sort())
+  return `sha256:${createHash('sha256').update(canonical).digest('hex')}`
+}
 
 /**
  * @param {unknown} from

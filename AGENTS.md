@@ -150,7 +150,7 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 
 进行中：**批 8 收尾**（面板六页已按设计稿对齐：概览 / 任务 / 团队 / 运行 / 知识 / 记忆；任务详情页已接，看板卡片可点。设计稿里的表单页、弹层、审批页、名册树等还没做）。历史里程碑 tag：b1–b8、m1-approval、m2-preset、m3-member-delivery、m4-memory、m5-panel-visual。**v0.1.0 等剩余设计屏、暂停、Effect 都做完再打**（版本号 0.1.0）。
 
-已完成：主体解析 `resolvePrincipal`、**29 个工具**（4 个成员 + 25 个队长，沙盒里确认过工具注册形状）、
+已完成：主体解析 `resolvePrincipal`、**31 个工具**（4 个成员 + 27 个队长，沙盒里确认过工具注册形状）、
 面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；
 **U-7 修法**（`src/app/member-setup.js`：用 `deny` 在成员作用域里去掉队长工具）、
 **U-14 落点**（`subagents.interrupt` + `{ kind: 'user' }`）、
@@ -267,6 +267,11 @@ Effect 同 key + 同 payload hash = 重复（返第一份回执），同 key 不
 **取消任务**（2026-12-04）：`myteam_task_cancel`（第 25 个队长工具）写 `task.cancelled`；
 非 done 才可取消，**有活跃 Attempt 时拒绝**（先 interrupt），**不解除下游**（T6）。真机验证过
 对已经 done 的任务会返回 `INVALID_TRANSITION`。
+
+**Effect 工具**（2026-12-04）：`myteam_effect_request` / `myteam_effect_settle`（第 26、27 个队长工具）。
+请求只登记、不执行外呼；同 key 同 hash 返回第一份回执不重放，同 key 不同 hash `EFFECT_CONFLICT`；
+settle 走 `requested → accepted → completed / failed`，非法边拒。`payloadHashOf` 在 domain 里
+（app 不许 import `node:crypto`，门禁红过）。真机对 `deploy-demo` 验过三步 + 收口。
 
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
