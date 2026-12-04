@@ -158,6 +158,7 @@ window.__ModuleLoader__.load({
 .mt-team-meta .mt-k{color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
 .mt-team-meta .mt-v{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mt-team-roster{margin-top:10px}
+.mt-left-group{opacity:.72}
 .mt-grow{flex:1;min-width:0}
 .mt-kws{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
 .mt-kw{font-size:12px;padding:1px 7px;border-radius:6px;border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
@@ -1107,6 +1108,9 @@ function RosterTree({ snapshot, teams, onOpen }) {
                 h('span', { className: 'mt-av' }, name.slice(0, 1)),
                 h('span', { className: 'mt-nm' }, name),
                 h('span', { className: 'mt-tag' }, member.depth >= 2 ? `d${member.depth} · 硬上限` : `d${member.depth}`),
+                member.status !== 'active' && member.status !== 'paused'
+                  ? h('span', { className: 'mt-tag' }, STATUS_ZH[member.status] ?? member.status)
+                  : null,
                 h(
                   'span',
                   { className: 'mt-tr-meta' },
@@ -1157,6 +1161,7 @@ function Team({ snapshot, onOpen }) {
       const teams = snapshot.teams ?? []
       const members = snapshot.members ?? []
       const activeCount = members.filter((member) => member.status === 'active').length
+      const leftAll = members.filter((member) => member.status === 'released' || member.status === 'archived').length
       if (teams.length === 0) return h('div', { className: 'mt-empty' }, '还没有团队。')
 
       return h(
@@ -1169,6 +1174,7 @@ function Team({ snapshot, onOpen }) {
           h('span', null, `${teams.length} 个团队`),
           h('i', { className: 'mt-sep' }),
           h('span', null, `${members.length} 名成员`),
+          leftAll > 0 ? h('span', { className: 'mt-muted-sm', style: { marginLeft: -4 } }, `（${leftAll} 已离开）`) : null,
           h('i', { className: 'mt-sep' }),
           h('span', null, `${activeCount} 名可接活`),
           h('span', { className: 'mt-grow' }),
@@ -1179,6 +1185,8 @@ function Team({ snapshot, onOpen }) {
           : teams.map((team) => {
           const roster = members.filter((member) => member.teamId === team.id)
           const active = roster.filter((member) => member.status === 'active').length
+          const live = roster.filter((member) => member.status === 'active' || member.status === 'paused')
+          const left = roster.filter((member) => member.status === 'released' || member.status === 'archived')
           return h(
             'section',
             { key: team.id, className: 'mt-team' },
@@ -1188,7 +1196,7 @@ function Team({ snapshot, onOpen }) {
               h('span', { className: 'mt-dot run' }),
               h('b', null, team.name || team.id),
               h('span', { className: 'mt-tag' }, STATUS_ZH[team.status] ?? team.status ?? '—'),
-              h('span', { className: 'mt-team-n' }, `${roster.length} 名成员`),
+              h('span', { className: 'mt-team-n' }, `${live.length} 名在册${left.length > 0 ? ` · ${left.length} 名已离开` : ''}`),
             ),
             h(
               'div',
@@ -1202,7 +1210,7 @@ function Team({ snapshot, onOpen }) {
                 }`,
               ),
               h('span', { className: 'mt-k' }, '成员'),
-              h('span', { className: 'mt-v' }, `${roster.length} 名 · ${active} 名可接活`),
+              h('span', { className: 'mt-v' }, `${live.length} 名在册 · ${active} 名可接活${left.length > 0 ? ` · ${left.length} 名已离开` : ''}`),
               h('span', { className: 'mt-k' }, '目标'),
               h('span', { className: 'mt-v', title: team.goal || '' }, team.goal || '（没有目标）'),
             ),
@@ -1210,8 +1218,32 @@ function Team({ snapshot, onOpen }) {
               ? h('div', { className: 'mt-empty', style: { marginTop: 10 } }, '这个团队还没有成员。让队长聘任（myteam_appoint）。')
               : h(
                   'div',
-                  { className: 'mt-cards mt-team-roster' },
-                  roster.map((member) => h(MemberCard, { key: member.id, member, onOpen })),
+                  null,
+                  live.length === 0
+                    ? h('div', { className: 'mt-empty', style: { marginTop: 10 } }, '没有在册成员（都已离开）。')
+                    : h(
+                        'div',
+                        { className: 'mt-cards mt-team-roster' },
+                        live.map((member) => h(MemberCard, { key: member.id, member, onOpen })),
+                      ),
+                  left.length > 0
+                    ? h(
+                        'div',
+                        { className: 'mt-left-group' },
+                        h(
+                          'div',
+                          { className: 'mt-layer' },
+                          h('b', null, '已离开'),
+                          h('span', null, `${left.length} 名`),
+                          h('i'),
+                        ),
+                        h(
+                          'div',
+                          { className: 'mt-cards mt-team-roster' },
+                          left.map((member) => h(MemberCard, { key: member.id, member, onOpen })),
+                        ),
+                      )
+                    : null,
                 ),
           )
         }),

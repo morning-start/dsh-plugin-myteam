@@ -534,3 +534,9 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   对已暂停的成员 release → `成员已释放`，archive → `成员已归档`；面板卡片显示「已归档」。
 - 单测：`release then archive: a member leaves the roster in two explicit steps`（跳步被拒 → 释放 → 归档 → 派活被拒）。
 - 截图 `docs/caption/member-archived-2026-12-04.png`。
+
+### 3.18 名册按“在册 / 已离开”分组（2026-12-04）
+
+- 团队卡片头改成「N 名在册 · M 名已离开」；成员区先列在册（active / paused），已释放 / 已归档单独一块「已离开」（整块降透明度，仍可点进详情）。
+- 顶部计数行在有人离开时补「（N 已离开）」；名册树里非在册成员多一枚状态标签。
+- 真机：1 名在册 · 1 名已离开；截图 docs/caption/roster-left-group-2026-12-04.png。
