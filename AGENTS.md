@@ -21,6 +21,8 @@
 
 只跑一条规则：`node <dsh-plugin-creator>/scripts/check-project.mjs <本目录的绝对路径> --only arch:layers`。
 
+**沙盒还开着时**这条门禁会报 `would destroy the running runtime or this profile's plugins`——先把沙盒停掉再跑，跑完再起。
+
 ### 只跑一个文件 / 边改边跑
 
 ```powershell
