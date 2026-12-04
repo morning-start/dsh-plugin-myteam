@@ -16,6 +16,9 @@
  */
 
 import { fail, ok } from '../kernel/result.js'
+
+/** 一个本体最多同时带几个分身：分封制只许一层，但"一层"不等于"无限个"。 */
+export const CLONE_FANOUT_LIMIT = 2
 import { MEMBER_EDGES } from '../domain/projection/member.js'
 import { planAppointment, planTeamCreation, requireActiveTeam } from '../domain/appointment.js'
 import { planClone } from '../domain/clone.js'
@@ -160,6 +163,63 @@ export function createTeamCommands(deps) {
         zoneSubset: /** @type {any} */ (input.zoneSubset),
         instanceName: input.instanceName,
         zoneMap: input.zoneMap,
+      })
+      if (!planned.ok) return planned
+
+      const event = createEvent({
+        type: 'member.cloned',
+        actor,
+        at: deps.clock.now(),
+        entity: { kind: 'member', id: memberId },
+        revision: 1,
+        payload: /** @type {any} */ (planned).value,
+      })
+      const written = await appendOne(projection, event)
+      if (!written.ok) return written
+      return ok({ memberId, .../** @type {any} */ (written).value })
+    },
+
+    /**
+     * 成员给自己派一个分身（分封制：只对自己的上一级负责，不经过队长调度）。
+     *
+     * 与 cloneMember 的区别只有两处：
+     * 1. 授权：actor 必须**是本体本人**（member.kind === 'member' 且 memberId === body.id）；
+     * 2. 扇出上限：每个本体同时在跑的分身最多 CLONE_FANOUT_LIMIT 个（防止一个成员长出一棵树）。
+     * 其余规则（K1 逐字继承角色、K2 写集严格切片、K3 分身只有一层）完全复用 planClone。
+     */
+    async cloneSelf(projection, actor, input) {
+      if (actor?.kind !== 'member' || typeof actor.memberId !== 'string') {
+        return fail('FORBIDDEN', '只有成员本人可以给自己派分身（myteam_clone_self）')
+      }
+      const own = projection.entities.get(`member__${actor.memberId}`)
+      if (!own || own.state !== ENTITY_STATE.OK) {
+        return fail('NOT_FOUND', `member "${actor.memberId}" does not exist or is unreadable`)
+      }
+      if (own.data.status !== 'active') {
+        return fail('MEMBER_NOT_ACTIVE', `member "${actor.memberId}" is ${own.data.status}, so it cannot spawn clones`)
+      }
+
+      let activeClones = 0
+      for (const [key, record] of projection.entities) {
+        if (!key.startsWith('member__') || record.state !== ENTITY_STATE.OK) continue
+        if (record.data.parentId === actor.memberId && record.data.status === 'active') activeClones += 1
+      }
+      if (activeClones >= CLONE_FANOUT_LIMIT) {
+        return fail(
+          'CLONE_FANOUT_LIMIT',
+          `${actor.memberId} already has ${activeClones} active clone(s); the cap is ${CLONE_FANOUT_LIMIT}`,
+        )
+      }
+
+      const memberId = input.memberId ?? deps.ids.next('member')
+      const planned = planClone(projection, {
+        teamId: own.data.teamId,
+        memberId,
+        parentId: actor.memberId,
+        zoneSubset: /** @type {any} */ (input.zoneSubset),
+        instanceName: input.instanceName,
+        zoneMap: input.zoneMap,
+        sessionRef: input.sessionRef ?? null,
       })
       if (!planned.ok) return planned
 

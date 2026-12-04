@@ -1069,3 +1069,24 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   而旧会话是在改预设之前创建的，拿不到新工具。因此"队长能调 subagent → 团队页列出它 → 看记录"这一条
   **没有真机证据**，只有配置改动 + 预设重启无告警（若插件名解析不了，启动会打 `did not activate`）。
 - 门禁：`npm test` 565 pass；`check-project` 12 pass / 0 warn / 0 fail。
+
+### 3.57 成员自派分身（分封制第一刀，2026-12-05）
+
+- 用户口径：**成员自己去派分身做事，不需要队长调度**；一级对一级负责，不跨级、不必事事上报；
+  同时明确"队长 → 成员 → 分身"就够，**不能再长**（token 别浪费在沟通上）。
+- 这个深度正好等于既有的 K3（分身只有一层），所以 **domain 的层级规则不用改**；改的是"谁有权派"和"怎么给活"。
+- 新成员工具 `myteam_clone_self`：
+  - 参数 `prompt`（这一单要做什么，必须自包含）+ `zones`（从**自己**写集里切的 zone，K2 严格子集）；
+  - 先预留 session id → spawn 会话（把 prompt 作为开场工单）→ 再写 `member.cloned`（`sessionRef` 一起带上）；
+  - 事件写不进去就释放刚建的会话，不留"没人认领的子代理"；
+  - 分身逐字继承本体角色（K1），不重新挑角色；
+  - 分身自己再调这个工具 → `CAPABILITY_ESCALATION`（与领域 K3 同一个码，不另造）。
+- 扇出上限：`CLONE_FANOUT_LIMIT = 2`（`app/team-commands.js`）。超过就 `CLONE_FANOUT_LIMIT` 明确拒绝，不排队。
+  同一本体的两个分身写集必须**互不重叠**（否则 `WRITE_SET_CONFLICT`）——两条规则一起保证"两个分身不会同改一行"。
+- `domain/clone.js` 的 `sessionRef` 从写死 `null` 改成 `spec.sessionRef ?? null`：分身要有会话才能干活。
+- 适配器 `agents.spawn` 支持 `spec.prompt`（作为开场工单），不再只有静态 `openingPrompt`。
+- 单测：成员自派成功（角色继承 / 写集切片 / 会话绑定）、队长调用被拒（FORBIDDEN）、分身再派被拒（K3）、
+  扇出上限第三条被拒。总数 **568 pass**。
+- **没验到**：真机里没有可用成员会话跑 `myteam_clone_self`（沙盒会话仍处 `会话不可用`），
+  所以"派分身 → 分身真的收到 prompt → 回报"这一段没有真机证据。
+- 下一步（P2）：汇报/裁决按 `parentId` 路由，成员只对自己的孩子负责、向上只交 summary；本轮没动路由。

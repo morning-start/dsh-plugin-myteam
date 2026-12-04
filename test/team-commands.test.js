@@ -365,3 +365,118 @@ test('an already-resolved role skips the project library (project → global fal
   })
   assert.equal(result.ok, true, JSON.stringify(result))
 })
+
+test('a member spawns its own clone: same role, a slice of its write set, a session', async () => {
+  const { store, roles, commands } = setup()
+  await seedRole(roles, { capability: { toolPolicy: { allow: ['read'], deny: [] }, writeZones: ['frontend', 'backend'] } })
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core',
+    name: '核心队',
+    goal: '跑通',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  await commands.appointMember(await projectionOf(store), captain, {
+    teamId: 'core',
+    roleId: 'code-front',
+    memberId: 'm1',
+    zoneMap,
+    sessionRef: { host: 'dsh', id: 's-m1', generation: 1 },
+  })
+
+  const boss = memberActor('m1')
+  const result = await commands.cloneSelf(await projectionOf(store), boss, {
+    zoneSubset: ['backend'],
+    zoneMap,
+    memberId: 'm1-c1',
+    sessionRef: { host: 'dsh', id: 's-c1', generation: 1 },
+  })
+  assert.equal(result.ok, true, JSON.stringify(result))
+
+  const projection = await projectionOf(store)
+  const clone = /** @type {any} */ (projection).entities.get('member__m1-c1').data
+  assert.equal(clone.parentId, 'm1')
+  assert.equal(clone.roleId, 'code-front', 'K1: the clone inherits the role')
+  assert.deepEqual(clone.writeSet.patterns, ['src/server/**'], 'K2: a strict slice')
+  assert.equal(clone.sessionRef.id, 's-c1')
+})
+
+test('the captain cannot use the member clone tool, and a clone cannot clone (K3)', async () => {
+  const { store, roles, commands } = setup()
+  await seedRole(roles, { capability: { toolPolicy: { allow: ['read'], deny: [] }, writeZones: ['frontend', 'backend'] } })
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core',
+    name: '核心队',
+    goal: '跑通',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  await commands.appointMember(await projectionOf(store), captain, {
+    teamId: 'core',
+    roleId: 'code-front',
+    memberId: 'm1',
+    zoneMap,
+    sessionRef: { host: 'dsh', id: 's-m1', generation: 1 },
+  })
+
+  const byCaptain = await commands.cloneSelf(await projectionOf(store), captain, { zoneSubset: ['backend'], zoneMap })
+  assert.equal(byCaptain.ok, false)
+  assert.equal(byCaptain.error.code, 'FORBIDDEN')
+
+  const boss = memberActor('m1')
+  const first = await commands.cloneSelf(await projectionOf(store), boss, {
+    zoneSubset: ['backend'],
+    zoneMap,
+    memberId: 'm1-c1',
+    sessionRef: { host: 'dsh', id: 's-c1', generation: 1 },
+  })
+  assert.equal(first.ok, true)
+
+  const cloneBoss = memberActor('m1-c1')
+  const nested = await commands.cloneSelf(await projectionOf(store), cloneBoss, {
+    zoneSubset: ['backend'],
+    zoneMap,
+    memberId: 'm1-c2',
+  })
+  assert.equal(nested.ok, false)
+  assert.equal(nested.error.code, 'CAPABILITY_ESCALATION')
+  assert.match(nested.error.message, /one level deep/)
+})
+
+test('one member may only hold two active clones', async () => {
+  const { store, roles, commands } = setup()
+  await seedRole(roles, { capability: { toolPolicy: { allow: ['read'], deny: [] }, writeZones: ['frontend', 'backend'] } })
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core',
+    name: '核心队',
+    goal: '跑通',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  await commands.appointMember(await projectionOf(store), captain, {
+    teamId: 'core',
+    roleId: 'code-front',
+    memberId: 'm1',
+    zoneMap,
+    sessionRef: { host: 'dsh', id: 's-m1', generation: 1 },
+  })
+
+  const boss = memberActor('m1')
+  const slices = [
+    ['c1', 'backend'],
+    ['c2', 'frontend'],
+  ]
+  for (const [id, zone] of slices) {
+    const result = await commands.cloneSelf(await projectionOf(store), boss, {
+      zoneSubset: [zone],
+      zoneMap,
+      memberId: 'm1-' + id,
+      sessionRef: { host: 'dsh', id: 's-' + id, generation: 1 },
+    })
+    assert.equal(result.ok, true, JSON.stringify(result))
+  }
+  const third = await commands.cloneSelf(await projectionOf(store), boss, {
+    zoneSubset: ['frontend'],
+    zoneMap,
+    memberId: 'm1-c3',
+  })
+  assert.equal(third.ok, false)
+  assert.equal(third.error.code, 'CLONE_FANOUT_LIMIT')
+})

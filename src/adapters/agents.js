@@ -103,6 +103,7 @@ export function createAgents(deps) {
             {
               type: 'text',
               text:
+                /** @type {any} */ (spec).prompt ??
                 deps.openingPrompt ??
                 '你是 MyTeam 的成员会话，现在待命。收到工单后按工单执行，用 myteam_report 回报，用 myteam_evidence 记证据。',
             },

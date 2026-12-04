@@ -360,7 +360,17 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     'myteam/project-bootstrap',
   )
 
-  for (const tool of createMemberTools({ runtime: rt, member, knowledge, memory: memoryStore.ok ? memoryStore.value : null, ids })) {
+  for (const tool of createMemberTools({
+    runtime: rt,
+    member,
+    knowledge,
+    memory: memoryStore.ok ? memoryStore.value : null,
+    ids,
+    teams,
+    agents,
+    rootOf,
+    globalRoles: () => rt.rolesFor(globalRoot),
+  })) {
     ctx.effect(() => ctx.tools.register(tool), `myteam/${tool.name}`)
   }
   for (const tool of createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf, agents, ids, globalRoles: () => rt.rolesFor(globalRoot), memory: memoryStore.ok ? memoryStore.value : null, effects: effectReceipts.ok ? effectReceipts.value : null })) {

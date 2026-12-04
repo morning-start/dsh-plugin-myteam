@@ -415,6 +415,8 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 队长可临时派子代理；成员 allow 清单里没有它（成员不会自己再派）。**没验到**：沙盒新会话建不出来（当前会话不可用），
 旧会话在改预设前创建、拿不到新工具，所以"派子代理 → 子代理区列出 → 看记录"仍无真机证据。565 pass / check 12 pass。
 
+**成员自派分身**（2026-12-05）：新成员工具 `myteam_clone_self`（prompt + zones 严格切片）——成员不用等队长，自己派一个同角色分身干活；分身只有一层（K3 不变，`CAPABILITY_ESCALATION` 拒绝再派），每个本体最多 2 个（`CLONE_FANOUT_LIMIT`），两个分身写集必须不重叠；`member.cloned` 现在带 `sessionRef`，spawn 支持 `spec.prompt`。568 pass。**没验到**真机（沙盒会话不可用）。P2 的 parentId 汇报路由还没做。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

@@ -45,7 +45,12 @@ const failure = (code, message) => ({ ok: false, code, message })
 /**
  * @param {{ runtime: { refresh: () => Promise<any>, projection: any },
  *           member: { report: Function, recordEvidence: Function },
- *           knowledge: { proposeKnowledge: Function } }} deps
+ *           knowledge: { proposeKnowledge: Function },
+ *           teams?: { cloneSelf: Function },
+ *           agents?: { spawn: Function, release?: Function },
+ *           ids?: { next: (kind: string) => string },
+ *           rootOf?: (sessionId: string) => Promise<string | null>,
+ *           globalRoles?: () => any }} deps
  */
 export function createMemberTools(deps) {
   /**
@@ -272,7 +277,111 @@ export function createMemberTools(deps) {
     },
   }
 
-  return [reportTool, evidenceTool, knowledgeTool, memoryWriteTool]
+  /**
+   * 成员给自己派一个分身（分封制：只对上一级负责，不经过队长）。
+   *
+   * 三条硬规矩，全都复用领域规则，这里只负责"把会话也建起来"：
+   * - 只能切自己的写集（K2，严格子集；等于自己会被 planClone 拒）；
+   * - 分身只有一层（K3）：分身自己再调这个工具会被拒；
+   * - 每个本体最多 CLONE_FANOUT_LIMIT 个在跑的分身（app 层）。
+   */
+  const cloneSelfTool = {
+    name: 'myteam_clone_self',
+    description:
+      'Spawn a clone of yourself (same role, a slice of your write set) and give it a job, without the captain. ' +
+      'One clone level only; a clone cannot spawn clones. Use it when your own work splits into parallel pieces.',
+    parameters: {
+      type: 'object',
+      properties: {
+        prompt: { type: 'string', description: 'the job, self-contained: what to do and what evidence to leave' },
+        zones: {
+          type: 'array',
+          items: { type: 'string' },
+          description: 'the zones the clone takes; must be a strict subset of your own write set',
+        },
+        instanceName: { type: 'string' },
+      },
+      required: ['prompt', 'zones'],
+    },
+    output: {
+      schema: { type: 'object', properties: { ok: { type: 'boolean' } } },
+      render: (_args, value) => {
+        const v = /** @type {any} */ (value)
+        return v?.ok ? text(`分身已派出：${v.memberId}（会话 ${v.sessionId ?? '未绑定'}）`) : text(`派分身失败：${v?.code ?? 'UNKNOWN'} — ${v?.message ?? ''}`)
+      },
+    },
+    async execute(args, exec) {
+      const input = /** @type {any} */ (args) ?? {}
+      const sessionId = /** @type {any} */ (exec)?.agent?.id
+      const ready = await prepare(sessionId)
+      if (ready.error) return ready.error
+      const actor = /** @type {any} */ (ready.actor)
+      if (typeof input.prompt !== 'string' || input.prompt.trim() === '') {
+        return failure('INVALID_PAYLOAD', 'prompt must be a non-empty string: a clone without a job is just a session')
+      }
+      if (!Array.isArray(input.zones) || input.zones.length === 0) {
+        return failure('INVALID_PAYLOAD', 'zones must name the slice of your write set the clone takes (K2)')
+      }
+      if (!deps.teams?.cloneSelf) return failure('UNSUPPORTED', 'this runtime cannot spawn clones')
+      if (!deps.agents?.spawn) return failure('UNSUPPORTED', 'this runtime cannot open a session for the clone')
+      if (!deps.rootOf) return failure('NO_WORKSPACE', 'this session has no project root, so zones cannot be resolved')
+
+      const body = /** @type {any} */ (deps.runtime.projection).entities.get(`member__${actor.memberId}`)
+      if (!body || body.state !== 'ok') return failure('NOT_FOUND', `member "${actor.memberId}" does not exist or is unreadable`)
+      if (body.data.parentId) {
+        return failure('CAPABILITY_ESCALATION', 'a clone cannot spawn its own clones (K3: one level only)')
+      }
+
+      const root = await deps.rootOf(sessionId)
+      const zoneMap = root && deps.runtime.zoneMap ? await deps.runtime.zoneMap(root) : null
+      if (!zoneMap?.ok) return failure(zoneMap?.error?.code ?? 'ZONE_UNRESOLVED', zoneMap?.error?.message ?? 'zone map is not readable')
+
+      // 分身的工具面与人设必须和本体一致（K1）：读本体那份角色定义，不要重新挑一个角色。
+      let role = null
+      try {
+        const projectRoles = deps.runtime.rolesFor?.(root) ?? null
+        let loaded = projectRoles ? await projectRoles.read(body.data.roleId) : null
+        if (loaded && !loaded.ok && loaded.error?.code === 'NOT_FOUND' && deps.globalRoles) loaded = await deps.globalRoles().read(body.data.roleId)
+        if (loaded?.ok) {
+          role = {
+            id: loaded.value.id,
+            profile: loaded.value.profile,
+            toolPolicy: loaded.value.capability?.toolPolicy ?? { allow: [], deny: [] },
+          }
+        }
+      } catch {
+        /* 读不到角色定义不阻断：会话照建，人设注入会走兜底 */
+      }
+
+      const cloneSessionId = deps.ids.next('session')
+      const spawned = await deps.agents.spawn({
+        sessionId: cloneSessionId,
+        parentSessionId: sessionId,
+        role,
+        prompt: input.prompt.trim(),
+      })
+      if (!spawned.ok) return failure(spawned.error.code, spawned.error.message)
+
+      const result = await deps.teams.cloneSelf(deps.runtime.projection, actor, {
+        zoneSubset: input.zones,
+        zoneMap: zoneMap.value,
+        instanceName: input.instanceName,
+        sessionRef: { host: 'dsh', id: cloneSessionId, generation: 1 },
+      })
+      if (!result.ok) {
+        // 事件写不进去就别留一个没人认领的会话
+        try {
+          await deps.agents.release?.(cloneSessionId)
+        } catch {
+          /* 释放失败不改变结论 */
+        }
+        return failure(result.error.code, result.error.message)
+      }
+      return { ok: true, memberId: result.value.memberId, sessionId: cloneSessionId }
+    },
+  }
+
+  return [reportTool, evidenceTool, knowledgeTool, memoryWriteTool, cloneSelfTool]
 }
 
 /**
@@ -327,6 +436,8 @@ export const MEMBER_TOOL_NAMES = Object.freeze([
   'myteam_evidence',
   'myteam_knowledge_propose',
   'myteam_memory_note',
+  // 成员给自己派分身（分封制）：名字不能和队长工具重名，否则成员作用域的 deny 会把它摘掉
+  'myteam_clone_self',
 ])
 
 /**

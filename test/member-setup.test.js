@@ -53,7 +53,7 @@ test('the member tools are never in the deny list: a member must still be able t
   for (const name of memberNames) {
     assert.ok(!captainNames.includes(name), `${name} must survive the restriction`)
   }
-  assert.deepEqual(memberNames, ['myteam_report', 'myteam_evidence', 'myteam_knowledge_propose', 'myteam_memory_note'])
+  assert.deepEqual(memberNames, ['myteam_report', 'myteam_evidence', 'myteam_knowledge_propose', 'myteam_memory_note', 'myteam_clone_self'])
 })
 
 test('a missing tools service is a warning, not a crash: spawn must not die for this', () => {
