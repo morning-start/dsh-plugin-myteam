@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { buildPanelSnapshot } from '../src/app/panel.js'
+import { buildPanelSnapshot, handlePanelRequest } from '../src/app/panel.js'
 import { foldEvents } from '../src/domain/projection/index.js'
 import { makeEvent, memberAppointed, teamCreated } from './fakes/events.js'
 
@@ -189,4 +189,20 @@ test('the snapshot says whether the project is initialized', () => {
 
   const ready = buildPanelSnapshot(projectOf([]), { project: { initialized: true, projectId: 'demo', name: '演示' } })
   assert.equal(ready.project.projectId, 'demo')
+})
+
+test('the panel reports effect receipts, and says so when they cannot be read', async () => {
+  const okExecution = await handlePanelRequest(populated(), JSON.stringify({}), {
+    effects: { async list() { return { ok: true, value: [{ requestKey: 'release_a_1', status: 'completed' }] } } },
+  })
+  const okSnapshot = JSON.parse(okExecution.text)
+  assert.equal(okSnapshot.effects.items.length, 1)
+  assert.equal(okSnapshot.effects.items[0].status, 'completed')
+
+  const brokenExecution = await handlePanelRequest(populated(), JSON.stringify({}), {
+    effects: { async list() { return { ok: false, error: { message: 'domain closed' } } } },
+  })
+  const brokenSnapshot = JSON.parse(brokenExecution.text)
+  assert.equal(brokenSnapshot.effects.items.length, 0)
+  assert.equal(brokenSnapshot.effects.error, 'domain closed')
 })

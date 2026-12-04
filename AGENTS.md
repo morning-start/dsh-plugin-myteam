@@ -336,6 +336,9 @@ fixture 只在 `tmp/sandboxes/dev`，不进仓库。
 `dryRun:false` 明确拒绝（无升级步骤、无备份）；新增 `runtime.rawEvents()`。真机 68 条事件全部 v1，无可迁移。
 盘点表 28 已实现 / 11 缺契约。
 
+**回执列表**（2026-12-04）：`EffectReceipts.list()` + 快照 `effects` 段 + 设置页「副作用回执」
+（requestKey / 状态，按 key 排序倒显）。真机看到 `release_task-…_v0_1_0 completed` 等三条。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

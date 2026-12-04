@@ -789,3 +789,15 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 真机：`事件总数 68 条（v1: 68 条）… 没有需要迁移的内容`。
 - 单测 5 条（含"坏参数先拒、一次都不读"）。
 - 截图 `docs/caption/migrate-check-2026-12-04.png`。盘点表 **28 已实现 / 0 可做未做 / 11 缺契约**。
+
+### 3.38 回执列表：发布不是发完就没影（2026-12-04）
+
+- 上一轮做完发布卡之后有个缺口：**面板看不到回执**。发布的时候队长拿到「已登记 / 已收口」，
+  但人再打开面板就什么也看不到了——这等于"发布过没有"只能靠回忆。
+- 补法：`EffectReceipts.list(limit)`（`keys()` 排序后逐条 `get`，`.tmp` 宽挡掉；读不到 key 列表就报 `STORE_READ_FAILED`），
+  面板快照多一个 `effects` 段，设置页「副作用回执」列出 `requestKey` + 状态（最多 50 条，按 key 排序后倒着显示）。
+- 真机：`release_task-4-8ec07cff_v0_1_0 completed / probe-request requested / deploy-demo completed`。
+- 为什么不做"按任务过滤发布记录"：回执表只存 `payloadHash`，不存 payload，无法反查任务；
+  要按任务列就得把 payload 存进去（等于第二份真源）。所以这里只列 key——key 里已经带了任务号。
+- 单测：适配器 list 一条（排序 + 收口后的状态）、面板 effects 段两条（正常 / 读失败）。
+- 截图 `docs/caption/effects-receipts-2026-12-04.png`。

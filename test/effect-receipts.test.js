@@ -79,3 +79,16 @@ test('a second open of the effect domain is reported, not crashed', async () => 
   assert.equal(second.ok, false)
   assert.equal(second.error.code, 'PROJECT_WRITE_BLOCKED')
 })
+test('list shows what was claimed, including the settled status', async () => {
+  const receipts = await open()
+  await receipts.request({ requestKey: 'release_a_1', payloadHash: 'sha256:aaa' })
+  await receipts.request({ requestKey: 'release_b_1', payloadHash: 'sha256:bbb' })
+  await receipts.transition({ requestKey: 'release_b_1', to: 'accepted' })
+
+  const listed = await receipts.list(10)
+  assert.equal(listed.ok, true, JSON.stringify(listed))
+  const keys = listed.value.map((receipt) => receipt.requestKey)
+  assert.deepEqual(keys, ['release_a_1', 'release_b_1'], 'sorted by key, so the panel order is stable')
+  assert.equal(listed.value[0].status, 'requested')
+  assert.equal(listed.value[1].status, 'accepted')
+})

@@ -101,7 +101,29 @@ export function createEffectReceipts(deps) {
     return ok(next)
   }
 
-  return { get, request, transition }
+  /**
+   * 列出回执（面板"发布记录"用）。`keys()` 可能报临时文件，宽一挡掉——
+   * 和事件存储那边同样的理由（U-9 未验）：这些名字不可能是我们写的正经 key。
+   *
+   * @param {number} [limit]
+   */
+  async function list(limit = 50) {
+    let keys
+    try {
+      keys = await deps.table.keys()
+    } catch (cause) {
+      return fail('STORE_READ_FAILED', `could not list effect receipt keys: ${cause instanceof Error ? cause.message : String(cause)}`)
+    }
+    const receipts = []
+    for (const key of [...keys].sort()) {
+      if (typeof key !== 'string' || key.includes('.tmp')) continue
+      const receipt = await get(key)
+      if (receipt) receipts.push(receipt)
+    }
+    return ok(receipts.slice(-Math.max(1, Math.floor(limit))))
+  }
+
+  return { get, request, transition, list }
 }
 
 /**

@@ -282,6 +282,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
             now: clock.now(),
             roles,
             memory: memoryStore.ok ? memoryStore.value : null,
+            effects: effectReceipts.ok ? effectReceipts.value : null,
             audit,
             auditError,
             project,

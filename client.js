@@ -2226,6 +2226,33 @@ function Settings({ snapshot, onUpdate, message, busy, onMigrate, migrateMessage
           h(
             'div',
             { className: 'mt-team-h' },
+            h('b', null, '副作用回执'),
+            h('span', { className: 'mt-grow' }),
+            h('span', { className: 'mt-muted-sm' }, '发布记录从这张表来；回执是外部动作的唯一凭据'),
+          ),
+          snapshot.effects?.error
+            ? h('p', { className: 'mt-muted-sm', style: { marginTop: 8 } }, '读不到回执：' + snapshot.effects.error)
+            : (snapshot.effects?.items ?? []).length === 0
+              ? h('p', { className: 'mt-muted-sm', style: { marginTop: 8 } }, '还没有回执。')
+              : h(
+                  'div',
+                  { style: { marginTop: 8 } },
+                  [...(snapshot.effects.items ?? [])].reverse().map((receipt) =>
+                    h(
+                      'div',
+                      { key: receipt.requestKey, className: 'mt-line' },
+                      h('span', { className: 'mt-line-tx mt-mono' }, receipt.requestKey),
+                      h('span', { className: 'mt-tag' }, receipt.status),
+                    ),
+                  ),
+                ),
+        ),
+        h(
+          'section',
+          { className: 'mt-team' },
+          h(
+            'div',
+            { className: 'mt-team-h' },
             h('b', null, '迁移'),
             h('span', { className: 'mt-grow' }),
             h('span', { className: 'mt-tag mt-mono' }, 'schemaVersion'),

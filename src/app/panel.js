@@ -81,6 +81,24 @@ export async function handlePanelRequest(projection, rawInput, options = {}) {
 
   const snapshot = buildPanelSnapshot(projection, options)
   if (options.memory) snapshot.memory = await memoryView(options.memory)
+  if (options.effects) {
+    // 发布记录：发布走 Effect（契约 04 R1），所以"发过什么、成没成"只能从回执表看。
+    try {
+      const listed = await options.effects.list(50)
+      snapshot.effects = listed?.ok
+        ? {
+            items: /** @type {any[]} */ (listed.value).map((receipt) => ({
+              requestKey: receipt.requestKey,
+              status: receipt.status,
+              createdAt: receipt.createdAt ?? null,
+              updatedAt: receipt.updatedAt ?? null,
+            })),
+          }
+        : { items: [], error: listed?.error?.message ?? 'effect receipts could not be read' }
+    } catch (cause) {
+      snapshot.effects = { items: [], error: cause instanceof Error ? cause.message : String(cause) }
+    }
+  }
   return { kind: 'success', text: JSON.stringify(snapshot) }
 }
 /**
