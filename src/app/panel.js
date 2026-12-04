@@ -177,6 +177,8 @@ function workflowView(id, workflow) {
       gates: [...(template.gates ?? [])],
       acceptance: (template.acceptance ?? []).length,
     })),
+    // 编辑表单要原文：摘要（key/title/依赖）不够，回填会把 gates 与 acceptance 弄丢
+    templateDefs: (workflow?.taskTemplates ?? []).map((template) => structuredClone(template)),
     version: workflow?.meta?.version ?? null,
     hash: workflow?.meta?.contentHash ?? null,
     history: (workflow?.meta?.history ?? []).slice(-3).map((item) => ({ revision: item.revision ?? null, summary: item.summary ?? null })),

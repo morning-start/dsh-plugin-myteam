@@ -54,8 +54,9 @@ export async function apply(ctx, config) {
     { createGlobalRoleUpdateCommand },
     { createDefinitionRepository },
     { createDefinitionStore },
-    { validateBlueprint, blueprintHashOf },
-    { validateWorkflow, workflowHashOf },
+    { updateBlueprint, validateBlueprint, blueprintHashOf },
+    { updateWorkflow, validateWorkflow, workflowHashOf },
+    { createDefinitionSaveCommand },
     { openMemoryStore },
     { openEffectReceipts },
   ] = await Promise.all([
@@ -84,6 +85,7 @@ export async function apply(ctx, config) {
     import('./src/adapters/definition-store.js'),
     import('./src/domain/blueprint.js'),
     import('./src/domain/workflow.js'),
+    import('./src/app/global-definition-save-command.js'),
     import('./src/adapters/memory-store.js'),
     import('./src/adapters/effect-receipts.js'),
   ])
@@ -113,6 +115,39 @@ export async function apply(ctx, config) {
     validate: validateWorkflow,
     hashOf: workflowHashOf,
     label: 'workflow',
+  })
+
+  const saveBlueprint = createDefinitionSaveCommand({
+    repository: globalBlueprints,
+    kind: 'blueprint',
+    update: updateBlueprint,
+    baseOf: (id, draft) => ({
+      id,
+      origin: 'user',
+      name: draft.name,
+      purpose: draft.purpose,
+      roster: draft.roster ?? [],
+      workflowId: draft.workflowId ?? null,
+      defaults: draft.defaults,
+      meta: draft.meta,
+    }),
+    commandName: '/myteam_blueprint_save',
+  })
+  const saveWorkflow = createDefinitionSaveCommand({
+    repository: globalWorkflows,
+    kind: 'workflow',
+    update: updateWorkflow,
+    baseOf: (id, draft) => ({
+      id,
+      origin: 'user',
+      name: draft.name,
+      goal: draft.goal,
+      completionCondition: draft.completionCondition,
+      gates: draft.gates ?? [],
+      taskTemplates: draft.taskTemplates ?? [],
+      meta: draft.meta,
+    }),
+    commandName: '/myteam_workflow_save',
   })
 
   const runtime = await createRuntime({
@@ -433,6 +468,28 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
         handler: async (invocation) => updateGlobalRole(invocation?.rawInput),
       }),
     'myteam/global-role-update-command',
+  )
+
+  // 人类建 / 改全局蓝图与工作流（契约 06 §六-2）：没变不写、变了涨版本留历史。
+  ctx.effect(
+    () =>
+      ctx.commands.register({
+        name: 'myteam_blueprint_save',
+        description: '人类建 / 改全局蓝图（队形 + 挂的工作流 + 默认值），没变不写、变了涨版本',
+        input: { hint: '{"id":"settlement-trio","summary":"初版","draft":{"name":"…","purpose":"…","roster":[{"roleId":"code-front","count":2}]}}' },
+        handler: async (invocation) => saveBlueprint(invocation?.rawInput),
+      }),
+    'myteam/blueprint-save-command',
+  )
+  ctx.effect(
+    () =>
+      ctx.commands.register({
+        name: 'myteam_workflow_save',
+        description: '人类建 / 改全局工作流（目标 + 门禁链 + TaskTemplate），没变不写、变了涨版本',
+        input: { hint: '{"id":"settlement-review","summary":"初版","draft":{"name":"…","goal":"…","completionCondition":"…","gates":["command"],"taskTemplates":[…]}}' },
+        handler: async (invocation) => saveWorkflow(invocation?.rawInput),
+      }),
+    'myteam/workflow-save-command',
   )
 
   // 项目设置：人类改 project.json 的入口（提案 C，docs/contracts/03）。

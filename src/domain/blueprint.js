@@ -147,3 +147,48 @@ export function validateMeta(meta, label) {
   }
   return { ok: true }
 }
+/**
+ * 改一份蓝图（契约 06 §三）。与角色的 `updateRole` 同一套口径：
+ *
+ * - 只覆盖 `draft` 里给了的字段，没提到的保持原样；
+ * - 内容没变 → `changed: false`，调用方不要写文件、不要涨版本；
+ * - 变了 → `version + 1`、写一条历史（`actor` 与一句话 `summary` 都必填）；
+ * - **contentHash 在这里就算好**——`write` 会重算，但 `validate` 先跑，缺 hash 就是一条 INVALID_PAYLOAD。
+ *
+ * @param {any} existing
+ * @param {any} draft
+ * @param {{ at: number, actor: string, summary: string }} change
+ * @returns {{ ok: true, value: any, changed: boolean } | { ok: false, error: any }}
+ */
+export function updateBlueprint(existing, draft, change) {
+  if (typeof change?.summary !== 'string' || change.summary.trim() === '') {
+    return fail('INVALID_PAYLOAD', 'every blueprint change needs a one-line summary for its history entry')
+  }
+  /** @type {any} */
+  const next = {
+    ...existing,
+    ...(draft?.name !== undefined ? { name: draft.name } : {}),
+    ...(draft?.purpose !== undefined ? { purpose: draft.purpose } : {}),
+    ...(draft?.roster !== undefined ? { roster: draft.roster } : {}),
+    ...(draft?.workflowId !== undefined ? { workflowId: draft.workflowId } : {}),
+    ...(draft?.defaults !== undefined ? { defaults: draft.defaults } : {}),
+    meta: { ...existing.meta, history: [...(existing.meta?.history ?? [])] },
+  }
+  const nextHash = blueprintHashOf(next)
+  if (nextHash === blueprintHashOf(existing)) {
+    return { ok: true, value: existing, changed: false }
+  }
+  next.meta.version = (existing.meta?.version ?? 0) + 1
+  next.meta.updatedAt = change.at
+  next.meta.contentHash = nextHash
+  next.meta.history.push({
+    revision: next.meta.version,
+    at: change.at,
+    actor: change.actor,
+    contentHash: nextHash,
+    summary: change.summary.trim(),
+  })
+  const valid = validateBlueprint(next)
+  if (!valid.ok) return valid
+  return { ok: true, value: next, changed: true }
+}

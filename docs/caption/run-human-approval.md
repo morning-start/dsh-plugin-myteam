@@ -852,3 +852,16 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   删掉坏文件刷新 → 提示消失。
 - 单测 9 条（domain 5 + 仓库 4）。截图 `docs/caption/global-blueprints-2026-12-04.png`、`global-workflows-2026-12-04.png`。
 - 盘点表 **35 已实现 / 0 可做未做 / 4 缺契约**：`g-blueprint-edit`、`g-workflow-edit`、`g-overview`、`g-publish` 另一半。
+
+### 3.43 蓝图 / 工作流的编辑（2026-12-04）
+
+- 两个命令共用一个实现 `global-definition-save-command.js`：`/myteam_blueprint_save` / `/myteam_workflow_save`。
+  语义与全局角色编辑同构：不存在就建、存在就只改给了的字段、没变不写、变了涨版本留历史、`summary` 必填，
+  并且**读不出来的文件不会被顺手覆盖**。
+- domain 加了 `updateBlueprint` / `updateWorkflow`（纯函数），仓库 `write` 继续"先算 hash 再校验"。
+- 面板：卡片「编辑」+ 页签「新建」。工作流模板用 JSON 文本域；回填用**全文 `templateDefs`**——
+  用摘要回填会把 `gates` 与 `acceptance` 弄丢，那是"看得到却存坏"的一种。
+- 真机：改蓝图 → `version 4` + `history[1] = 改用途验证`；工作流原样保存 → `没有变化…没有写文件`；
+  摘要留空 → 拒绝；门禁写错 → `unknown gate`（校验在写之前，所以**没有落半截**）。
+- 单测 4 条。截图 `docs/caption/global-blueprint-edit-2026-12-04.png`、`global-workflow-edit-2026-12-04.png`。
+- 盘点表 **37 已实现 / 0 可做未做 / 2 缺契约**：`g-overview`、`g-publish` 的另一半。

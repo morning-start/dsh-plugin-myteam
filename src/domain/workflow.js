@@ -124,3 +124,42 @@ export function validateWorkflow(value) {
 
   return validateMeta(workflow.meta, 'workflow')
 }
+/**
+ * 改一份工作流（契约 06 §四）。口径与 `updateBlueprint` 完全一致。
+ * @param {any} existing
+ * @param {any} draft
+ * @param {{ at: number, actor: string, summary: string }} change
+ * @returns {{ ok: true, value: any, changed: boolean } | { ok: false, error: any }}
+ */
+export function updateWorkflow(existing, draft, change) {
+  if (typeof change?.summary !== 'string' || change.summary.trim() === '') {
+    return fail('INVALID_PAYLOAD', 'every workflow change needs a one-line summary for its history entry')
+  }
+  /** @type {any} */
+  const next = {
+    ...existing,
+    ...(draft?.name !== undefined ? { name: draft.name } : {}),
+    ...(draft?.goal !== undefined ? { goal: draft.goal } : {}),
+    ...(draft?.completionCondition !== undefined ? { completionCondition: draft.completionCondition } : {}),
+    ...(draft?.gates !== undefined ? { gates: draft.gates } : {}),
+    ...(draft?.taskTemplates !== undefined ? { taskTemplates: draft.taskTemplates } : {}),
+    meta: { ...existing.meta, history: [...(existing.meta?.history ?? [])] },
+  }
+  const nextHash = workflowHashOf(next)
+  if (nextHash === workflowHashOf(existing)) {
+    return { ok: true, value: existing, changed: false }
+  }
+  next.meta.version = (existing.meta?.version ?? 0) + 1
+  next.meta.updatedAt = change.at
+  next.meta.contentHash = nextHash
+  next.meta.history.push({
+    revision: next.meta.version,
+    at: change.at,
+    actor: change.actor,
+    contentHash: nextHash,
+    summary: change.summary.trim(),
+  })
+  const valid = validateWorkflow(next)
+  if (!valid.ok) return valid
+  return { ok: true, value: next, changed: true }
+}

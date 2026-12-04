@@ -2382,20 +2382,99 @@ function GlobalLibrary(props) {
         tab === 'roles'
           ? h(GlobalRoles, props)
           : tab === 'blueprints'
-            ? h(BlueprintTab, { snapshot: props.snapshot })
-            : h(WorkflowTab, { snapshot: props.snapshot }),
+            ? h(BlueprintTab, { snapshot: props.snapshot, onSave: props.onSaveBlueprint, message: props.blueprintMessage, busy: props.definitionBusy })
+            : h(WorkflowTab, { snapshot: props.snapshot, onSave: props.onSaveWorkflow, message: props.workflowMessage, busy: props.definitionBusy }),
       )
     }
 
-function BlueprintTab({ snapshot }) {
+function BlueprintTab({ snapshot, onSave, message, busy }) {
       const global = snapshot.global
       const blueprints = global?.blueprints ?? []
       const workflowName = new Map((global?.workflows ?? []).map((item) => [item.id, item.name || item.id]))
       const gateLabel = { command: '命令验证', review: '审查', archive: '存档' }
+      const [editing, setEditing] = useState(null)
+      const [form, setForm] = useState({ name: '', purpose: '', roster: '', workflowId: '', concurrency: '3', gates: 'command, review', summary: '' })
+      const openForm = (blueprint) => {
+        setEditing(blueprint?.id ?? '__new')
+        setForm({
+          name: blueprint?.name ?? '',
+          purpose: blueprint?.purpose ?? '',
+          roster: (blueprint?.roster ?? []).map((slot) => `${slot.roleId}×${slot.count}`).join(', '),
+          workflowId: blueprint?.workflowId ?? '',
+          concurrency: String(blueprint?.defaults?.concurrency ?? 3),
+          gates: (blueprint?.defaults?.gates ?? ['command', 'review']).join(', '),
+          summary: '',
+        })
+      }
+      const parseRoster = () =>
+        form.roster
+          .split(',')
+          .map((item) => item.trim())
+          .filter(Boolean)
+          .map((item) => {
+            const [roleId, count] = item.split('×')
+            return { roleId: (roleId ?? '').trim(), count: Number((count ?? '1').trim()) }
+          })
+      const formNode = h(
+        'section',
+        { className: 'mt-team', style: { marginBottom: 12 } },
+        h('div', { className: 'mt-team-h' }, h('b', null, editing === '__new' ? '新建蓝图' : `编辑 ${editing}`), h('span', { className: 'mt-grow' }), h('span', { className: 'mt-muted-sm' }, '走人类命令：没变不写、变了涨版本留历史')),
+        h(
+          'div',
+          { className: 'mt-form' },
+          h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '名字'), h('input', { className: 'mt-input', value: form.name, onChange: (event) => setForm({ ...form, name: event.target.value }) })),
+          h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '用途（一句话）'), h('input', { className: 'mt-input', value: form.purpose, onChange: (event) => setForm({ ...form, purpose: event.target.value }) })),
+          h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '队形（roleId×数量，逗号分隔）'), h('input', { className: 'mt-input', value: form.roster, onChange: (event) => setForm({ ...form, roster: event.target.value }), placeholder: 'code-front×2, reviewer×1' })),
+          h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '工作流 id（可空）'), h('input', { className: 'mt-input', value: form.workflowId, onChange: (event) => setForm({ ...form, workflowId: event.target.value }) })),
+          h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '并发 1-8'), h('input', { className: 'mt-input', value: form.concurrency, onChange: (event) => setForm({ ...form, concurrency: event.target.value }) })),
+          h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '门禁（command/review/archive，逗号分隔）'), h('input', { className: 'mt-input', value: form.gates, onChange: (event) => setForm({ ...form, gates: event.target.value }) })),
+        ),
+        h('label', { className: 'mt-field', style: { marginTop: 8 } }, h('span', { className: 'mt-field-k' }, '改动摘要（必填）'), h('input', { className: 'mt-input', value: form.summary, onChange: (event) => setForm({ ...form, summary: event.target.value }) })),
+        message ? h('p', { className: 'mt-muted-sm', style: { marginTop: 8 } }, message) : null,
+        h(
+          'div',
+          { className: 'mt-actions', style: { marginTop: 8 } },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'mt-btn primary',
+              disabled: busy,
+              onClick: () =>
+                onSave(editing, {
+                  id: editing,
+                  summary: form.summary.trim(),
+                  draft: {
+                    name: form.name.trim(),
+                    purpose: form.purpose.trim(),
+                    roster: parseRoster(),
+                    workflowId: form.workflowId.trim() === '' ? null : form.workflowId.trim(),
+                    defaults: {
+                      concurrency: Number(form.concurrency),
+                      boardColumns: ['planned', 'running', 'gate', 'done', 'cancelled'],
+                      laneBy: 'member',
+                      gates: form.gates.split(',').map((item) => item.trim()).filter(Boolean),
+                    },
+                  },
+                }),
+            },
+            busy ? '保存中…' : '保存蓝图',
+          ),
+          h('button', { type: 'button', className: 'mt-btn', onClick: () => setEditing(null) }, '收起'),
+        ),
+      )
 
       return h(
         'div',
         null,
+        h(
+          'div',
+          { className: 'mt-actions', style: { marginBottom: 10 } },
+          h('button', { type: 'button', className: 'mt-btn', onClick: () => openForm(null) }, '新建蓝图'),
+          h('span', { className: 'mt-grow' }),
+          h('span', { className: 'mt-muted-sm' }, `${blueprints.length} 张`),
+        ),
+        editing ? formNode : null,
         global?.blueprintError
           ? h('div', { className: 'mt-action-err', style: { marginBottom: 10 } }, `读不到蓝图库：${global.blueprintError}`)
           : null,
@@ -2429,6 +2508,7 @@ function BlueprintTab({ snapshot }) {
                     h('span', { className: 'mt-grow' }),
                     h('span', { className: 'mt-tag' }, blueprint.origin ?? 'user'),
                     blueprint.version ? h('span', { className: 'mt-tag' }, `v${blueprint.version}`) : null,
+                    h('button', { type: 'button', className: 'mt-btn', onClick: () => openForm(blueprint) }, '编辑'),
                   ),
                   h('p', { className: 'mt-muted-sm', style: { marginTop: 6 } }, blueprint.purpose ?? '（没有写用途）'),
                   h(
@@ -2474,7 +2554,7 @@ function BlueprintTab({ snapshot }) {
       )
     }
 
-function WorkflowTab({ snapshot }) {
+function WorkflowTab({ snapshot, onSave, message, busy }) {
       const global = snapshot.global
       const workflows = global?.workflows ?? []
       const blueprintUse = new Map()
@@ -2482,10 +2562,90 @@ function WorkflowTab({ snapshot }) {
         if (blueprint.workflowId) blueprintUse.set(blueprint.workflowId, (blueprintUse.get(blueprint.workflowId) ?? 0) + 1)
       }
       const gateLabel = { command: '命令验证', review: '审查', archive: '存档' }
+      const [editing, setEditing] = useState(null)
+      const [form, setForm] = useState({ name: '', goal: '', completionCondition: '', gates: 'command, review', templates: '[]', summary: '' })
+      const openForm = (workflow) => {
+        setEditing(workflow?.id ?? '__new')
+        setForm({
+          name: workflow?.name ?? '',
+          goal: workflow?.goal ?? '',
+          completionCondition: workflow?.completionCondition ?? '',
+          gates: (workflow?.gates ?? ['command', 'review']).join(', '),
+          templates: JSON.stringify(
+            (workflow?.templateDefs ?? []).length > 0
+              ? workflow.templateDefs
+              : [
+                  { key: 'T1', title: '定契约', roleId: 'code-front', count: 1, deps: [], gates: ['command'], acceptance: ['契约存在'] },
+                  { key: 'T2', title: '实现', roleId: 'code-front', count: 1, deps: ['T1'], gates: ['command'], acceptance: ['能跑'] },
+                ],
+            null,
+            2,
+          ),
+          summary: '',
+        })
+      }
+      const formNode = h(
+        'section',
+        { className: 'mt-team', style: { marginBottom: 12 } },
+        h('div', { className: 'mt-team-h' }, h('b', null, editing === '__new' ? '新建工作流' : `编辑 ${editing}`), h('span', { className: 'mt-grow' }), h('span', { className: 'mt-muted-sm' }, '模板是 JSON；依赖会按 dag 判环')),
+        h(
+          'div',
+          { className: 'mt-form' },
+          h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '名字'), h('input', { className: 'mt-input', value: form.name, onChange: (event) => setForm({ ...form, name: event.target.value }) })),
+          h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '门禁链（逗号分隔）'), h('input', { className: 'mt-input', value: form.gates, onChange: (event) => setForm({ ...form, gates: event.target.value }) })),
+        ),
+        h('label', { className: 'mt-field', style: { marginTop: 8 } }, h('span', { className: 'mt-field-k' }, '目标'), h('textarea', { className: 'mt-input', rows: 2, value: form.goal, onChange: (event) => setForm({ ...form, goal: event.target.value }) })),
+        h('label', { className: 'mt-field', style: { marginTop: 8 } }, h('span', { className: 'mt-field-k' }, '完成条件'), h('textarea', { className: 'mt-input', rows: 2, value: form.completionCondition, onChange: (event) => setForm({ ...form, completionCondition: event.target.value }) })),
+        h('label', { className: 'mt-field', style: { marginTop: 8 } }, h('span', { className: 'mt-field-k' }, 'TaskTemplate（JSON 数组）'), h('textarea', { className: 'mt-input mt-mono', rows: 8, value: form.templates, onChange: (event) => setForm({ ...form, templates: event.target.value }) })),
+        h('label', { className: 'mt-field', style: { marginTop: 8 } }, h('span', { className: 'mt-field-k' }, '改动摘要（必填）'), h('input', { className: 'mt-input', value: form.summary, onChange: (event) => setForm({ ...form, summary: event.target.value }) })),
+        message ? h('p', { className: 'mt-muted-sm', style: { marginTop: 8 } }, message) : null,
+        h(
+          'div',
+          { className: 'mt-actions', style: { marginTop: 8 } },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'mt-btn primary',
+              disabled: busy,
+              onClick: () => {
+                let templates
+                try {
+                  templates = JSON.parse(form.templates)
+                } catch (cause) {
+                  window.alert('TaskTemplate 不是合法 JSON：' + (cause instanceof Error ? cause.message : String(cause)))
+                  return
+                }
+                onSave(editing, {
+                  id: editing,
+                  summary: form.summary.trim(),
+                  draft: {
+                    name: form.name.trim(),
+                    goal: form.goal.trim(),
+                    completionCondition: form.completionCondition.trim(),
+                    gates: form.gates.split(',').map((item) => item.trim()).filter(Boolean),
+                    taskTemplates: templates,
+                  },
+                })
+              },
+            },
+            busy ? '保存中…' : '保存工作流',
+          ),
+          h('button', { type: 'button', className: 'mt-btn', onClick: () => setEditing(null) }, '收起'),
+        ),
+      )
 
       return h(
         'div',
         null,
+        h(
+          'div',
+          { className: 'mt-actions', style: { marginBottom: 10 } },
+          h('button', { type: 'button', className: 'mt-btn', onClick: () => openForm(null) }, '新建工作流'),
+          h('span', { className: 'mt-grow' }),
+          h('span', { className: 'mt-muted-sm' }, `${workflows.length} 个`),
+        ),
+        editing ? formNode : null,
         global?.workflowError
           ? h('div', { className: 'mt-action-err', style: { marginBottom: 10 } }, `读不到工作流库：${global.workflowError}`)
           : null,
@@ -2519,6 +2679,7 @@ function WorkflowTab({ snapshot }) {
                     h('span', { className: 'mt-grow' }),
                     h('span', { className: 'mt-tag' }, workflow.origin ?? 'user'),
                     workflow.version ? h('span', { className: 'mt-tag' }, `v${workflow.version}`) : null,
+                    h('button', { type: 'button', className: 'mt-btn', onClick: () => openForm(workflow) }, '编辑'),
                   ),
                   h('p', { className: 'mt-muted-sm', style: { marginTop: 6 } }, workflow.goal ?? '（没有写目标）'),
                   h(
@@ -3164,6 +3325,9 @@ function MemberDetail({ member, teamName, onBack }) {
       const [migrateMessage, setMigrateMessage] = useState(null)
       const [globalBusy, setGlobalBusy] = useState(false)
       const [globalMessage, setGlobalMessage] = useState(null)
+      const [definitionBusy, setDefinitionBusy] = useState(false)
+      const [blueprintMessage, setBlueprintMessage] = useState(null)
+      const [workflowMessage, setWorkflowMessage] = useState(null)
       const [approveError, setApproveError] = useState(null)
       const { status, snapshot, error, refresh } = useSnapshot(ctx, activeSessionId)
 
@@ -3272,6 +3436,35 @@ function MemberDetail({ member, teamName, onBack }) {
             setProjectMessage(cause instanceof Error ? cause.message : String(cause))
           } finally {
             setProjectBusy(false)
+          }
+        },
+        [ctx, activeSessionId, refresh],
+      )
+
+      const runDefinitionSave = useCallback(
+        async (command, payload, setMessage) => {
+          const remote = ctx?.remote?.commands
+          if (!remote || typeof remote.execute !== 'function') {
+            setMessage('客户端没有拿到 ctx.remote.commands')
+            return
+          }
+          setDefinitionBusy(true)
+          setMessage(null)
+          try {
+            const execution = await remote.execute(
+              activeSessionId,
+              `${command} ${JSON.stringify(payload)}`,
+              [],
+              new AbortController().signal,
+            )
+            const unwrapped = execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
+            const result = unwrapped?.result
+            setMessage(result?.text ?? '没有返回内容')
+            await refresh()
+          } catch (cause) {
+            setMessage(cause instanceof Error ? cause.message : String(cause))
+          } finally {
+            setDefinitionBusy(false)
           }
         },
         [ctx, activeSessionId, refresh],
@@ -3421,6 +3614,11 @@ function MemberDetail({ member, teamName, onBack }) {
             onUpdate: runGlobalUpdate,
             message: globalMessage,
             busy: globalBusy,
+            onSaveBlueprint: (id, payload) => runDefinitionSave('/myteam_blueprint_save', payload, setBlueprintMessage),
+            onSaveWorkflow: (id, payload) => runDefinitionSave('/myteam_workflow_save', payload, setWorkflowMessage),
+            blueprintMessage,
+            workflowMessage,
+            definitionBusy,
           })
         }
         if (view === 'settings') {
