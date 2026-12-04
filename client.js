@@ -82,6 +82,7 @@ window.__ModuleLoader__.load({
 .mt-ibtn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(0,0,0,.04))}
 .mt-ibtn svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .mt-bar{display:flex;align-items:center;gap:8px;padding:0 22px 12px;flex-wrap:wrap}
+.mt-chipbar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
 .mt-chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb))}
 .mt-body{flex:1;min-height:0;overflow:auto;padding:0 22px 32px}
 .mt-grid{display:grid;gap:10px}
@@ -1179,41 +1180,101 @@ function Memory({ snapshot }) {
     }
 
     /** 成员详情：卡片上被 `…` 收起来的，这里全给。 */
-    function MemberDetail({ member, teamName, onBack }) {
+function MemberDetail({ member, teamName, onBack }) {
       const role = member.role
-      const row = (label, value) =>
-        [h('dt', { key: `${label}-k` }, label), h('dd', { key: `${label}-v` }, value)]
       const list = (items) => (items.length === 0 ? '未声明' : items.join('、'))
+      const name = member.instanceName || member.roleId
+      const kv = (label, value) =>
+        [h('span', { key: `${label}-k`, className: 'mt-k' }, label), h('span', { key: `${label}-v`, className: 'mt-v', title: String(value) }, value)]
+
       return h(
         'div',
         null,
         h('button', { type: 'button', className: 'mt-back', onClick: onBack }, '‹ 返回名册'),
         h(
           'div',
-          { className: 'mt-mcard-h', style: { marginBottom: 10 } },
-          h('span', { className: 'mt-av' }, (member.instanceName || member.roleId).slice(0, 1)),
-          h('span', { className: 'mt-nm', style: { fontSize: 15 } }, member.instanceName || member.roleId),
-          h('span', { className: 'mt-dchip' }, `d${member.depth}`),
-          h('span', { className: 'mt-tag' }, STATUS_ZH[member.status] ?? member.status),
-          h('span', { className: 'mt-grow' }),
-          h('span', { className: 'mt-mono', style: { opacity: 0.7 } }, member.id),
+          { className: 'mt-mem-hd' },
+          h(
+            'div',
+            null,
+            h(
+              'h2',
+              { className: 'mt-h2' },
+              h('span', { className: 'mt-av', style: { marginRight: 8 } }, name.slice(0, 1)),
+              name,
+              h('span', { className: 'mt-tag' }, `d${member.depth}`),
+              h('span', { className: 'mt-tag' }, STATUS_ZH[member.status] ?? member.status),
+            ),
+            h(
+              'p',
+              { className: 'mt-mem-sub' },
+              h('span', { className: 'mt-mono' }, member.id),
+              h('i', { className: 'mt-sep' }),
+              h('span', null, teamName ?? member.teamId),
+              h('i', { className: 'mt-sep' }),
+              h('span', null, `角色 ${role?.name ?? member.roleId}`),
+              h('i', { className: 'mt-sep' }),
+              h('span', null, `gen ${member.generation ?? '—'}`),
+            ),
+          ),
         ),
         h(
-          'dl',
-          { className: 'mt-dl' },
-          row('团队', teamName ?? member.teamId),
-          row('角色', `${role?.name ?? member.roleId}（${member.roleId}）`),
-          row('职责', role?.purpose || '（角色定义未读到）'),
-          row('在做什么', member.doing ? `${member.doing.id} · ${member.doing.title}` : '空闲'),
-          row('工具 allow', list(role?.allow ?? [])),
-          row('工具 deny', list(role?.deny ?? [])),
-          row('Skill', list(role?.skills ?? [])),
-          row('写集', member.patterns.length === 0 ? '只读（写集为空）' : member.patterns.join('、')),
-          row('深度 / 子成员', `d${member.depth} · ${member.children} 个子成员`),
-          row('世代', String(member.generation ?? '—')),
-          row('快照 hash', member.roleHash ?? '—'),
-          row('会话', member.hasSession ? '已绑定' : '未绑定'),
-          row('违规计数', `${member.violations}（提示，判据是完成时的事后核）`),
+          'div',
+          { className: 'mt-chipbar' },
+          h('span', { className: 'mt-chip' }, `深度 ${member.depth}`),
+          h('span', { className: 'mt-chip' }, `${member.children} 个子成员`),
+          h('span', { className: 'mt-chip' }, member.hasSession ? '会话已绑定' : '会话未绑定'),
+          h('span', { className: 'mt-chip mt-mono' }, member.roleHash ? `hash ${String(member.roleHash).slice(0, 12)}` : 'hash 未读到'),
+        ),
+        h('div', { className: 'mt-layer' }, h('b', null, '在做的事'), h('i')),
+        h(
+          'div',
+          { className: 'mt-card' },
+          member.doing
+            ? h(
+                'div',
+                { className: 'mt-line' },
+                h('span', { className: 'mt-line-tx', style: { whiteSpace: 'normal' } }, `${member.doing.id} · ${member.doing.title}`),
+                h('span', { className: 'mt-line-meta' }, STATUS_ZH[member.doing.status] ?? member.doing.status ?? ''),
+              )
+            : h('span', { className: 'mt-muted-sm' }, '空闲（没有进行中的任务）'),
+        ),
+        h('div', { className: 'mt-layer' }, h('b', null, '角色定义'), h('span', null, '聘任快照'), h('i')),
+        h(
+          'div',
+          { className: 'mt-card' },
+          h(
+            'div',
+            { className: 'mt-team-meta' },
+            kv('职责', role?.purpose || '（角色定义未读到）'),
+            kv('工具 allow', list(role?.allow ?? [])),
+            kv('工具 deny', list(role?.deny ?? [])),
+            kv('Skill', list(role?.skills ?? [])),
+          ),
+        ),
+        h('div', { className: 'mt-layer' }, h('b', null, '写集'), h('span', null, member.patterns.length === 0 ? '只读' : `${member.patterns.length} 条`), h('i')),
+        h(
+          'div',
+          { className: 'mt-card' },
+          member.patterns.length === 0
+            ? h('span', { className: 'mt-muted-sm' }, '写集为空：这个成员只能读。')
+            : h(
+                'div',
+                { className: 'mt-kws' },
+                member.patterns.map((pattern) => h('span', { key: pattern, className: 'mt-kw mt-mono' }, pattern)),
+              ),
+        ),
+        h('div', { className: 'mt-layer' }, h('b', null, '记录'), h('i')),
+        h(
+          'div',
+          { className: 'mt-card' },
+          h(
+            'div',
+            { className: 'mt-team-meta' },
+            kv('roleHash', member.roleHash ?? '—'),
+            kv('违规计数', `${member.violations}（提示；判据是完成时的事后核）`),
+            kv('世代 / 深度', `gen ${member.generation ?? '—'} · d${member.depth}`),
+          ),
         ),
       )
     }

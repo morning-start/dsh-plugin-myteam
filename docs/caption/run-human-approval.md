@@ -435,3 +435,9 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   证据是独立实体，按 `taskId` 归到任务下。面板不用为此再发一次查询。
 - 真机：`task-4-fc355e6a` 详情显示 2 条证据、1 次尝试（submitted）、1 条裁决（pass）。
 - 截图 `docs/caption/task-detail-2026-12-04.png`；单测 `the board carries what the task detail view needs`。
+
+### 3.9 成员详情按 p-role 重排（2026-12-04）
+
+- 头部：头像 + 名字 + 深度 + 状态；子行：成员 id、团队、角色名、gen；chips：深度 / 子成员数 / 会话绑定 / roleHash。
+- 分节：**在做的事**（当前任务 + 状态）、**角色定义**（职责 / allow / deny / Skill）、**写集**（为空写「只能读」）、**记录**（roleHash / 违规计数 / 世代）。
+- 截图 docs/caption/member-detail-2026-12-04.png。
