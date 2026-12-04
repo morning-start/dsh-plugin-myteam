@@ -364,6 +364,9 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   面板显示 title、没填才退回 id。截图 `docs/caption/memory-page-2026-12-04.png`。
 - **概览页**（2026-12-04）：加了「N 个计划等你确认」提示条（`planned` 的 Run）+「去确认」跳到运行页；
   截图 `docs/caption/overview-page-2026-12-04.png`。任务 / 团队 / 运行 / 知识四页仍是临时的样子。
+- **任务页**（2026-12-04）：按 `p-tasks.html` 的看板重排——顶部一行计数（任务 / 在跑 / 待裁决），
+  列头带状态点与计数，卡片是「短号 + zone 标签 / 标题 / 负责人 / 等依赖」四层；
+  截图 `docs/caption/tasks-page-2026-12-04.png`。
 
 ### 3.4 派活时把经验带上（hindsight 闭环，2026-12-04）
 

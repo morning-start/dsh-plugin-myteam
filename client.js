@@ -127,6 +127,11 @@ window.__ModuleLoader__.load({
 .mt-col-h{display:flex;justify-content:space-between;font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));margin-bottom:8px}
 .mt-task{border:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));border-radius:8px;padding:7px 9px;font-size:13px;background:var(--dsw-alias-bg-layer-1,var(--dsh-card,transparent))}
 .mt-task+.mt-task{margin-top:6px}
+.mt-task-h{display:flex;align-items:center;gap:6px;margin-bottom:3px}
+.mt-task-m{font-size:12px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mt-dep{font-size:12px;color:var(--mt-gate,var(--dsw-alias-state-warning-primary,#b45309));margin-top:3px}
+.mt-col-h .mt-dot{width:6px;height:6px}
+.mt-col-n{margin-left:auto;font-variant-numeric:tabular-nums}
 .mt-task .mt-t1{font-weight:500;margin-bottom:1px}
 .mt-task .mt-mono{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mt-empty{padding:14px 0;font-size:13px;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167))}
@@ -433,13 +438,21 @@ window.__ModuleLoader__.load({
       const board = snapshot.board ?? { columns: {}, tasks: [] }
       const byId = new Map((board.tasks ?? []).map((task) => [task.id ?? task.taskId, task]))
       const memberName = new Map((snapshot.members ?? []).map((m) => [m.id, m.instanceName || m.roleId]))
+      const DOT = { ready: 'run', blocked: 'idle', running: 'run', gate: 'gate', done: 'idle', cancelled: 'idle' }
       return h(
         'div',
         null,
         h(Unavailable, { snapshot }),
+        h('p', { className: 'mt-mem-sub' },
+          h('span', null, `${(board.tasks ?? []).length} 个任务`),
+          h('i', { className: 'mt-sep' }),
+          h('span', null, `${(board.columns?.running ?? []).length} 个在跑`),
+          h('i', { className: 'mt-sep' }),
+          h('span', null, `${(board.columns?.gate ?? []).length} 个待裁决`),
+        ),
         h(
           'div',
-          { className: 'mt-cols' },
+          { className: 'mt-cols', style: { marginTop: 12 } },
           BUCKETS.map(([bucket, label]) => {
             const ids = board.columns?.[bucket] ?? []
             return h(
@@ -448,23 +461,30 @@ window.__ModuleLoader__.load({
               h(
                 'div',
                 { className: 'mt-col-h' },
+                h('span', { className: `mt-dot ${DOT[bucket] ?? 'idle'}` }),
                 h('span', null, label),
-                h('span', null, String(ids.length)),
+                h('span', { className: 'mt-col-n' }, String(ids.length)),
               ),
               ids.length === 0
                 ? h('div', { className: 'mt-empty', style: { padding: 0, fontSize: 12 } }, '—')
                 : ids.map((id) => {
                     const task = byId.get(id) ?? {}
-                    const who = task.assigneeId ? memberName.get(task.assigneeId) : null
+                    const who = task.assignee ? memberName.get(task.assignee) : null
+                    const waiting = task.waitingFor ?? []
                     return h(
                       'div',
                       { key: id, className: 'mt-task' },
-                      h('div', { className: 'mt-t1' }, task.title ?? id),
                       h(
                         'div',
-                        { className: 'mt-mono', style: { opacity: 0.7 } },
-                        [id, task.zone, who].filter(Boolean).join(' · '),
+                        { className: 'mt-task-h' },
+                        h('span', { className: 'mt-mono' }, shortId(id)),
+                        task.zone ? h('span', { className: 'mt-tag' }, task.zone) : null,
                       ),
+                      h('div', { className: 'mt-t1' }, task.title ?? id),
+                      h('div', { className: 'mt-task-m' }, who ? `负责人：${who}` : '未指派'),
+                      waiting.length > 0
+                        ? h('div', { className: 'mt-dep' }, `等 ${waiting.map((dep) => shortId(dep)).join('、')}`)
+                        : null,
                     )
                   }),
             )
