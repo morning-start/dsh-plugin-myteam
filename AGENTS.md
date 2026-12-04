@@ -257,7 +257,7 @@ Effect 同 key + 同 payload hash = 重复（返第一份回执），同 key 不
 
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
-暂停只拦新派活、在跑的不强制打断（**暂停命令本身还没实现**，只有事件类型）。
+暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。
 
 每一批的过程、死路和"没验到什么"都在 [docs/caption/](docs/caption/) 里，接手时先读最近一份。
 **未验清单跟着走，不会自己消失**：U-7 有真机证据（成员会话只剩 3 个 `myteam_*`，队长工具一个没有）；
