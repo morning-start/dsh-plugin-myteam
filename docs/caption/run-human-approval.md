@@ -1019,3 +1019,22 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 成员详情（名册点进去）加了「看子代理记录」按钮：展开后显示最近 40 条，只读。
 - **没验到**：沙盒里点开的会话 `resume failed`（会话状态坏了，面板整块读不到），所以这一轮**没有真机截图**；
   单测 3 条（成功 / 非成员会话拒绝 / 未加载如实说）。总数 560 pass。
+
+### 3.54 子代理记录真机验通（2026-12-05）
+
+- 用**测试项目**（沙盒 `sandbox dsh-myteam/dev`，不是 noval-studio）重新开了一个 MyTeam 会话：
+  `myteam_init` → 建 `team-1-11f3ce90` → 补 zone（product / app / tests，revision 3→4）→
+  聘出 product `member-5-f4cb5319` / engineer `member-7-fe3f3028` / reviewer `member-9-be43517e`。
+- 面板：团队 → 内置队 → 成员「工程师」→「看子代理记录」→ **真读到会话内容**（思考、→ 工具调用、工具结果）。
+- 这一轮顺手修了四个真问题：
+  1. **preset 新建失败**：`agent-preset/invalid: … openMemoryStore is not a function` ——
+     `index.js` 的 `Promise.all` 数组多了一个 import 但解构没加对应项，后面全部错位。已对齐并验证新会话能建。
+  2. **角色定义显示「未读到」**：面板只读项目角色库，内置三人群只在全局库 → 新增 `memberRoles`
+     （项目优先、全局兜底）只喂成员卡；项目「定义」页仍然只列项目角色（不混全局）。
+  3. **卸载的成员会话读不到**：`sessions.get` 为空时先用 `agents.ensureLoaded({host,id})` 恢复（不启动回合）再读；
+     `ensureLoaded` 的正确形状是 `{host,id}`（不是裸 id）。
+  4. **记录不可读**：`assistant/message` 的 `content` 数组压成「（思考）… / → read / 正文」；
+     `tool/call` 显示 `→ name args`、`tool/result` 显示 `← …`；`step/*` 心跳事件过滤掉。
+- 截图 `docs/caption/member-log-2026-12-05.png`。单测 562 pass（member-log 5 条）。
+- 注意：`tmp/edge-profile` 是跑 CDP 时留下的 Edge 配置，会被 `depends:bare-name` 扫到（里面是浏览器扩展）；
+  验证完要删掉或移到仓库外，否则 check 会红。

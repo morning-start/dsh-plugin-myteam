@@ -402,9 +402,10 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 **修**：`myteam_appoint` 原来只读项目角色库，内置角色在全局库 → 补"项目 → 全局"回退（契约 02/04 TM1 支持）。
 **没验到**：派活起（`subagent is unavailable`，与 §3.32 同一宿主限制），所以闭环保留为待验。557 pass。
 
-**子代理记录**（2026-12-04）：`/myteam_member_log {sessionId}` 只读本项目成员会话最近 N 条事件；
-成员详情加「看子代理记录」。名册本来就是子代理列表（member → sessionRef）；但 `subagent` 工具临时建的
-子代理**不在**名册里，当前没有列表。**没验到**真机：沙盒会话 `resume failed`，只过了单测（560 pass）。
+**子代理记录真机验通**（2026-12-05）：测试项目（沙盒 dev）里聘出三内置角色，成员「工程师」→「看子代理记录」
+真读到思考 / → 工具调用 / 工具结果。顺手修了：preset 新建失败（`Promise.all` 解构错位 → `openMemoryStore` 不是函数）、
+成员卡角色「未读到」（`memberRoles` 项目优先全局兜底）、卸载会话读不到（`agents.ensureLoaded({host,id})`）、
+记录是一屏转义 JSON（现在压成一行：思考 / → 工具 / 结果，step 事件过滤）。
 
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；

@@ -211,10 +211,12 @@ export function buildPanelSnapshot(projection, options = {}) {
   // 卡片要显示职责 / 工具 / Skill，所以由调用方把定义读好传进来（`options.roles`）；
   // 读不到就是 `null`——卡片照实写"定义未读到"，不拿示例内容填空。
   const roles = options.roles ?? null
+  // 成员卡的人设：项目定义 + 全局库兜底（聘任就是这么解析的，卡片不能比聘任更窄）
+  const memberRoles = options.memberRoles ?? roles
   /** @param {string} roleId */
   const roleOf = (roleId) => {
-    if (!roles) return null
-    const role = typeof roles.get === 'function' ? roles.get(roleId) : roles[roleId]
+    if (!memberRoles) return null
+    const role = typeof memberRoles.get === 'function' ? memberRoles.get(roleId) : memberRoles[roleId]
     if (!role) return null
     const capability = role.capability ?? {}
     const profile = role.profile ?? {}

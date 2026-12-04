@@ -66,6 +66,7 @@ export async function apply(ctx, config) {
     { updateWorkflow, validateWorkflow, workflowHashOf },
     { createDefinitionSaveCommand },
     { createGlobalCopyCommand, createGlobalArchiveCommand },
+    { createMemberLogCommand },
     { openMemoryStore },
     { openEffectReceipts },
   ] = await Promise.all([
@@ -530,9 +531,15 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
             }
           }
 
+          // 成员卡的人设来源：项目优先，全局兜底（内置三人群只种在全局库；聘任也这么解析，契约 02/04 TM1）。
+          // 注意不要写进上面的 roles —— 那是项目定义页的列表，混进全局角色会让"项目里有什么"说谎。
+          const memberRoles = new Map(globalRoles)
+          for (const [id, role] of roles) memberRoles.set(id, role)
+
           return handlePanelRequest(rt.projection, invocation.rawInput, {
             now: clock.now(),
             roles,
+            memberRoles,
             memory: memoryStore.ok ? memoryStore.value : null,
             effects: effectReceipts.ok ? effectReceipts.value : null,
             session: { preset, isMyTeam: isMyTeamSession },
@@ -608,6 +615,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   const archiveGlobalDefinition = createGlobalArchiveCommand({ repositories: { global: globalRepositories } })
   const readMemberLog = createMemberLogCommand({
     runtime: rt,
+    ensureLoaded: (id) => agents.ensureLoaded({ host: 'dsh', id }),
     sessionsGet: (id) => {
       try {
         return ctx.sessions?.get?.(id) ?? null

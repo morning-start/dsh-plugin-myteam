@@ -52,3 +52,47 @@ test('a member session that is not loaded says so instead of pretending it is em
   assert.equal(result.kind, 'error')
   assert.match(result.text, /没有加载/)
 })
+test('an unloaded member session is resumed once before reading', async () => {
+  let loaded = false
+  const cmd = createMemberLogCommand({
+    runtime: { projection: projectionWithMembers() },
+    sessionsGet: (id) =>
+      loaded && id === 'session-2'
+        ? { eventsSnapshot: [{ type: 'assistant/message', payload: { text: '回来了' } }] }
+        : null,
+    ensureLoaded: async (id) => {
+      if (id === 'session-2') loaded = true
+    },
+  })
+  const result = await cmd(JSON.stringify({ sessionId: 'session-2' }))
+  assert.equal(result.kind, 'success')
+  assert.match(result.text, /回来了/)
+})
+
+test('model content blocks are flattened into readable text, not raw JSON', async () => {
+  const cmd = createMemberLogCommand({
+    runtime: { projection: projectionWithMembers() },
+    sessionsGet: () => ({
+      eventsSnapshot: [
+        {
+          type: 'assistant/message',
+          payload: {
+            message: {
+              role: 'assistant',
+              content: [
+                { type: 'reasoning', text: '先读文件' },
+                { type: 'tool-call', name: 'read' },
+                { type: 'text', text: '读完了' },
+              ],
+            },
+          },
+        },
+      ],
+    }),
+  })
+  const result = await cmd(JSON.stringify({ sessionId: 'session-2' }))
+  assert.equal(result.kind, 'success')
+  assert.match(result.text, /读完了/)
+  assert.match(result.text, /→ read/)
+  assert.doesNotMatch(result.text, /"type":"text"/)
+})
