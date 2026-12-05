@@ -20,7 +20,7 @@
 - [x] 5f. team（名册树 / 子代理 / 建队与聘成员表单）→ `client/views/team.js` — 见 §10
 - [x] 5g. member-detail（子代理记录）→ 同 `team.js` — 见 §10
 - [x] 5h. knowledge（列表 / 详情）→ `client/views/knowledge.js` — 见 §11（提案入口在面板表单外）
-- [ ] 5i. memory
+- [x] 5i. memory → `client/views/memory.js` — 见 §12
 - [ ] 5j. defs（项目角色 / 全局库 / 蓝图 / 工作流 / 角色详情）
 - [ ] 5k. settings
 - [ ] 5l. audit
@@ -193,4 +193,17 @@
     superseded 指向、详情 actor/ids/正文、（无）与（没有正文）与队长 actor。
   - `npm test` → 663 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
 - 说明：面板没有"新建知识提案"表单（提案是成员/队长的工具动作），所以本页只有列表与详情。
+- Outcome: done
+
+## 12. 视图 5i：记忆
+
+- Saw: 记忆页先判"存储没打开 / 读不到"（不能显示成空），再按 bank 分组；每个 bank 只展示最近 5 条，
+  页脚按 `archivedAt` / `writers` 说明还能不能写。
+- Did: 新增 `client/views/memory.js`（`renderMemory`）与 `test/unit/client-view-memory.test.js`（4 条）。
+- Evidence:
+  - 首轮 1 red：成员 bank 断言的兜底标题没生效——fixture 里 bank 自带 `title`，兜底分支没走到；
+    改成 `title: undefined` 后通过，说明"标题兜底"这条路径确实被测到。
+  - `node --test test/unit/client-view-memory.test.js` → 4 pass：关闭/读不到、空 bank 指引、
+    bank 标题 + 计数 + 最近 5 条 + 成员/队长标注 + 可写页脚、归档页脚、成员 bank 兜底标题 + 只有队长可写。
+  - `npm test` → 667 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
 - Outcome: done
