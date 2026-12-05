@@ -357,10 +357,20 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     }
     return rt.withRoot(root, fn)
   }
-  const wrapTool = (tool) => ({
-    ...tool,
-    run: (args, actor, sessionId) => withSessionProject(sessionId, () => tool.run(args, actor, sessionId)),
-  })
+  const wrapTool = (tool) => {
+    // 宿主调的是 `execute(args, exec)`，不是 `run`。真机踩过：只包 run 等于没包，
+    // 工具拿到的是未绑定项目的 store / 空投影，报 PROJECT_NOT_INITIALIZED。
+    const wrapped = { ...tool }
+    if (typeof tool.execute === 'function') {
+      wrapped.execute = (args, exec) =>
+        withSessionProject(/** @type {any} */ (exec)?.agent?.id ?? null, () => tool.execute(args, exec))
+    }
+    if (typeof tool.run === 'function') {
+      wrapped.run = (args, actor, sessionId) =>
+        withSessionProject(sessionId ?? actor?.session?.id ?? null, () => tool.run(args, actor, sessionId))
+    }
+    return wrapped
+  }
   const wrapCommand = (command) => ({
     ...command,
     handler: (invocation) =>

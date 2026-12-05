@@ -129,3 +129,23 @@
 - 下一步（建议单开一轮）：读宿主的工具执行器（`@deepseek-ai/dsh-tools` 的 `register` / `executable`）
   确认它传给我们的到底是什么参数、以及是否有"执行上下文"注入点（例如 register 里声明 `withContext`）；
   再决定是改包装位置，还是把项目根改为在工具注册时按会话显式传入。
+
+## 6. 根因找到：工具走 `execute`，我们只包了 `run`（已修）
+
+- 根因：`createCaptainTools` / `createMemberTools` 造出来的工具暴露的是 `execute(args, exec)`，
+  而 `wrapTool` 只替换了 `run`。宿主调 `execute`，于是 `withSessionProject` 从未执行，
+  store / projection 拿不到 ALS 上下文，报 `PROJECT_NOT_INITIALIZED`（那句话来自 `project-runtimes` 的
+  `requireCurrent`，不是宿主）。第 4 轮"搜索不到错误文本"是因为只搜了 `index.js`，没搜 `src/adapters/`。
+- 修法：`wrapTool` 同时包 `execute`（用 `exec.agent.id` 绑根）和 `run`（兼容旧签名）；
+  其余包装逻辑不动。
+- Evidence（真机，dev 沙盒）：
+  - 队长会话里调用 `myteam_create_team` 成功：`team-1-c66354a5`，写入 `team__team-1-c66354a5__1.json`；
+  - 团队页出现「追加验证队」，`rev 1`，0 名成员；
+  - 点「批量追加」→ 追加向导正确显示 `teamId：team-1-c66354a5`、在册成员为空、
+    选择 reviewer 后生成：
+    `/myteam_global_copy {"kind":"role","id":"reviewer","to":"project"}` +
+    `1) myteam_appoint {"teamId":"team-1-c66354a5","roleId":"reviewer"}`（无 create_team，编号从 1）；
+  - `window.__errs` 为空。
+- 这次修复同时把上一轮"指令发出去也跑不通"的阻塞解掉了；面板 → 队长执行的链路恢复。
+- 回归风险：`run` 路径仍保留包装；命令（`wrapCommand`）不受影响。
+- Outcome: done（P1–P3 全部真机可达；703 pass / 12 pass）
