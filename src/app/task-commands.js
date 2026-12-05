@@ -16,7 +16,8 @@ import { createEvent } from '../domain/events.js'
 import { planCompletion, planVerdict } from '../domain/review.js'
 import { checkScope } from '../domain/scope.js'
 import { planDependency, planDependencyRemoval, planTaskCreation } from '../domain/task-plan.js'
-import { applyEvent, ENTITY_STATE } from '../domain/projection/index.js'
+import { ENTITY_STATE } from '../domain/projection/index.js'
+import { createAppendOne } from './append-one.js'
 import { listOf } from '../domain/projection/core.js'
 import { canApply } from '../domain/task-machine.js'
 
@@ -92,19 +93,8 @@ export function createTaskCommands(deps) {
     return ok(undefined)
   }
 
-  /**
-   * @param {import('../domain/projection/core.js').Projection} projection
-   * @param {any} event
-   */
-  async function appendOne(projection, event) {
-    const written = await deps.store.append(event)
-    if (!written.ok) return written
-    const next = applyEvent(projection, event)
-    if (!next.ok) {
-      return fail('INTERNAL', `the event just written cannot be folded: ${next.error.message}`)
-    }
-    return ok({ event, projection: next.value })
-  }
+  /** 写一条事件并返回新投影（实现见 append-one.js）。 */
+  const appendOne = createAppendOne(deps.store)
 
   return {
     /**

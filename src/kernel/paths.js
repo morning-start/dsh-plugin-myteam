@@ -13,11 +13,8 @@ export const MYTEAM_DIR = '.dsh-myteam'
 /** 定义子目录（项目与全局同名）。 */
 export const ROLES_DIR = 'roles'
 export const TEAMS_DIR = 'teams'
+export const BLUEPRINTS_DIR = 'blueprints'
 export const WORKFLOWS_DIR = 'workflows'
-
-/** 只在本项目里有意义的两个目录。 */
-export const EXPORT_DIR = 'export'
-export const SCRATCH_DIR = 'scratch'
 
 /**
  * 拼一个定义文件路径。

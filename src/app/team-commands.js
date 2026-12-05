@@ -23,7 +23,8 @@ import { MEMBER_EDGES } from '../domain/projection/member.js'
 import { planAppointment, planTeamCreation, requireActiveTeam } from '../domain/appointment.js'
 import { planClone } from '../domain/clone.js'
 import { createEvent } from '../domain/events.js'
-import { applyEvent, ENTITY_STATE } from '../domain/projection/index.js'
+import { ENTITY_STATE } from '../domain/projection/index.js'
+import { createAppendOne } from './append-one.js'
 import { hasLiveAttempt, liveClonesOf } from '../domain/workload.js'
 
 /**
@@ -47,21 +48,8 @@ export function createTeamCommands(deps) {
     return ok(undefined)
   }
 
-  /**
-   * 写一条事件并返回新投影。**唯一的写入口。**
-   * @param {import('../domain/projection/core.js').Projection} projection
-   * @param {import('../kernel/types.js').EventRecord} event
-   */
-  async function appendOne(projection, event) {
-    const written = await deps.store.append(event)
-    if (!written.ok) return written
-    const next = applyEvent(projection, event)
-    if (!next.ok) {
-      // 自己刚造的事件折不動 = 造事件的代码有 bug，不是用户的问题
-      return fail('INTERNAL', `the event just written cannot be folded: ${next.error.message}`)
-    }
-    return ok({ event, projection: next.value })
-  }
+  /** 写一条事件并返回新投影。**唯一的写入口。** */
+  const appendOne = createAppendOne(deps.store)
 
   return {
     /**

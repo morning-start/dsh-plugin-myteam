@@ -16,6 +16,7 @@ import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { DEFAULT_ZONES, openProject } from './src/domain/project.js'
+import { BLUEPRINTS_DIR, WORKFLOWS_DIR } from './src/kernel/paths.js'
 import { readBuiltinDefinitions } from './src/adapters/builtin-definitions.js'
 import { seedBuiltinDefinitions } from './src/app/builtin-seeding.js'
 import { createProjectBootstrap } from './src/app/project-bootstrap.js'
@@ -116,14 +117,14 @@ export async function apply(ctx, config) {
   const globalDefinitions = createDefinitionStore(globalRoot)
   const globalBlueprints = createDefinitionRepository({
     definitions: globalDefinitions,
-    dir: 'blueprints',
+    dir: BLUEPRINTS_DIR,
     validate: validateBlueprint,
     hashOf: blueprintHashOf,
     label: 'blueprint',
   })
   const globalWorkflows = createDefinitionRepository({
     definitions: globalDefinitions,
-    dir: 'workflows',
+    dir: WORKFLOWS_DIR,
     validate: validateWorkflow,
     hashOf: workflowHashOf,
     label: 'workflow',
@@ -171,14 +172,14 @@ export async function apply(ctx, config) {
         role: runtimeRef.rolesFor(root),
         blueprint: createDefinitionRepository({
           definitions,
-          dir: 'blueprints',
+          dir: BLUEPRINTS_DIR,
           validate: validateBlueprint,
           hashOf: blueprintHashOf,
           label: 'blueprint',
         }),
         workflow: createDefinitionRepository({
           definitions,
-          dir: 'workflows',
+          dir: WORKFLOWS_DIR,
           validate: validateWorkflow,
           hashOf: workflowHashOf,
           label: 'workflow',

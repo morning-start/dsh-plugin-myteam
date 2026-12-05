@@ -43,6 +43,37 @@ const text = (value) => [{ type: 'text', text: value }]
 const failure = (code, message) => ({ ok: false, code, message })
 
 /**
+ * 角色定义按 TM1 解析：项目库优先，项目里没有就回退到全局库（内置角色在那里）。
+ * 返回 repository.read 的形状；没有角色库时返回 null。失败**不在这里吞**，交回调用方决定。
+ * @param {{ runtime: { rolesFor: (root: string) => any }, globalRoles?: () => any }} deps
+ * @param {string | null} root
+ * @param {string} roleId
+ */
+async function loadRole(deps, root, roleId) {
+  const roles = deps.runtime.rolesFor(root)
+  let loaded = roles ? await roles.read(roleId) : null
+  if (loaded && !loaded.ok && loaded.error?.code === 'NOT_FOUND' && deps.globalRoles) {
+    const globalRoles = deps.globalRoles()
+    if (globalRoles) loaded = await globalRoles.read(roleId)
+  }
+  return loaded
+}
+
+/**
+ * 把角色定义压成 spawn / 聘任要的形状（只带注入需要的三样）。
+ * @param {any} loaded `loadRole` 的返回，或 null
+ */
+function roleForSpawn(loaded) {
+  return loaded?.ok
+    ? {
+        id: loaded.value.id,
+        profile: loaded.value.profile,
+        toolPolicy: loaded.value.capability?.toolPolicy ?? { allow: [], deny: [] },
+      }
+    : null
+}
+
+/**
  * @param {{ runtime: { refresh: () => Promise<any>, projection: any },
  *           member: { report: Function, recordEvidence: Function },
  *           knowledge: { proposeKnowledge: Function },
@@ -339,16 +370,7 @@ export function createMemberTools(deps) {
       // 分身的工具面与人设必须和本体一致（K1）：读本体那份角色定义，不要重新挑一个角色。
       let role = null
       try {
-        const projectRoles = deps.runtime.rolesFor?.(root) ?? null
-        let loaded = projectRoles ? await projectRoles.read(body.data.roleId) : null
-        if (loaded && !loaded.ok && loaded.error?.code === 'NOT_FOUND' && deps.globalRoles) loaded = await deps.globalRoles().read(body.data.roleId)
-        if (loaded?.ok) {
-          role = {
-            id: loaded.value.id,
-            profile: loaded.value.profile,
-            toolPolicy: loaded.value.capability?.toolPolicy ?? { allow: [], deny: [] },
-          }
-        }
+        role = roleForSpawn(await loadRole(deps, root, body.data.roleId))
       } catch {
         /* 读不到角色定义不阻断：会话照建，人设注入会走兜底 */
       }
@@ -677,22 +699,11 @@ export function createCaptainTools(deps) {
         // 成员的工具面与人设来自**角色定义**，不是来自一个专属预设：
         // 聘任时把角色的 profile / toolPolicy 读出来，交给创建钩子注入。
         const roles = deps.runtime.rolesFor(root)
-        let loadedRole = roles ? await roles.read(args.roleId) : null
-        // TM1：角色可以从**本项目 / 全局库**解析。项目里没有就回退到全局库（内置角色就在那里）。
-        if (loadedRole && !loadedRole.ok && loadedRole.error.code === 'NOT_FOUND' && deps.globalRoles) {
-          const globalRoles = deps.globalRoles()
-          if (globalRoles) loadedRole = await globalRoles.read(args.roleId)
-        }
+        const loadedRole = await loadRole(deps, root, args.roleId)
         if (loadedRole && !loadedRole.ok) {
           return { ok: false, code: loadedRole.error.code, message: loadedRole.error.message }
         }
-        const role = loadedRole?.ok
-          ? {
-              id: loadedRole.value.id,
-              profile: loadedRole.value.profile,
-              toolPolicy: loadedRole.value.capability?.toolPolicy ?? { allow: [], deny: [] },
-            }
-          : null
+        const role = roleForSpawn(loadedRole)
 
         // 没有 Agents 端口时仍然允许聘任，但要在返回里说清楚——**不能让人以为成员能干活了**。
         let sessionRef = null
@@ -985,23 +996,11 @@ export function createCaptainTools(deps) {
         if (deps.agents && deps.ids && typeof deps.agents.isLive === 'function') {
           const alive = await deps.agents.isLive({ host: 'dsh', id: memberSessionId })
           if (alive.ok && alive.value.live === false) {
-            const roles = deps.runtime.rolesFor(root)
-            let loadedRole = roles ? await roles.read(member.data.roleId) : null
-            // 内置角色在全局库：与 myteam_appoint 同一条回退（TM1）
-            if (loadedRole && !loadedRole.ok && loadedRole.error.code === 'NOT_FOUND' && deps.globalRoles) {
-              const globalRoles = deps.globalRoles()
-              if (globalRoles) loadedRole = await globalRoles.read(member.data.roleId)
-            }
+            const loadedRole = await loadRole(deps, root, member.data.roleId)
             if (loadedRole && !loadedRole.ok) {
               return { ok: false, code: loadedRole.error.code, message: loadedRole.error.message }
             }
-            const role = loadedRole?.ok
-              ? {
-                  id: loadedRole.value.id,
-                  profile: loadedRole.value.profile,
-                  toolPolicy: loadedRole.value.capability?.toolPolicy ?? { allow: [], deny: [] },
-                }
-              : null
+            const role = roleForSpawn(loadedRole)
             const spawned = await deps.agents.spawn({
               sessionId: deps.ids.next('session'),
               parentSessionId: sessionId,

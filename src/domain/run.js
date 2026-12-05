@@ -7,8 +7,6 @@
 
 import { fail, ok } from '../kernel/result.js'
 
-export const RUN_STATUSES = Object.freeze(['planned', 'running', 'completed', 'cancelled'])
-
 export const RUN_TRANSITIONS = Object.freeze({
   start: Object.freeze({ from: Object.freeze(['planned']), to: 'running' }),
   complete: Object.freeze({ from: Object.freeze(['running']), to: 'completed' }),
