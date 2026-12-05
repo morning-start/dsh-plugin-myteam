@@ -21,7 +21,7 @@
 - [x] 5g. member-detail（子代理记录）→ 同 `team.js` — 见 §10
 - [x] 5h. knowledge（列表 / 详情）→ `client/views/knowledge.js` — 见 §11（提案入口在面板表单外）
 - [x] 5i. memory → `client/views/memory.js` — 见 §12
-- [ ] 5j. defs（项目角色 / 全局库 / 蓝图 / 工作流 / 角色详情）
+- [x] 5j. defs（项目角色 / 全局库 / 蓝图 / 工作流 / 角色详情）→ `client/views/definitions.js` — 见 §15
 - [x] 5k. settings → `client/views/settings.js` — 见 §14
 - [x] 5l. audit → `client/views/audit.js` — 见 §13
 - [ ] 6. 入口收口：`client.js` 生成物，`client/entry.js` 只装配 — 检查：模块 id / 两个注册名 / STYLE_ID 与基线一致
@@ -227,4 +227,25 @@
   - `node --test test/unit/client-view-settings.test.js` → 7 pass：项目/存储字段、未初始化原因、
     回执 error/空/倒序、迁移 dryRun + busy + 输出、add/remove zone 回调载荷、无 onUpdate 只读骨架、写入消息。
   - `npm test` → 677 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
+- Outcome: done
+
+## 15. 视图 5j：定义页（项目角色 / 全局库 / 蓝图 / 工作流 / 角色详情）
+
+- Saw: 这是单文件里最大的一块：项目角色卡、角色详情、全局角色卡 + 内联编辑表单、蓝图页签、工作流页签，
+  三者共用 `definitionActions`（复制到项目 / 下架）与门禁标签映射；蓝图 / 工作流表单要解析队形、JSON 模板。
+- Did: 新增 `client/views/definitions.js`（`renderDefinitions` / `renderRoleDetail` / `renderGlobalLibrary` /
+  `GlobalRoles` / `BlueprintTab` / `WorkflowTab` / `definitionActions`），新增 `test/unit/client-view-definitions.test.js`（10 条）；
+  测试里加了一个最小状态 hook 容器（`makeHooks` + `draw`），可以"点开表单 → 再画一次 → 点保存"验证回调载荷，
+  不需要 React。
+- Evidence:
+  - `node --test test/unit/client-view-definitions.test.js` → 10 pass（首轮即绿）：
+    项目定义头 / zone 计数 / 角色卡 chips（工具 5、写集 2、在岗 1）/ 点卡进详情；
+    角色详情人设 / 工具 / 写读集 / Skill / 历史；无 instructions 与空工具面的文案；
+    全局库头 + 三个页签计数 + 根路径；全局角色卡编辑 → 保存载荷（profile + capability patch）；
+    内置角色无编辑无下架、仍可复制；蓝图卡片队形 / 工作流名 / 默认行 / 内置隐藏编辑；
+    新建蓝图表单 → 保存载荷（`__new`、roster、concurrency 3）；
+    工作流门禁链 / 被引用 1 个蓝图 / 模板行；新建工作流 → 保存载荷（2 个模板、gates）。
+  - `npm test` → 687 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
+- 说明：这些视图仍未接入 `client.js`（第 6 步），表单里的输入交互（打字）不在本轮验证范围；
+  保存载荷按初始值断言，证明"点击 → 组装 → 回调"这条链是通的。
 - Outcome: done
