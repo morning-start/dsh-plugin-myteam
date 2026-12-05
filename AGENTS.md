@@ -435,6 +435,12 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 桌面那次“成功”是因为聘任后立刻派活、成员还活着。修法建议 **A. 投递失败时按需换绑**（新 spawn + `member.rebound`，模型已有该事件），
 待拍板；B/C 的代价写在台账 §3.62。本轮没改投递代码。
 
+**冷成员投递修好**（2026-12-05）：根因是 `spawn` provider 不能冷续（§3.62）。派活前 `agents.isLive` 探活，
+不活就 spawn 新会话 + `member.rebound`（gen+1）+ refresh，再 assign 再投递；送不到仍回滚。
+新增 `team-commands.rebindSession`（队长、非 active/同会话/有活跃 attempt 拒绝）、`agents.isLive`；
+真机：`session-4-c3953ea4` → `session-1-f0c5c102`（gen 2），成员收到工单后 progress/submit，
+并用 `myteam_clone_self` 派分身写完 `src/a.txt`/`src/b.txt`。577 pass。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

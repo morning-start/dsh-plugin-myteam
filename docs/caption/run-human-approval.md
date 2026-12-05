@@ -1182,3 +1182,12 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 | B. 换成 `fork` provider | 成员用 fork 造，冷续可能可用 | fork 会继承队长历史，成员身份/上下文会串，且未验证 fork 是否真支持冷续 |
 | C. 开局常驻 | 开局 prompt 改成“轮询等工单” | 一直烧 token；与 D27 的精神相反，不采纳 |
 - 本轮只定位、**没改投递代码**：方案 A 会动 assign 的事件顺序，属于模型决定，等拍板。
+
+### 3.63 冷成员投递修好：投递前换绑（2026-12-05）
+
+- §3.62 定位到 `spawn` provider 不能冷续；这一节把它修掉：派活前 `agents.isLive` 探活，
+  不活就 spawn 一个新会话 + 写 `member.rebound`（generation+1）+ refresh，**再** assign（attempt 记新会话）再投递。
+- 细节台账在 [member-delivery-rebind.md](member-delivery-rebind.md)：单测 4 条（换绑命令）+ 1 条 ACCEPTANCE（冷会话派活）、
+  守卫看过红；真机证据是 `session-4-c3953ea4` → `session-1-f0c5c102`（gen 2），成员收到工作单后 progress/submit，
+  并用 `myteam_clone_self` 派分身写完 `src/a.txt` / `src/b.txt`（内容 hello）。
+- 契约 01 #9 的口径同步改成"有活跃 Attempt 时拒绝换绑"（原来写 Attempt 全部失效，与 drain 的结束窗口冲突）。

@@ -53,3 +53,25 @@
   - **守卫看过它红**：把 ensure-live 的条件改成 `if (false && …)`，只跑冷会话那条 → 失败（`冷会话必须换绑，不能假装送到`）；改回后重新绿。
   - 全量：`npm test` → **577 pass / 0 fail**；`check-project` → **12 pass / 0 warn / 0 fail**。
 - Outcome: done
+
+## 4. 真宿主：冷成员派活 → 换绑 → 干活 → 交卷
+
+- Saw: 沙盒里 `team-1-b10b6d34` 的三名成员是上一轮聘的，会话 `session-4-c3953ea4` 早已卸载——正是"冷成员"。
+- Did: 重启 `dev` 沙盒（`DSH_HOME=tmp/sandboxes/dev/home`，端口 3101，headless Edge CDP），打开旧会话，让队长直接
+  `myteam_task_assign task-10-0f6ac0db → member-5-987875e6`；随后 `myteam_drain` 一次。
+- Evidence:
+  - 工具返回原文：`已派给 member-5-987875e6，attempt task-10-0f6ac0db#2；工作单已送达成员会话；成员会话已换绑：session-1-f0c5c102（generation 2）`
+  - 落盘事件 `member.rebound`：actor=captain(team-1-b10b6d34)、`revision: 2`、payload `{sessionRef:{id:session-1-f0c5c102,generation:2}, previousSessionRef:{id:session-4-c3953ea4}}`。
+  - 成员**确实收到了**：落盘 `command.reported`（member-5-987875e6，`session-1-f0c5c102`）`kind: progress`，随后 `kind: submit`
+    （note 写明用 `myteam_clone_self` 派出 `member-6-f23eb921` 写 `src/a.txt` / `src/b.txt`，附 evidence-9-f2a14a3d）。
+  - 队长 `myteam_drain` → `已处理 1 条：command-2-0e3fe286=applied`。
+  - 面板：成员数 3→4（分身出现）、工程师详情 `世代 / 深度：gen 2 · d1`；截图
+    `docs/caption/rebind-cold-member-2026-12-05.png`、`docs/caption/rebind-member-gen2-2026-12-05.png`。
+  - 工作区实文件：`src/a.txt`、`src/b.txt` 各 5 字节，内容 `hello`。
+- Outcome: done
+
+## 5. 文档收口
+
+- Did: 契约 01 #9 改口径；`docs/caption/run-human-approval.md` §3.63；`AGENTS.md` §8；测试与实现见 §2/§3。
+- Evidence: `npm test` **577 pass / 0 fail**；`check-project` **12 pass / 0 warn / 0 fail**。
+- Outcome: done
