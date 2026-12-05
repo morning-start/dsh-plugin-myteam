@@ -94,6 +94,16 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 扫描 `src/domain/**`：禁止 `.read(` / `.write(` / `.append(` / `.list(`、禁止 `node:*`（`node:crypto` 除外）、
 禁止 import `app/adapters/ports`——import 门禁看不见"注入进来的 IO"，这条测试补的就是那个缺口。
 
+### 工具层（`src/app/tools/`）
+
+| 文件 | 内容 |
+|---|---|
+| `tools.js` | 只有转出口（7 行）：保持 `src/app/tools.js` 这个 import 路径不变 |
+| `tools/catalog.js` | **36 个工具的唯一清单**（名字 / 领域 / 角色）；漂移会被 `test/integration/tool-catalog.test.js` 点名 |
+| `tools/shared.js` | 共享执行件：`text` / `failure` / `loadRole` / `roleForSpawn` |
+| `tools/captain.js` | 队长装配：`prepare` / `build` / 领域工厂组合（顺序 = 注册顺序 = 行为） |
+| `tools/{member,team,task,run,knowledge,memory,effect}.js` | 各领域工具；领域之间**零 import**（`test/integration/tool-modules.test.js` 守着） |
+
 ## 4. 硬约束：这些是设计，不是风格
 
 | 约束 | 具体是什么 | 破了会怎样 |
@@ -464,6 +474,10 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 ② `project.json` 的读写从 domain 搬到 `src/app/project-open.js`，`test/unit/domain-purity.test.js` 守住 domain 零 IO；
 ③ 项目 id 规则收敛到 `domain/project.js` 的 `projectIdFromRoot`；④ 面板输入装配下沉 `src/app/panel-inputs.js`
 （顺手修了 ENOENT 导致面板自动初始化永远走不到的问题），`index.js` 的 handler 约 180 行 → 约 15 行。584 pass。
+
+**工具面拆分**（2026-12-05）：`src/app/tools.js` 1524 行 → 7 行转出口；36 个工具进 `src/app/tools/`
+（catalog 36 条 / shared 四个共享件 / member 6 / team 7 / task 10 / effect 2 / memory 3 / run 4 / knowledge 4）。
+新增目录、注册漂移、领域隔离三类测试；装配顺序保持原顺序。589 pass。**真机工具数未核对**。
 
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
