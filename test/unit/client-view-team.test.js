@@ -1,0 +1,147 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { MemberCard, RosterTree, Subagents, renderMemberDetail, renderTeam } from '../../client/views/team.js'
+import { makeCoreComponents } from '../../client/components/core.js'
+import { makeSnapshot } from '../fakes/client-snapshot.js'
+import { byTag, fakeUseState, h, textOf } from '../fakes/fake-h.js'
+
+const classCount = (node, prefix, found = []) => {
+  if (!node || typeof node !== 'object') return found
+  if (String(node.props?.className ?? '').split(' ')[0] === prefix) found.push(node)
+  for (const child of node.children ?? []) classCount(child, prefix, found)
+  return found
+}
+
+const ui = makeCoreComponents({ h, useState: fakeUseState })
+const noop = () => {}
+const base = { h, snapshot: makeSnapshot(), onOpen: noop, dissolve: null, onLoadAgentLog: async () => ({ lines: [] }), useState: fakeUseState, ui }
+
+const buttonWith = (node, text) => byTag(node, 'button').find((button) => textOf(button).includes(text))
+
+test('the team page header counts roster and shows the team block', () => {
+  const node = renderTeam(base)
+  const text = textOf(node)
+  assert.match(text, /1 个团队/)
+  assert.match(text, /4 名成员/)
+  assert.match(text, /4 名可接活/)
+  assert.match(text, /内置队/)
+  assert.match(text, /聘成员/)
+  assert.match(text, /队长/)
+  assert.match(text, /目标/)
+  assert.match(text, /验证内置三人群/)
+  assert.equal(byTag(node, MemberCard).length, 4)
+})
+
+test('the team page says when there is no team at all', () => {
+  const text = textOf(renderTeam({ ...base, snapshot: makeSnapshot({ teams: [], members: [] }) }))
+  assert.match(text, /还没有团队。/)
+})
+
+test('member cards carry identity, doing, purpose, chips and open the detail', () => {
+  const opened = []
+  const card = MemberCard({ h, member: makeSnapshot().members[1], onOpen: (id) => opened.push(id), ui })
+  const text = textOf(card)
+  assert.match(text, /工程师/)
+  assert.match(text, /d1/)
+  assert.match(text, /在册/)
+  assert.match(text, /task-10-0f6ac0db · 派分身写两个文件/)
+  assert.match(text, /实现需求并自测，交付时带证据。/)
+  assert.match(text, /写集/)
+  assert.match(text, /gen 2 · 1 子成员/)
+  assert.match(text, /查看 ›/)
+  card.props.onClick()
+  assert.deepEqual(opened, ['member-5-987875e6b'])
+})
+
+test('a released member card still renders its status', () => {
+  const member = { ...makeSnapshot().members[0], status: 'released', doing: null }
+  const text = textOf(MemberCard({ h, member, onOpen: noop, ui }))
+  assert.match(text, /已释放/)
+  assert.match(text, /空闲 · 没有在手任务/)
+})
+
+test('the dissolve confirmation goes ask -> confirm / cancel', () => {
+  const calls = []
+  const dissolve = {
+    confirmingId: null,
+    busy: false,
+    error: null,
+    onAsk: (id) => calls.push(['ask', id]),
+    onConfirm: (id) => calls.push(['confirm', id]),
+    onCancel: () => calls.push(['cancel']),
+  }
+  const page = renderTeam({ ...base, dissolve })
+  buttonWith(page, '解散').props.onClick()
+  assert.deepEqual(calls, [['ask', 'team-1-1a2b3c4d']])
+
+  const confirming = renderTeam({ ...base, dissolve: { ...dissolve, confirmingId: 'team-1-1a2b3c4d' } })
+  buttonWith(confirming, '确认解散').props.onClick()
+  buttonWith(confirming, '取消').props.onClick()
+  assert.deepEqual(calls, [['ask', 'team-1-1a2b3c4d'], ['confirm', 'team-1-1a2b3c4d'], ['cancel']])
+  assert.match(textOf(renderTeam({ ...base, dissolve: { ...dissolve, error: '命令失败：boom' } })), /命令失败：boom/)
+})
+
+test('the roster tree nests the child under its parent and marks depth', () => {
+  const snapshot = makeSnapshot()
+  const node = RosterTree({ h, snapshot, teams: snapshot.teams, onOpen: noop })
+  const text = textOf(node)
+  assert.match(text, /4 名成员 · 含 1 子/)
+  assert.match(text, /队长位置/)
+  assert.match(text, /位置，不是角色或成员/)
+  assert.match(text, /d1 · 硬上限|d2 · 硬上限/)
+  assert.equal(classCount(node, 'mt-tr').length, 5) /* 队长位置 + 3 个根成员 + 1 个子成员 */
+})
+
+test('the subagents section explains the host limitation and its empty state', () => {
+  const text = textOf(Subagents({ h, items: [], onLoadLog: noop, useState: fakeUseState }))
+  assert.match(text, /0 个在跑/)
+  assert.match(text, /宿主只列当前加载的会话；成员在名册里，这里不重复/)
+  assert.match(text, /没有正在加载的子代理会话。/)
+
+  const withItem = textOf(
+    Subagents({ h, items: [{ sessionId: 'session-x-123456', preset: 'myteam', cwd: 'C:\\work' }], onLoadLog: noop, useState: fakeUseState }),
+  )
+  assert.match(withItem, /session-x-123456/)
+  assert.match(withItem, /myteam/)
+  assert.match(withItem, /看记录/)
+})
+
+test('the member detail shows snapshot, doing, write and read sets, and the record', () => {
+  const member = makeSnapshot().members[1]
+  const text = textOf(renderMemberDetail({ h, member, teamName: '内置队', onBack: noop, onLoadLog: async () => ({ lines: [] }), useState: fakeUseState }))
+  assert.match(text, /‹ 返回名册/)
+  assert.match(text, /工程师/)
+  assert.match(text, /member-5-987875e6b/)
+  assert.match(text, /内置队/)
+  assert.match(text, /角色 工程师/)
+  assert.match(text, /gen 2/)
+  assert.match(text, /深度 1/)
+  assert.match(text, /1 个子成员/)
+  assert.match(text, /会话已绑定/)
+  assert.match(text, /hash sha256:765e5/)
+  assert.match(text, /task-10-0f6ac0db · 派分身写两个文件/)
+  assert.match(text, /工具 allow/)
+  assert.match(text, /6 条/)
+  assert.match(text, /聘任时没有指定读边界：这个成员可以读整个项目。/)
+  assert.match(text, /违规计数/)
+  assert.match(text, /gen 2 · d1/)
+})
+
+test('a read-only member and an unspawned member are described honestly', () => {
+  const reviewer = makeSnapshot().members[3]
+  const text = textOf(renderMemberDetail({ h, member: reviewer, teamName: '内置队', onBack: noop, useState: fakeUseState }))
+  assert.match(text, /没有会话（未 spawn）/)
+  assert.match(text, /写集为空：这个成员只能读。/)
+  assert.match(text, /会话未绑定/)
+
+  const limited = {
+    ...reviewer,
+    readSet: { wildcard: false, patterns: ['app/**'] },
+    status: 'paused',
+  }
+  const limitedText = textOf(renderMemberDetail({ h, member: limited, onBack: noop, useState: fakeUseState }))
+  assert.match(limitedText, /1 条/)
+  assert.match(limitedText, /这个成员已暂停/)
+  assert.match(limitedText, /恢复要队长调用 myteam_resume/)
+})

@@ -17,8 +17,8 @@
 - [x] 5c. tasks 看板 / 泳道 / 依赖图 / 新建表单 → `client/views/tasks.js` — 见 §7
 - [x] 5d. task-detail（含裁决卡与发布卡）→ `client/views/task-detail.js` — 见 §8
 - [x] 5e. runs 列表 → `client/views/runs.js` — 见 §9（详情已在 5b 搬）
-- [ ] 5f. team（名册树 / 子代理 / 建队表单）
-- [ ] 5g. member-detail（子代理记录）
+- [x] 5f. team（名册树 / 子代理 / 建队与聘成员表单）→ `client/views/team.js` — 见 §10
+- [x] 5g. member-detail（子代理记录）→ 同 `team.js` — 见 §10
 - [ ] 5h. knowledge（列表 / 详情 / 提案）
 - [ ] 5i. memory
 - [ ] 5j. defs（项目角色 / 全局库 / 蓝图 / 工作流 / 角色详情）
@@ -158,4 +158,24 @@
   - `node --test test/unit/client-view-runs.test.js` → 4 pass：空态、头部计数（3 / 2 / 1）、
     卡片身份 + 条件 + 进度 50% + 三个 rev + 点击路由、无 taskMap 时 0% 与「（未写完成条件）」。
   - `npm test` → 648 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
+- Outcome: done
+
+## 10. 视图 5f + 5g：团队页、成员卡、成员详情、名册树、子代理区
+
+- Saw: 团队页交互最密：建队 / 聘成员用 `InstructionCard` 生成指令，解散是两步确认，名册卡与名册树两种视图，
+  成员卡整卡可点、页脚 gen/子成员/hash，成员详情还有"看子代理记录"的异步读取与暂停提示。
+  成员卡与名册树对 `member.role` / `patterns` / `readSet` / `children` 等快照字段有隐含要求，fixture 之前缺这些字段。
+- Did: 新增 `client/views/team.js`：`renderTeam`、`MemberCard`、`RosterTree`、`Subagents`、`renderMemberDetail`；
+  新增 `test/unit/client-view-team.test.js`（9 条）；fixture 的成员补上 `role`（人设 / allow / deny / skills / hash）、
+  `patterns`、`readSet`、`children`、`hasSession`、`doing`、`depth`，团队补 `captain`、快照补 `subagents`。
+- Evidence:
+  - 测试首轮 2 red：成员卡 0 张、名册树 0 行——原因是假 `h` 不会展开函数组件、且 `mt-tr-meta` 被前缀匹配误算；
+    修正为按组件类型计数与按类名首段匹配后见真值（成员卡 4、名册行 5）。
+  - `node --test test/unit/client-view-team.test.js` → 9 pass：
+    团队头（1 团队 / 4 成员 / 4 可接活）、空团队、成员卡身份 + 在做的事 + chips + 点击、已释放成员、
+    解散 ask→confirm/cancel + 错误行、名册树 5 行且子成员挂在父下、子代理区 0 个 + 宿主限制说明 + 单项行、
+    成员详情（快照 / 在做的事 / 写集 / 读集 / 记录）、只读成员 + 未 spawn + 暂停横幅与读集 1 条。
+  - `npm test` → 657 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
+- 说明：聘任表单要 `snapshot.roles`（fixture 里是空数组，表单能渲染但 choices 为空）；子代理「看记录」的异步展开
+  依赖真入口的 useState，本轮只验证按钮存在，展开与错误分支留给第 9 步真机回归。
 - Outcome: done
