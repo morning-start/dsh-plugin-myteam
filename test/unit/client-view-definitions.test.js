@@ -196,7 +196,7 @@ test('the global library starts on the roles tab and shows its counts and root',
     ),
   )
   assert.match(rolesText, /1 个全局角色/)
-  assert.match(rolesText, /复制到项目/)
+  assert.doesNotMatch(rolesText, /复制到项目/)
   assert.match(rolesText, /下架/)
 })
 
@@ -251,11 +251,11 @@ test('the global roles card edits into a patch and saves it', () => {
   ])
 })
 
-test('a builtin global role has no edit button but still copies', () => {
+test('a builtin global role offers no edit, archive or copy', () => {
   const snapshot = makeSnapshot({ global: globalOf({ roles: [{ ...globalRole, builtin: true }] }) })
   const text = textOf(GlobalRoles({ h, snapshot, onUpdate: () => {}, message: null, busy: false, onGlobalAction: () => {}, actionMessage: null, useState: () => ['', () => {}], ui }))
   assert.match(text, /内置/)
-  assert.match(text, /复制到项目/)
+  assert.doesNotMatch(text, /复制到项目/)
   assert.doesNotMatch(text, /下架/)
   assert.doesNotMatch(text, /编辑/)
 })
@@ -272,7 +272,7 @@ test('blueprints show roster, workflow name, defaults and hide edit when builtin
   assert.match(text, /code-front ×2/)
   assert.match(text, /基础流程/)
   assert.match(text, /并发 3 · 5 列 · member · 门禁 命令验证 → 审查/)
-  assert.match(text, /复制到项目/)
+  assert.doesNotMatch(text, /复制到项目/)
   assert.doesNotMatch(text, /下架/)
 })
 
@@ -392,4 +392,31 @@ test('the instantiate form refuses overlapping zones and unknown roles', () => {
     picks: [{ roleId: 'ghost', zones: [] }],
   })
   assert.match(missing.error, /找不到/)
+})
+
+test('the project definitions page imports a global role through the copy action', () => {
+  const hooks = makeHooks()
+  const calls = []
+  const snapshot = makeSnapshot({
+    roles: [projectRole],
+    global: globalOf({ roles: [globalRole, { ...globalRole, id: 'reviewer', name: '审查者' }] }),
+  })
+  const props = {
+    h,
+    snapshot,
+    ui,
+    useState: hooks.useState,
+    onGlobalAction: (command, payload) => calls.push({ command, payload }),
+    actionMessage: null,
+  }
+  let node = hooks.draw(() => renderDefinitions(props))
+  assert.match(textOf(node), /从全局库引入角色/)
+  const open = byTag(node, 'button').find((button) => (button.children ?? []).join(' ') === '从全局库引入角色')
+  assert.ok(open, 'the import button exists')
+  open.props.onClick()
+  node = hooks.draw(() => renderDefinitions(props))
+  const importButtons = byTag(node, 'button').filter((button) => (button.children ?? []).join(' ') === '引入')
+  assert.equal(importButtons.length, 1, 'only roles missing from the project are listed')
+  importButtons[0].props.onClick()
+  assert.deepEqual(calls, [{ command: 'copy', payload: { kind: 'role', id: 'reviewer', to: 'project' } }])
 })

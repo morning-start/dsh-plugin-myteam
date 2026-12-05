@@ -476,7 +476,11 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
       return h(Audit, { snapshot })
     }
     if (view === 'defs') {
-      return h(Definitions, { snapshot })
+      return h(Definitions, {
+        snapshot,
+        onGlobalAction: runGlobalAction,
+        actionMessage: globalActionMessage,
+      })
     }
     if (view === 'global') {
       return h(GlobalLibrary, {
@@ -569,7 +573,7 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
             'div',
             null,
             h('h2', null, '全局库', h('span', { className: 'mt-scope' }, '· 与当前项目分开')),
-            h('p', { className: 'mt-sub' }, h('span', null, '全局角色 / 蓝图 / 工作流；改这里的定义不会改任何项目，项目里的副本要再发布一次才更新')),
+            h('p', { className: 'mt-sub' }, h('span', null, '全局角色 / 蓝图 / 工作流；改这里不会改任何项目。要在项目里用，从项目的定义页「从全局库引入角色」或团队页建队发起')),
           ),
           h(
             'div',

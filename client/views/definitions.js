@@ -6,29 +6,20 @@
 
 function definitionActions(h, kind, id, props) {
   const builtin = props?.builtin === true
+  // 全局页**不提供「复制到项目」**：它没有"当前项目"上下文，点了也不知道复制到哪。
+  // 从全局到项目的复制只从项目侧发起（定义页「从全局库引入角色」/ 建队向导）。
+  if (builtin) return []
   return [
     h(
       'button',
       {
-        key: 'copy',
+        key: 'archive',
         type: 'button',
         className: 'mt-btn',
-        onClick: () => props.onGlobalAction('copy', { kind, id, to: 'project' }),
+        onClick: () => props.onGlobalAction('archive', { kind, id }),
       },
-      '复制到项目',
+      '下架',
     ),
-    builtin
-      ? null
-      : h(
-          'button',
-          {
-            key: 'archive',
-            type: 'button',
-            className: 'mt-btn',
-            onClick: () => props.onGlobalAction('archive', { kind, id }),
-          },
-          '下架',
-        ),
   ]
 }
 
@@ -116,11 +107,15 @@ export function renderRoleDetail({ h, role, members, onBack }) {
   )
 }
 
-export function renderDefinitions({ h, snapshot, ui, useState }) {
+export function renderDefinitions({ h, snapshot, ui, useState, onGlobalAction, actionMessage }) {
   const [openRoleId, setOpenRoleId] = useState(null)
+  const [pickingGlobal, setPickingGlobal] = useState(false)
   const project = snapshot.project
   const roles = snapshot.roles ?? []
   const zones = project?.zones?.zones ?? null
+  const globalRoles = snapshot.global?.roles ?? []
+  const projectRoleIds = new Set(roles.map((role) => role.id))
+  const importable = globalRoles.filter((role) => !projectRoleIds.has(role.id))
   const openRole = roles.find((role) => role.id === openRoleId) ?? null
   if (openRole) {
     return renderRoleDetail({ h, role: openRole, members: snapshot.members ?? [], onBack: () => setOpenRoleId(null) })
@@ -134,7 +129,60 @@ export function renderDefinitions({ h, snapshot, ui, useState }) {
       { className: 'mt-actions', style: { marginBottom: 8 } },
       h('span', { className: 'mt-tag' }, '范围：当前项目'),
       h('span', { className: 'mt-muted-sm mt-mono' }, project?.root ?? '（没有工作目录）'),
+      h('span', { className: 'mt-grow' }),
+      h(
+        'button',
+        {
+          type: 'button',
+          className: 'mt-btn',
+          onClick: () => setPickingGlobal(!pickingGlobal),
+          disabled: globalRoles.length === 0,
+          title: globalRoles.length === 0 ? '全局库还没有角色' : '从全局角色库复制一个角色到本项目的 roles/ 目录',
+        },
+        pickingGlobal ? '收起引入' : '从全局库引入角色',
+      ),
     ),
+    pickingGlobal
+      ? h(
+          'section',
+          { className: 'mt-team', style: { marginBottom: 10 } },
+          h(
+            'div',
+            { className: 'mt-team-h' },
+            h('b', null, '从全局库引入角色'),
+            h('span', { className: 'mt-muted-sm' }, '复制到本项目后可以在项目里编辑，不影响全局原件'),
+            h('span', { className: 'mt-grow' }),
+            h('span', { className: 'mt-tag' }, `${importable.length} 个可引入`),
+          ),
+          importable.length === 0
+            ? h('div', { className: 'mt-empty', style: { marginTop: 8 } }, '全局角色都已经在项目里了。')
+            : h(
+                'div',
+                { style: { marginTop: 8 } },
+                importable.map((role) =>
+                  h(
+                    'div',
+                    { key: role.id, className: 'mt-actions', style: { marginBottom: 6 } },
+                    h('b', null, role.name || role.id),
+                    h('span', { className: 'mt-tag mt-mono' }, role.id),
+                    h('span', { className: 'mt-muted-sm' }, `写集 ${(role.writeZones ?? []).join(' / ') || '未声明'}`),
+                    h('span', { className: 'mt-grow' }),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'mt-btn primary',
+                        disabled: !onGlobalAction,
+                        onClick: () => onGlobalAction?.('copy', { kind: 'role', id: role.id, to: 'project' }),
+                      },
+                      '引入',
+                    ),
+                  ),
+                ),
+              ),
+          actionMessage ? h('div', { className: 'mt-pre', style: { marginTop: 8 } }, actionMessage) : null,
+        )
+      : null,
     h(
       'p',
       { className: 'mt-mem-sub' },

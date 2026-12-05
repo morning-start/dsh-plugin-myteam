@@ -85,7 +85,8 @@ export function createGlobalCopyCommand(deps) {
     }
     const saved = await projectRepo.write(copy)
     if (!saved.ok) return { kind: 'error', text: `复制到项目失败：${saved.error.message}` }
-    return { kind: 'success', text: `已复制到项目：${kindLabel(kind)} ${id} → ${root}（version 1，副本要再发布一次才更新）` }
+    const folder = kind === 'role' ? 'roles' : kind === 'blueprint' ? 'blueprints' : 'workflows'
+    return { kind: 'success', text: `已引入到项目：${kindLabel(kind)} ${id} → ${root}/.myteam/${folder}（v1；之后在项目里编辑它不影响全局原件）` }
   }
 }
 
