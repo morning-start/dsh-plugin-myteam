@@ -59,9 +59,12 @@ test('a role carries no runtime state: no session, task, attempt or progress (ke
   assert.deepEqual(role.capability.writeZones, ['frontend'])
 })
 
-test('omitting writeZones means read-only, not "can write everywhere" (R3/D8)', () => {
-  const role = roleOf({ capability: { toolPolicy: { allow: [], deny: [] } } })
-  assert.deepEqual(role.capability.writeZones, [])
+test('omitting writeZones means "the boundary is assigned at appointment"; an explicit [] means read-only', () => {
+  const boundLater = roleOf({ capability: { toolPolicy: { allow: [], deny: [] } } })
+  assert.equal('writeZones' in boundLater.capability, false)
+
+  const readOnly = roleOf({ capability: { toolPolicy: { allow: [], deny: [] }, writeZones: [] } })
+  assert.deepEqual(readOnly.capability.writeZones, [])
 })
 
 test('a path in writeZones is refused: roles store zone names only (R1/C23)', () => {

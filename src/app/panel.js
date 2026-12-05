@@ -121,6 +121,8 @@ function roleView(id, role) {
     allow: [...(role?.capability?.toolPolicy?.allow ?? [])],
     deny: [...(role?.capability?.toolPolicy?.deny ?? [])],
     writeZones: [...(role?.capability?.writeZones ?? [])],
+    // 能力与责任边界解耦：角色没写 & capability.writeZones 缺席 = 边界由聘任时指定
+    boundaryDeferred: role?.capability?.writeZones === undefined,
     scope: role?.scope ?? null,
     builtin: role?.meta?.builtin === true,
     hash: role?.meta?.contentHash ?? null,

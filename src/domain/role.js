@@ -259,15 +259,18 @@ export function hashDrift(role) {
  * @returns {{ ok: true, value: RoleDefinition } | { ok: false, error: { code: string, message: string, retryable: boolean } }}
  */
 export function createRole(input) {
+  /** @type {any} */
   const capability = {
     toolPolicy: {
       allow: [...(input.capability?.toolPolicy?.allow ?? [])].sort(),
       deny: [...(input.capability?.toolPolicy?.deny ?? [])].sort(),
     },
-    writeZones: [...(input.capability?.writeZones ?? [])].sort(),
     readZones: input.capability?.readZones ?? '*',
     skills: [...(input.capability?.skills ?? [])].sort(),
   }
+  // 能力与责任边界解耦：**不写** writeZones = "边界由聘任时指定"；写 [] = "只读，永不给写集"。
+  // 两者的 hash 不同，所以文件能如实表达是哪一种；不能靠"空数组"猜。
+  if (input.capability?.writeZones !== undefined) capability.writeZones = [...input.capability.writeZones].sort()
 
   /** @type {RoleDefinition} */
   const role = {

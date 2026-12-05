@@ -109,17 +109,40 @@ export function planAppointment(projection, spec) {
     return fail('ROLE_UNRESOLVED', `role "${role.id}" is archived; a new appointment needs a live role`)
   }
 
-  const declared = role.capability?.writeZones ?? []
-  const requested = spec.zoneSubset ?? declared
+  const declared = role.capability?.writeZones
+  let requested = Array.isArray(declared) ? (spec.zoneSubset ?? declared) : (spec.zoneSubset ?? [])
 
-  // D25/M7：聘任可以收窄，但不能超出角色声明的范围
-  const outside = requested.filter((zone) => !declared.includes(zone))
-  if (outside.length > 0) {
-    return fail(
-      'INVALID_PAYLOAD',
-      `zone(s) ${outside.join(', ')} are not part of role "${role.id}" (declared: ${declared.join(', ') || '(none)'}); ` +
-        'appointment may narrow a write set, never widen it (D25)',
-    )
+  if (declared === undefined) {
+    // 能力与责任边界解耦：角色**没有**写集，边界只能由聘任（队长）指定
+    if (!Array.isArray(requested) || requested.length === 0) {
+      return fail(
+        'INVALID_PAYLOAD',
+        `role "${role.id}" declares no write boundary, so the appointment must name the zones (the captain assigns the boundary)`,
+      )
+    }
+  } else if (!Array.isArray(declared) || requested.length === 0) {
+    // 显式 `[]` = 只读角色：任何 zone 都不给
+    if (Array.isArray(requested) && requested.length > 0) {
+      return fail('INVALID_PAYLOAD', `role "${role.id}" is read-only; it cannot take write zone(s) ${requested.join(', ')}`)
+    }
+  }
+
+  if (Array.isArray(declared)) {
+    if (declared.length === 0 && requested.length > 0) {
+      return fail(
+        'INVALID_PAYLOAD',
+        `role "${role.id}" is read-only (explicit empty write set); it cannot take ${requested.join(', ')}`,
+      )
+    }
+    // D25/M7：聘任可以收窄，但不能超出角色声明的范围
+    const outside = requested.filter((zone) => !declared.includes(zone))
+    if (outside.length > 0) {
+      return fail(
+        'INVALID_PAYLOAD',
+        `zone(s) ${outside.join(', ')} are not part of role "${role.id}" (declared: ${declared.join(', ') || '(none)'}); ` +
+          'appointment may narrow a write set, never widen it (D25)',
+      )
+    }
   }
 
   const writeSet = resolveWriteSet(requested, spec.zoneMap)
@@ -162,5 +185,6 @@ export function planAppointment(projection, spec) {
  * @param {import('./role.js').RoleDefinition} role
  */
 export function isReadOnlyRole(role) {
-  return (role.capability?.writeZones ?? []).length === 0
+  // 只有显式 [] 才是只读；缺席表示"边界待聘任指定"，那时还不知道它读不读得了写不写得了
+  return Array.isArray(role.capability?.writeZones) && role.capability.writeZones.length === 0
 }

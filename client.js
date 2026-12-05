@@ -3134,7 +3134,9 @@ function Definitions({ snapshot }) {
                     role.allow.length === 0
                       ? h('span', { className: 'mt-tag' }, '只读')
                       : h('span', { className: 'mt-tag mt-mono' }, `工具 ${role.allow.length}`),
-                    h('span', { className: 'mt-tag mt-mono' }, role.writeZones.length === 0 ? '写集 0' : `写集 ${role.writeZones.length}`),
+                    role.boundaryDeferred
+                      ? h('span', { className: 'mt-tag' }, '边界待定')
+                      : h('span', { className: 'mt-tag mt-mono' }, role.writeZones.length === 0 ? '只读' : `写集 ${role.writeZones.length}`),
                     h('span', { className: 'mt-tag' }, onDuty > 0 ? `在岗 ${onDuty}` : '无人在岗'),
                     h('span', { className: 'mt-tag' }, role.scope || '未声明'),
                   ),

@@ -193,3 +193,52 @@ test('appointment is per team: the same zones are free in another team', () => {
   const result = planAppointment(projection, { teamId: 'side', memberId: 'm2', role: roleOf(), zoneMap })
   assert.equal(result.ok, true, 'M1 is scoped to one team, not to the project')
 })
+test('a role that carries no boundary gets one from the appointment (capability / boundary split)', () => {
+  const projection = projectOf([teamCreated()])
+  const boundaryRole = roleOf({ capability: { toolPolicy: { allow: [], deny: [] } } })
+
+  const assigned = planAppointment(projection, {
+    teamId: 'core',
+    memberId: 'm1',
+    role: boundaryRole,
+    zoneSubset: ['backend'],
+    zoneMap,
+  })
+  assert.equal(assigned.ok, true, JSON.stringify(assigned))
+  assert.deepEqual(assigned.value.writeSet.patterns, ['src/server/**'])
+
+  const missing = planAppointment(projection, {
+    teamId: 'core',
+    memberId: 'm2',
+    role: boundaryRole,
+    zoneMap,
+  })
+  assert.equal(missing.ok, false)
+  assert.equal(missing.error.code, 'INVALID_PAYLOAD')
+  assert.match(missing.error.message, /declares no write boundary/)
+})
+
+test('an explicit empty write set stays read-only: the appointment cannot hand it zones', () => {
+  const projection = projectOf([teamCreated()])
+  const readOnly = roleOf({ capability: { toolPolicy: { allow: [], deny: [] }, writeZones: [] } })
+
+  const attempted = planAppointment(projection, {
+    teamId: 'core',
+    memberId: 'm1',
+    role: readOnly,
+    zoneSubset: ['backend'],
+    zoneMap,
+  })
+  assert.equal(attempted.ok, false)
+  assert.equal(attempted.error.code, 'INVALID_PAYLOAD')
+  assert.match(attempted.error.message, /read-only/)
+
+  const declared = planAppointment(projection, {
+    teamId: 'core',
+    memberId: 'm1',
+    role: readOnly,
+    zoneMap,
+  })
+  assert.equal(declared.ok, true, JSON.stringify(declared))
+  assert.deepEqual(declared.value.writeSet.patterns, [])
+})

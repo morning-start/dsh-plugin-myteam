@@ -419,6 +419,8 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 
 **汇报按层级路由**（2026-12-05）：新成员工具 `myteam_collect_reports`（只读，直属子成员的待处理汇报）；队长 `myteam_drain` 默认只消费直属成员（`parentId` 为空）的汇报，孙辈归派它的成员，`includeDescendants: true` 才跨级；`domain/drain.js` 加 `directChildReports` / `filterByReporter`。坑：`pendingCommands` 的字段在 `record.data` 上，第一版读顶层把队列全过滤空了。569 pass，真机未验。
 
+**能力与责任边界解耦**（2026-12-05）：角色可以不写 `writeZones` —— 它只带能力（人设/工具/Skills），写边界由队长聘任时用 `zoneSubset` 指定（校验项目 zone 图 + 与在册不重叠）；显式 `[]` 仍是只读，写了 zones 的老语义不变（可收窄不可超出）。`createRole` 缺席时不再默认 `[]`，面板区分「边界待定 / 只读」。571 pass。**读边界仍只是声明，没有守卫**。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。
