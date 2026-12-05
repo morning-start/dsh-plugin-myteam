@@ -23,6 +23,7 @@
  */
 
 import { isTmpName } from './atomic.js'
+import { createFileTable } from './file-table.js'
 import { isKnownEventType, validateEvent } from '../domain/events.js'
 import { sortEvents } from '../kernel/order.js'
 import { fail, ok } from '../kernel/result.js'
@@ -304,6 +305,23 @@ export async function openEventStore(storageDomain, options = {}) {
   const store = createEventStore(eventsTableOf(domain), options)
   const removedTmp = await store.cleanupTmp()
   return ok({ store, domain, removedTmp })
+}
+
+/**
+ * 打开**项目目录**里的事件日志（一个工作区一份）。
+ *
+ * 与 `openEventStore` 的区别只在表：这里是工作区 `.myteam/events/` 下的文件，
+ * 宿主 profile 里那份共享域不再承载项目级运行态。
+ *
+ * @param {string} dir 事件目录（`<root>/.myteam/events`）
+ * @param {{ onWarn?: (warning: { code: string, message: string, detail?: unknown }) => void }} [options]
+ * @returns {Promise<{ ok: true, value: { store: ReturnType<typeof createEventStore>, domain: string, removedTmp: number } }
+ *   | { ok: false, error: { code: string, message: string, retryable: boolean } }>}
+ */
+export async function openFileEventStore(dir, options = {}) {
+  const store = createEventStore(createFileTable(dir), options)
+  const removedTmp = await store.cleanupTmp()
+  return ok({ store, domain: dir, removedTmp })
 }
 
 /**

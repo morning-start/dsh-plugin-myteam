@@ -42,7 +42,7 @@ export async function apply(ctx, config) {
   if (config?.clientOnly === true) return
 
   const [
-    { createRuntime },
+    { createProjectRuntimes },
     { createMemberCommands },
     { createCaptainTools, createMemberTools },
     { createTaskCommands },
@@ -73,7 +73,7 @@ export async function apply(ctx, config) {
     { openMemoryStore },
     { openEffectReceipts },
   ] = await Promise.all([
-    import('./src/adapters/runtime.js'),
+    import('./src/adapters/project-runtimes.js'),
     import('./src/app/member-commands.js'),
     import('./src/app/tools.js'),
     import('./src/app/task-commands.js'),
@@ -194,23 +194,24 @@ export async function apply(ctx, config) {
   /** @type {any} */
   let runtimeRef = null
 
-  const runtime = await createRuntime({
-    storageDomain: ctx.storageDomain,
-    root,
-    // 宿主没有验证过的统一 logger，所以是可选调用；可见性靠返回值，不靠日志
+  // 项目运行时按**工作区**隔离：事件 / 投影 / 守卫 / project.json / roles 都在 `<root>/.myteam`。
+  // 这里只建注册表；具体项目在第一次用到某个根时打开（工具 / 命令 / 面板执行前会 ensure）。
+  const rootOfSync = (sessionId) => {
+    try {
+      const live = typeof sessionId === 'string' ? ctx.sessions?.get?.(sessionId) : null
+      if (!live) return null
+      const dir = ctx.workingDirectory?.get?.(live)
+      return typeof dir === 'string' && dir !== '' ? dir : null
+    } catch {
+      return null
+    }
+  }
+  const rt = createProjectRuntimes({
+    // 宿主守卫的入口在 `tools.guard`，它拿不到我们的 ALS，只能靠会话 id 现查工作区。
+    resolveRootSync: rootOfSync,
     onWarn: (warning) => ctx.logger?.('myteam')?.warn?.(warning.message, warning),
   })
-
-  if (runtime.ok) runtimeRef = runtime.value
-  if (!runtime.ok) {
-    // 打开失败（比如另一个实例已占着这个域）→ 什么都不注册。
-    // 空投影上的守卫会放行一切，装着比不装更容易让人误以为"有人在看"。
-    ctx.logger?.('myteam')?.warn?.(`myteam is not enforcing anything: ${runtime.error.message}`)
-    void config
-    return
-  }
-
-  const rt = runtime.value
+  runtimeRef = rt
 
   // 内置团队（最小可跑队：需求 / 工程师 / 审查者）随包发布，启动时种进全局库。
   // 规则见 app/builtin-seeding.js：缺失才种、内置的才升级、用户的同名定义绝不覆盖。
@@ -225,7 +226,7 @@ export async function apply(ctx, config) {
   }
 
   // 守卫是全局生效的（C30/D32：人类会话也会过它，靠"不是成员就放行"躲开）
-  ctx.effect(() => ctx.tools.guard(rt.guard), 'myteam/write-guard')
+  ctx.effect(() => ctx.tools.guard((execution) => rt.guardFor(execution)), 'myteam/write-guard')
 
   const sessions = createSessions({
     service: ctx.sessions,
@@ -286,7 +287,13 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     onSpawnFail: (id) => pendingMembers.delete(id),
   })
 
-  const teams = createTeamCommands({ store: rt.store, roles: rt.roles, ids, clock })
+  // `roles` 也要按当前工作区取：team-commands 在 appoint 时会读它。
+  // 用代理而不是开机时绑死一个根——调用发生时 ALS 里已经有 root 了。
+  const projectRoles = {
+    read: (id) => rt.rolesFor(rt.currentRoot)?.read(id) ?? Promise.resolve({ ok: false, error: { code: 'NOT_FOUND', message: `no project roles for ${id}`, retryable: false } }),
+    list: () => rt.rolesFor(rt.currentRoot)?.list() ?? Promise.resolve({ ok: true, value: [] }),
+  }
+  const teams = createTeamCommands({ store: rt.store, roles: projectRoles, ids, clock })
   const tasks = createTaskCommands({ store: rt.store, ids, clock, changeLog })
   const member = createMemberCommands({ store: rt.store, ids, clock })
   const runs = createRunCommands({ store: rt.store, ids, clock })
@@ -338,6 +345,30 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     }
   }
 
+  // 一次工具 / 命令执行先绑到会话的工作区，之后的 `rt.projection` / `rt.store` / 守卫
+  // 都落到 `<root>/.myteam` 那一份；没有工作区的会话保持原样（工具自己会报未初始化）。
+  const withSessionProject = async (sessionId, fn) => {
+    const root = await rootOf(sessionId)
+    if (!root) return fn()
+    const opened = await rt.ensure(root)
+    if (!opened.ok) {
+      ctx.logger?.('myteam')?.warn?.(`project ${root} cannot be opened: ${opened.error.message}`)
+      return fn()
+    }
+    return rt.withRoot(root, fn)
+  }
+  const wrapTool = (tool) => ({
+    ...tool,
+    run: (args, actor, sessionId) => withSessionProject(sessionId, () => tool.run(args, actor, sessionId)),
+  })
+  const wrapCommand = (command) => ({
+    ...command,
+    handler: (invocation) =>
+      withSessionProject(invocation?.agent?.id ?? invocation?.agentId ?? invocation?.sessionId ?? null, () =>
+        command.handler(invocation),
+      ),
+  })
+
   // 面板快照的输入装配（定义文件 / 审计 / 项目状态 / 会话列表）住在 app 层，接线层只调一次。
   const panelInputs = createPanelInputs({
     runtime: rt,
@@ -370,7 +401,13 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
         if (pendingMembers.has(id)) return
         const depth = agent?.depth ?? agent?.delegationDepth ?? 0
         if (depth !== 0) return
-        void ensureProjectInitialized(id)
+        void (async () => {
+          const preset = await presetOf(id)
+          if (preset !== 'myteam') return
+          const root = await rootOf(id)
+          if (root) await rt.ensure(root)
+          await ensureProjectInitialized(id)
+        })()
       }),
     'myteam/project-bootstrap',
   )
@@ -386,17 +423,17 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     rootOf,
     globalRoles: () => rt.rolesFor(globalRoot),
   })) {
-    ctx.effect(() => ctx.tools.register(tool), `myteam/${tool.name}`)
+    ctx.effect(() => ctx.tools.register(wrapTool(tool)), `myteam/${tool.name}`)
   }
   for (const tool of createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf, agents, ids, globalRoles: () => rt.rolesFor(globalRoot), memory: memoryStore.ok ? memoryStore.value : null, effects: effectReceipts.ok ? effectReceipts.value : null })) {
-    ctx.effect(() => ctx.tools.register(tool), `myteam/${tool.name}`)
+    ctx.effect(() => ctx.tools.register(wrapTool(tool)), `myteam/${tool.name}`)
   }
 
   // 面板的数据入口：客户端拿不到 Service，只能调 `@Remote` 的 commands.execute。
   // 所以面板读数据这件事做成一条会话命令——**同一个操作留给两个调用方**（UI 与将来的工具）。
   ctx.effect(
     () =>
-      ctx.commands.register({
+      ctx.commands.register(wrapCommand({
         name: 'myteam_panel',
         description: 'Read one MyTeam panel snapshot as JSON（{"op":"snapshot"}）',
         // 不声明 `input` 的话，`/myteam_panel {...}` 这种"带参数"的写法会被当成
@@ -418,7 +455,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
             ...inputs,
           })
         },
-      }),
+      })),
     'myteam/panel-command',
   )
 
@@ -433,12 +470,12 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   const migrate = createMigrateCommand({ runtime: rt })
   ctx.effect(
     () =>
-      ctx.commands.register({
+      ctx.commands.register(wrapCommand({
         name: 'myteam_migrate',
         description: '检查事件历史的 schemaVersion：只做 dry-run，不改写任何文件',
         input: { hint: '{"dryRun":true}' },
         handler: async (invocation) => migrate(invocation?.rawInput),
-      }),
+      })),
     'myteam/migrate-command',
   )
 
@@ -446,13 +483,13 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   const publishRole = createRolePublishCommand({ runtime: rt, rootOf, globalRootOf: () => globalRoot })
   ctx.effect(
     () =>
-      ctx.commands.register({
+      ctx.commands.register(wrapCommand({
         name: 'myteam_role_publish',
         description: '把项目里的角色发布到全局角色库（文件，不产生事件）',
         input: { hint: '{"roleId":"code-front"}' },
         handler: async (invocation) =>
           publishRole(invocation?.rawInput, invocation?.agent?.id ?? invocation?.agentId ?? null),
-      }),
+      })),
     'myteam/role-publish-command',
   )
 
@@ -460,12 +497,12 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   const updateGlobalRole = createGlobalRoleUpdateCommand({ runtime: rt, globalRootOf: () => globalRoot })
   ctx.effect(
     () =>
-      ctx.commands.register({
+      ctx.commands.register(wrapCommand({
         name: 'myteam_global_role_update',
         description: '人类编辑全局角色：改 profile / capability，自动涨版本并留一条历史',
         input: { hint: '{"roleId":"code-front","summary":"改了什么","patch":{"profile":{"purpose":"新职责"}}}' },
         handler: async (invocation) => updateGlobalRole(invocation?.rawInput),
-      }),
+      })),
     'myteam/global-role-update-command',
   )
 
@@ -489,12 +526,12 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   })
   ctx.effect(
     () =>
-      ctx.commands.register({
+      ctx.commands.register(wrapCommand({
         name: 'myteam_agent_log',
         description: '读一个已加载子代理会话的最近事件（只读；用于临时子代理）',
         input: { hint: '{"sessionId":"session-2-xxxx","limit":40}' },
         handler: async (invocation) => readAgentLog(invocation?.rawInput),
-      }),
+      })),
     'myteam/agent-log',
   )
 
@@ -513,57 +550,57 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   // 成员（子代理）会话记录：只读，给面板看"它到底说了什么"。
   ctx.effect(
     () =>
-      ctx.commands.register({
+      ctx.commands.register(wrapCommand({
         name: 'myteam_member_log',
         description: '读本项目某个成员（子代理）会话的最近事件，只读',
         input: { hint: '{"sessionId":"session-2-xxxx","limit":40}' },
         handler: async (invocation) => readMemberLog(invocation?.rawInput),
-      }),
+      })),
     'myteam/member-log',
   )
 
   // 复制 / 下架：只动文件，不写事件。
   ctx.effect(
     () =>
-      ctx.commands.register({
+      ctx.commands.register(wrapCommand({
         name: 'myteam_global_copy',
         description: '把全局定义复制到项目（或复制成 user 版），不产生事件',
         input: { hint: '{"kind":"blueprint","id":"settlement-trio","to":"project"}' },
         handler: async (invocation) =>
           copyGlobalDefinition(invocation?.rawInput, invocation?.agent?.id ?? invocation?.agentId ?? null),
-      }),
+      })),
     'myteam/global-copy-command',
   )
   ctx.effect(
     () =>
-      ctx.commands.register({
+      ctx.commands.register(wrapCommand({
         name: 'myteam_global_archive',
         description: '下架一个全局定义：只从目录消失，被引用处仍能按 id 读到',
         input: { hint: '{"kind":"workflow","id":"old-flow"}' },
         handler: async (invocation) => archiveGlobalDefinition(invocation?.rawInput),
-      }),
+      })),
     'myteam/global-archive-command',
   )
 
   // 人类建 / 改全局蓝图与工作流（契约 06 §六-2）：没变不写、变了涨版本留历史。
   ctx.effect(
     () =>
-      ctx.commands.register({
+      ctx.commands.register(wrapCommand({
         name: 'myteam_blueprint_save',
         description: '人类建 / 改全局蓝图（队形 + 挂的工作流 + 默认值），没变不写、变了涨版本',
         input: { hint: '{"id":"settlement-trio","summary":"初版","draft":{"name":"…","purpose":"…","roster":[{"roleId":"code-front","count":2}]}}' },
         handler: async (invocation) => saveBlueprint(invocation?.rawInput),
-      }),
+      })),
     'myteam/blueprint-save-command',
   )
   ctx.effect(
     () =>
-      ctx.commands.register({
+      ctx.commands.register(wrapCommand({
         name: 'myteam_workflow_save',
         description: '人类建 / 改全局工作流（目标 + 门禁链 + TaskTemplate），没变不写、变了涨版本',
         input: { hint: '{"id":"settlement-review","summary":"初版","draft":{"name":"…","goal":"…","completionCondition":"…","gates":["command"],"taskTemplates":[…]}}' },
         handler: async (invocation) => saveWorkflow(invocation?.rawInput),
-      }),
+      })),
     'myteam/workflow-save-command',
   )
 
@@ -572,37 +609,37 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   const updateProject = createProjectUpdateCommand({ runtime: rt, rootOf, definitionsFor: (root) => rt.definitionsFor(root) })
   ctx.effect(
     () =>
-      ctx.commands.register({
+      ctx.commands.register(wrapCommand({
         name: 'myteam_project_update',
         description: '人类改项目设置：name / 增加或删除 zone（原子写 project.json）',
         input: { hint: '{"addZones":[{"zone":"smoke","globs":["smoke/**"]}]}' },
         handler: async (invocation) =>
           updateProject(invocation?.rawInput, invocation?.agent?.id ?? invocation?.agentId ?? null),
-      }),
+      })),
     'myteam/project-update-command',
   )
 
 
   ctx.effect(
     () =>
-      ctx.commands.register({
+      ctx.commands.register(wrapCommand({
         name: 'myteam_dissolve',
         description: '人类解散团队：把 active 的 Team 置为 dissolved（终态）',
         input: { hint: '{"teamId":"team-1-xxxx","reason":"交付完成"}' },
         handler: async (invocation) => dissolve(invocation?.rawInput),
-      }),
+      })),
     'myteam/dissolve-command',
   )
 
   const runStart = createRunStartCommand({ runtime: rt, runs })
   ctx.effect(
     () =>
-      ctx.commands.register({
+      ctx.commands.register(wrapCommand({
         name: 'myteam_run_start',
         description: '人类批准计划：把 planned 的 Run 置为 running（run.started）',
         input: { hint: '{"runId":"run-1-xxxx"}' },
         handler: async (invocation) => runStart(invocation?.rawInput),
-      }),
+      })),
     'myteam/run-start-command',
   )
 

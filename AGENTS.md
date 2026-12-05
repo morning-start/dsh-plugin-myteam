@@ -125,6 +125,21 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 宿主只认单个产物，所以不能拆成多文件加载；**读代码、review、改代码都去 `client/`**。`.gitattributes` 里把它标成
 `linguist-generated` + `-diff`，PR 里不展开它的 diff；产物是否过期由 `--check` 管。
 
+### 项目级运行态（2026-12-05 起）
+
+**每个工作区一份，落在工作区自己的 `.myteam/`**（不改名，取代上一版留下的 `.dsh-myteam/`）：
+
+| 路径 | 内容 |
+|---|---|
+| `<root>/.myteam/events/*.json` | 事件日志（一 key 一文件，temp + rename 原子写） |
+| `<root>/.myteam/project.json` | 项目定义（旧根上的同名文件会在首次打开时**复制**进来，写 `.layout.json` marker） |
+| `<root>/.myteam/roles/*.json` | 项目角色定义 |
+| `<DSH_HOME>/myteam/global` | 全局角色 / 蓝图 / 工作流（跨项目，**不是**运行态） |
+
+运行时按根懒加载（`src/adapters/project-runtimes.js`）：工具 / 命令执行前用 `withRoot(root)` 绑到当前工作区，
+`runtime.projection` / `runtime.store` / 守卫都是那一份。**不要再回到"进程一个 EventStore"**——那会让两个工作区串数据。
+Memory / Effect 回执目前仍在 profile 的 storageDomain，属于待迁项（见 `docs/caption/project-scope-per-workspace.md`）。
+
 ## 4. 硬约束：这些是设计，不是风格
 
 | 约束 | 具体是什么 | 破了会怎样 |
