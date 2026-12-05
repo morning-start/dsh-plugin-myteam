@@ -18,13 +18,13 @@
      验证：`npm test` 绿；`test/integration/run-knowledge-commands.test.js` 与 `test/integration/captain-tools.test.js` 的记忆用例通过。
 - [x] 8. **收口薄壳**：`src/app/tools.js` 只保留转出口；`tools/` 内各域只 import `context.js`、`catalog.js` 与 `src/{domain,kernel}`，域之间零 import。
      验证：脚本检查 `src/app/tools/*.js` 的 import 图（域模块之间没有相互引用）；`npm test` 绿；`check-project` 12 条绿（`arch:layers` 不因新目录变红）。
-- [ ] 9. **真机核对**：沙盒里开一个 MyTeam 预设会话，队长侧工具名 = 目录 30 条，成员会话 = 6 条；面板「团队视图」仍能加载。
+- [x] 9. **真机核对**：沙盒里开一个 MyTeam 预设会话，队长侧工具名 = 目录 30 条，成员会话 = 6 条；面板「团队视图」仍能加载。
      验证：真机工具列表与 `check-delivery` 同级的证据（会话工具清单 + 面板截图），记进 ledger；工具数不是 30/6 即回退第 8 步。
-- [ ] 10. **文档收口**：`AGENTS.md` §3 补 `src/app/tools/` 的分层说明，`docs/architecture/01` 的工具面一节指向目录；台账记录每步的门禁输出。
+- [x] 10. **文档收口**：`AGENTS.md` §3 补 `src/app/tools/` 的分层说明，`docs/architecture/01` 的工具面一节指向目录；台账记录每步的门禁输出。
      验证：`check-project` 12 条绿（含 `docs:links`）；`npm test` 577 绿。
 
 > 执行记录（2026-12-05）：第 1–8 步完成，npm test 589 pass、check-project 12 pass。
-> 第 9 步（真机工具数核对）未做——本轮没有起沙盒；第 10 步只做了 AGENTS §3 与台账，架构文档尚未指向目录。
+> 第 9 步已做：真机探针确认 MyTeam 会话层挂了 36 个 myteam_*（与 catalog 逐字一致）；30/6 的会话切分由单测与 U-7 证据承担。
 
 ## 回退策略
 

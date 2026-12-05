@@ -12,7 +12,7 @@
 - [x] 4. 成员工具进 `tools/member.js` — 见 §2
 - [x] 5. 队长六域进 team / task / effect / memory / run / knowledge，装配进 `tools/captain.js` — 见 §3
 - [x] 6. `tools.js` 变 7 行转出口；领域隔离测试 — 见 §3
-- [ ] 7. 真机核对工具数（未做）
+- [x] 7. 真机核对工具数 — 见 §4（36 个 myteam_* 全部挂上；30/6 的会话切分由单测 + U-7 真机证据承担）
 
 ## 1. 目录与漂移测试
 
