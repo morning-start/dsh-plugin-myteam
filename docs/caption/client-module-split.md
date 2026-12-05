@@ -16,7 +16,7 @@
 - [x] 5b. approval + run-detail（批准流）→ `client/views/approval.js`、`run-detail.js` — 见 §6
 - [x] 5c. tasks 看板 / 泳道 / 依赖图 / 新建表单 → `client/views/tasks.js` — 见 §7
 - [x] 5d. task-detail（含裁决卡与发布卡）→ `client/views/task-detail.js` — 见 §8
-- [ ] 5e. runs（列表 / 详情）
+- [x] 5e. runs 列表 → `client/views/runs.js` — 见 §9（详情已在 5b 搬）
 - [ ] 5f. team（名册树 / 子代理 / 建队表单）
 - [ ] 5g. member-detail（子代理记录）
 - [ ] 5h. knowledge（列表 / 详情 / 提案）
@@ -148,4 +148,14 @@
     gate 时裁决卡默认 `attempt-2` + 空理由被拦、无 attempt 时空 attemptId 被拦。
   - `npm test` → 644 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
 - 说明：裁决 / 发布的输出框与复制按钮尚未接入口（第 6 步接线），本轮只验证"生成的内容对、校验先拦"。
+- Outcome: done
+
+## 9. 视图 5e：运行列表
+
+- Saw: 列表比详情简单：每卡算 `done / 映射任务数` 的百分比进度，三个 rev 直接展示；空态给出 `myteam_run_create` 提示。
+- Did: 新增 `client/views/runs.js`（`renderRuns({ h, snapshot, onOpen, ui })`）与 `test/unit/client-view-runs.test.js`（4 条）。
+- Evidence:
+  - `node --test test/unit/client-view-runs.test.js` → 4 pass：空态、头部计数（3 / 2 / 1）、
+    卡片身份 + 条件 + 进度 50% + 三个 rev + 点击路由、无 taskMap 时 0% 与「（未写完成条件）」。
+  - `npm test` → 648 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
 - Outcome: done
