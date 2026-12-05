@@ -15,6 +15,7 @@
     "builtin",
     "index.js",
     "client.js",
+    "client",
     "src",
     "cordis.patch.yml",
     "locale/*.json",

@@ -9,7 +9,7 @@
 ## Plan
 
 - [x] 1. 真机基线：十页 + 任务/成员/角色详情的文案骨架与截图 — 见 §1（角色详情没截到：定义页 0 个角色）
-- [ ] 2. 纯函数层：`client/format.js`、`client/nav.js` + 单测 — 检查：`test/unit/client-format.test.js` 绿
+- [x] 2. 纯函数层：`client/format.js`、`client/nav.js` + 单测 — 见 §2
 - [ ] 3. 宿主调用与状态：`client/runtime.js`、`client/state.js` + 单测 — 检查：假 ctx 下 `{ok,value}` 解包与 5000ms 轮询断言
 - [ ] 4. 样式与通用组件：`client/theme.js`、`client/components/` + 渲染测试 — 检查：class 名与文本对基线
 - [ ] 5. 视图逐页搬：overview → approval → tasks → runs → team → knowledge → memory → defs → settings → audit — 检查：每页 fixture 渲染测试 + `npm test`
@@ -28,4 +28,19 @@
   全局视图取到（3 个内置角色、蓝图 1、工作流 1）。快照基线：`1 团队 / 4 成员 / 3 任务 / rev 22`。
 - 没取到：角色详情（定义页 0 个角色定义，没有可点卡）；标准会话的「团队视图不可用」（本轮没有标准会话）。
   两者都写进基线文档的"没取到的基线"，实现期用代码路径 + 造数据补。
+- Outcome: done
+
+## 2. 纯函数层搬出 client.js
+
+- Saw: `client.js` 里 NAV / BUCKETS / 三张状态中文表 / shortId / timeOf / statusDot 都是工厂内的常量与纯函数，
+  没有独立文件，也没法在 Node 里 import——这是"能拆的最小一层"。
+- Did: 新增 `client/format.js`（shortId / timeOf / statusDot / 三张状态表）与 `client/nav.js`（NAV / BUCKETS），
+  逐字照搬现有实现；新增 `test/unit/client-format.test.js`（6 条）与 `test/integration/client-parity.test.js`
+  （比对 client.js 里是否仍带同样的常量——生成物接上之前防止两边漂移）；`package.json` 的 `files` 加 `client/`
+  （`bundle:files-listed` 立刻红了，说明这条守卫生效）。
+- Evidence:
+  - `node --test test/unit/client-format.test.js test/integration/client-parity.test.js` → 7 pass。
+  - 守卫验红：把 `format.js` 的 `active` 改成 `X` 后 parity 测试报 `client.js lost status active`（2 fail）；改回后 7 pass。
+    注意：恢复时 `git checkout` 不适用（文件尚未入库），改用脚本写回，已确认 `active` 仍是「在册」。
+  - `npm test` → 596 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
 - Outcome: done
