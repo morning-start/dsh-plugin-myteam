@@ -11,7 +11,7 @@
 - [x] 1. 真机基线：十页 + 任务/成员/角色详情的文案骨架与截图 — 见 §1（角色详情没截到：定义页 0 个角色）
 - [x] 2. 纯函数层：`client/format.js`、`client/nav.js` + 单测 — 见 §2
 - [x] 3. 宿主调用与状态：`client/runtime.js`、`client/state.js` + 单测 — 见 §3
-- [ ] 4. 样式与通用组件：`client/theme.js`、`client/components/` + 渲染测试 — 检查：class 名与文本对基线
+- [x] 4. 样式与通用组件：`client/theme.js`、`client/components/` + 渲染测试 — 见 §4
 - [ ] 5. 视图逐页搬：overview → approval → tasks → runs → team → knowledge → memory → defs → settings → audit — 检查：每页 fixture 渲染测试 + `npm test`
 - [ ] 6. 入口收口：`client.js` 生成物，`client/entry.js` 只装配 — 检查：模块 id / 两个注册名 / STYLE_ID 与基线一致
 - [ ] 7. 构建脚本：`scripts/build-client.mjs` 生成与 `--check` — 检查：改模块不生成时 `--check` 非 0 并点名 `client.js`
@@ -58,4 +58,22 @@
   - 守卫验红：`POLL_MS` 改 4000 → state 测试 1 fail（actual 4000）；改回 5000 → 4 pass。
   - `npm test` → 607 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
 - 说明：这两个模块尚未被 `client.js` 引用（第 6 步接生成物时才接线）；现在与基线不冲突，靠第 2 步的 parity 测试避免两边漂移。
+- Outcome: done
+
+## 4. 样式表与通用组件
+
+- Saw: CSS 是 22KB 的模板字符串，和 Icon / Skeleton / ErrorCard / ChipRow / Unavailable / EmptyProject /
+  InstructionCard 一起长在工厂里；InstructionCard 依赖 `useState`，也塞在同一个闭包里。
+- Decided: `client/theme.js` 只导出 `STYLE_ID` 与逐字 CSS；`client/components/core.js` 用
+  `makeCoreComponents({ h, useState })` 构造七个组件——生成物里 `h/useState` 由宿主注入，测试里传假实现，
+  不需要 React / jsdom。只搬逐字相同的实现（class 名、文案、嵌套顺序不改）。
+- Did: 新增 `client/theme.js`、`client/components/core.js`、`test/unit/client-components.test.js`（8 条），
+  并在 `test/integration/client-parity.test.js` 加 CSS 逐字比对。
+- Evidence:
+  - `node --test test/unit/client-components.test.js` → 8 pass；`client-parity` 2 pass。
+  - 守卫验红：theme.js 的 `.mt-root{` 后加一个空格 → parity 报 `theme.js and client.js stylesheets drifted`；
+    改回后 10 pass（两个文件一起）。
+  - `npm test` → 616 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
+- 说明：组件模块同样尚未接入 `client.js`（第 6 步接线）；InstructionCard 在测试里只验证初始渲染，
+  交互（生成 / 复制）留给真机回归与后续视图测试。
 - Outcome: done
