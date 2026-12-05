@@ -104,3 +104,28 @@
   「把指令发给队长执行」这条链路在本轮沙盒里跑不通，因此 P3 的 append 只有单测证据。
 - 下一步建议：单独开一轮专查这条错误文本的来源（宿主执行器实际传什么给 `tools.register` 的 handler），
   再决定是修 wrap 还是改 `rootOf` 的回退策略。
+
+## 5. 根 agent 调用工具为什么绑不上项目（第 4 轮：仍未解，但范围收窄了）
+
+结论先说：**`myteam_*` 工具在根会话里"能注册、能调用"（宿主列出了 30 个工具名），但一调用就返回
+`PROJECT_NOT_INITIALIZED — no project is active in this execution context; wrap the call with withRoot()`；
+这句话不是我们写的**（仓库全量搜索无此文本），临时诊断（命令探针、`console.error`、写日志文件、throw 包装）
+一个字都没出去。
+
+这轮做了三件事，逐条排除：
+
+| 假设 | 做法 | 结果 |
+|---|---|---|
+| `run` 收到的是 `(args, exec)` 而不是 `(args, actor, sessionId)` | 改成两种签名都认（`exec.agent.id` / `exec.sessionId` / 第三参） | 仍报同一错误 |
+| `rootOf` 拿不到会话根 | 给 `rootOf` 与守卫用的 `rootOfSync` **同时**加 `workingDirectory.defaultDirectory` 兜底 | 仍报同一错误 |
+| 我们的包装被绕过（宿主直接调工具实现） | 用 throw/日志/命令探针验证包装有没有执行 | 三种手段都没有任何输出 ⇒ 包装很可能没被调用 |
+
+也就是说：宿主对 `tools.register` 注册的工具，走的是它自己的执行器，**并不会**走 `tool.run(...)` 这条
+包装路径（至少在我们可见的这一层不是）；因此 `wrapTool` 里绑项目上下文这件事，对根 agent 的调用无效。
+
+- 影响：面板侧「生成指令」全部可用（建队 / 蓝图 / 选配 / 追加），**执行**这一侧在沙盒里跑不通；
+  与 P3 的 append 一样，凡是要"把指令发给队长真跑"的验收都缺真机证据。
+- 所有临时探针已回滚（`git checkout -- index.js`），工作树干净，703 pass / 12 pass 未受影响。
+- 下一步（建议单开一轮）：读宿主的工具执行器（`@deepseek-ai/dsh-tools` 的 `register` / `executable`）
+  确认它传给我们的到底是什么参数、以及是否有"执行上下文"注入点（例如 register 里声明 `withContext`）；
+  再决定是改包装位置，还是把项目根改为在工具注册时按会话显式传入。
