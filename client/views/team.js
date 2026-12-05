@@ -353,7 +353,7 @@ export function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useS
                     : h(
                         'div',
                         { className: 'mt-cards mt-team-roster' },
-                        live.map((member) => h(MemberCard, { key: member.id, member, onOpen, ui })),
+                        live.map((member) => h(MemberCard, { key: member.id, member, onOpen, ui, h })),
                       ),
                   left.length > 0
                     ? h(
@@ -369,7 +369,7 @@ export function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useS
                         h(
                           'div',
                           { className: 'mt-cards mt-team-roster' },
-                          left.map((member) => h(MemberCard, { key: member.id, member, onOpen, ui })),
+                          left.map((member) => h(MemberCard, { key: member.id, member, onOpen, ui, h })),
                         ),
                       )
                     : null,

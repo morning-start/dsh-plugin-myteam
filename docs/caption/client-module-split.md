@@ -27,8 +27,8 @@
 - [x] 6. 入口收口：`client.js` 生成物，`client/entry.mjs` 只装配 — 见 §16
 - [x] 7. 构建脚本：`scripts/build-client.mjs` 生成与 `--check` — 见 §17
 - [x] 8. 门禁接线 + AGENTS 命令 — 见 §17
-- [ ] 9. 真机回归：逐屏对照第 1 步基线 — 检查：台账记录每屏差异
-- [ ] 10. 文档收口：架构 L3、`package.json` files、台账 — 检查：`check-project` 12 条绿
+- [x] 9. 真机回归：逐屏对照第 1 步基线 — 见 §18（发现并修掉 `h is not a function`）
+- [x] 10. 文档收口：架构 L3、`package.json` files、台账 — 见 §18
 ## 1. 真机基线
 
 - Saw: 拆分前没有任何"什么算等价"的记录；`client.js` 也没有能在 Node 里跑的渲染测试。
@@ -283,3 +283,25 @@
 - 说明：`entry` 从 `.js` 改名 `.mjs` 是给 `depends:bare-name` 让路的第一步尝试；最终仍靠 checks.json 排除 `client/`，
   因为该规则会把 `require('react')` 当成运行时依赖。
 - Outcome: done
+
+## 18. 真机回归（第 9 步）与文档收口（第 10 步）
+
+- Saw: 生成物首次上真机，逐页点过去——**团队页直接崩**：面板整块消失、导航栏一起没了。
+  装了 `console.error` + `window.onerror` 钩子后抓到：`TypeError: h is not a function`（`conversation.view` slot entry crashed）。
+- 根因: `MemberCard` / `KnowledgeCard` 拆成 `({ h, ... })` 的函数后，`renderTeam` / `renderKnowledge` 仍用
+  `h(MemberCard, props)` 渲染——真 React 只传 props，不传 `h`，于是卡片里 `h(...)` 变成 `undefined(...)`。
+  这正是适配层最容易漏的一类：**函数组件里的 `h` 必须走 props**。
+- Did: 三处补 `h`（团队页 live / left 两组卡、知识页卡片）；重新生成 `client.js`；重启沙盒重跑。
+- Evidence（真机，`dev` 沙盒，session「初始化并创建三人团队」）：
+  - 十个导航页文字与 2026-12-05 基线**逐串一致**：
+    概览（1 团队 / 4 成员 / 3 任务 / rev 22 / 4 人可接活）、待确认（计划 0 / 知识 0 / 命令 1、submit 行）、
+    任务（3 任务 / 1 在跑 / 六列 / d087d4、2b76b8、6ac0db 与负责人）、团队（4 卡 + chips + 子代理 0 个）、
+    运行 / 知识 / 记忆 / 定义 / 设置 / 审计（#22 command.reported …）。
+  - 任务详情：验收 2 条、证据 1 条（`evidence-9-f2a14a3d`）、尝试 2 次、依赖 0 —— 与基线一致。
+  - 成员详情：`member-5-987875e6`、`gen 2`、深度 1、1 子成员、写集 6 条、读集不限、roleHash 全值 —— 与基线一致。
+  - 全局视图（侧栏 MyTeam）：角色 3 / 蓝图 1 / 工作流 1、全局库路径、三个内置角色卡。
+  - 整个过程中 `window.__errs` 为 `[]`（修复后重跑）。截图：`client-baseline-2026-12-05-{overview,team,global}-rebuild.png`。
+  - **没再验的**：标准会话的「团队视图不可用」——沙盒里只有 MyTeam 会话，与基线时的缺口相同；
+    该分支由 `client-entry` 测试覆盖不到（需要真宿主标准会话），保留为未验项。
+- 文档：`docs/architecture/01` L3 加客户端分模块 + 生成物 + `--check` 说明；AGENTS §1/§3 已在前一步更新。
+- Outcome: done（标准会话分支未验）

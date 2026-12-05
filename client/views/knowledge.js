@@ -91,7 +91,7 @@ export function renderKnowledge({ h, snapshot, onOpen, ui }) {
               h(
                 'div',
                 { className: 'mt-grid mt-c2' },
-                list.map((entry) => h(KnowledgeCard, { key: entry.id, entry, onOpen })),
+                list.map((entry) => h(KnowledgeCard, { key: entry.id, entry, onOpen, h })),
               ),
             ),
           ),

@@ -2305,7 +2305,7 @@ function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useState, u
                     : h(
                         'div',
                         { className: 'mt-cards mt-team-roster' },
-                        live.map((member) => h(MemberCard, { key: member.id, member, onOpen, ui })),
+                        live.map((member) => h(MemberCard, { key: member.id, member, onOpen, ui, h })),
                       ),
                   left.length > 0
                     ? h(
@@ -2321,7 +2321,7 @@ function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useState, u
                         h(
                           'div',
                           { className: 'mt-cards mt-team-roster' },
-                          left.map((member) => h(MemberCard, { key: member.id, member, onOpen, ui })),
+                          left.map((member) => h(MemberCard, { key: member.id, member, onOpen, ui, h })),
                         ),
                       )
                     : null,
@@ -2600,7 +2600,7 @@ function renderKnowledge({ h, snapshot, onOpen, ui }) {
               h(
                 'div',
                 { className: 'mt-grid mt-c2' },
-                list.map((entry) => h(KnowledgeCard, { key: entry.id, entry, onOpen })),
+                list.map((entry) => h(KnowledgeCard, { key: entry.id, entry, onOpen, h })),
               ),
             ),
           ),
