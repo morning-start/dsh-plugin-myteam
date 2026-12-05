@@ -1153,3 +1153,32 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   这是宿主投递限制（§3.32/§3.34 同一条），**不是**我们这轮代码的问题。
 - 因此「成员自派分身 → 分身干活 → 父成员 collect → 队长只看直属」这一段**仍然没有真机证据**，
   只有单测。要继续验，得先解决沙盒里 subagent 投递（或换桌面宿主）。
+
+### 3.62 投递为什么总失败：根因定位（2026-12-05）
+
+沙盒里连续 `DELIVERY_FAILED`。用临时命令（已删）在真宿主里探了四轮，结论不是投递代码写错，是**宿主语义**：
+
+| 探针 | 结果 |
+|---|---|
+| `subagents.providers` | `spawn`、`fork` 两个 provider；成员用的是 `spawn` |
+| 成员会话记录 | 有完整开局回合：`subagent/descriptor` → `turn/start` → 待命 → `turn/end completed`，**开局回合会结束** |
+| `sendMessage({host,id}, …)` | `UNAUTHORIZED: subagent tree access requires the exact live caller`——sender 必须是**活着的**队长 Agent |
+| `sendMessage(liveCaptain, memberId, …)`（成员空闲） | `NOT_RESUMABLE: subagent "session-…" is unavailable` |
+| 先 `agents.resume({resumeSessionId})` 再 send | resume 成功（`loaded: true`），send 仍 `NOT_RESUMABLE` |
+| `subagents.prompt(...)` | Remote 面，要求 `{childSessionId, delivery, content, requestId}` 且要有浏览器 principal；命令面调用被判 `invalid payload` |
+
+- **根因**：`spawn` provider 的 `prepareContinuable` 是空的（这条早就写在 `src/adapters/agents.js` 的注释里）。
+  成员开局回合结束、会话被卸载之后，**冷会话无法续跑**；`agents.resume` 只把会话读进来，不能让 subagent 管理器认它可续。
+- 为什么桌面宿主之前“成功”过一次：聘任后**紧接着**派活，成员还在开局回合里（活的），`sendMessage` 收得下；
+  一旦隔了几十秒再派，成员已空闲 → 必然 `NOT_RESUMABLE`。这不是偶发。
+- 影响面：`myteam_task_assign` / `myteam_clone_self`（分身 spawn 带 prompt，开局即干活，这条不受影响）/
+  `myteam_collect_reports`（父成员被叫醒时才用它）。只有“**先聘任、后派活**”这条路会撞上。
+
+### 怎么修（待拍板，三个选项）
+
+| 方案 | 做法 | 代价 |
+|---|---|---|
+| **A. 按需换绑（推荐）** | 派活投递 `NOT_RESUMABLE` 时：用工作单当 prompt **新 spawn 一个同角色会话**，写一条 `member.rebound`（`generation + 1`，事件与 reducer 都已存在），再把工作单交给它 | 事件模型里本来就有 `member.rebound`；要处理 attempt 的 session 绑定（换绑后旧 attempt 的 sessionId 不能再用），并保证换绑与派活顺序（先换绑、再记 attempt） |
+| B. 换成 `fork` provider | 成员用 fork 造，冷续可能可用 | fork 会继承队长历史，成员身份/上下文会串，且未验证 fork 是否真支持冷续 |
+| C. 开局常驻 | 开局 prompt 改成“轮询等工单” | 一直烧 token；与 D27 的精神相反，不采纳 |
+- 本轮只定位、**没改投递代码**：方案 A 会动 assign 的事件顺序，属于模型决定，等拍板。

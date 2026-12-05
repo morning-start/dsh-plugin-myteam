@@ -430,6 +430,11 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 面板 3 成员、成员详情写集/读集正确；`task-10-0f6ac0db` 建好但 `assign` 仍 `DELIVERY_FAILED`（host subagent 不可用，老限制）。
 所以分身/汇报路由仍只有单测。
 
+**投递根因定位**（2026-12-05）：真宿主探针确认 `spawn` provider 不能冷续（`prepareContinuable` 为空）——
+成员开局回合结束后会话卸载，`sendMessage` 必 `NOT_RESUMABLE`；`agents.resume` 也救不回来；
+桌面那次“成功”是因为聘任后立刻派活、成员还活着。修法建议 **A. 投递失败时按需换绑**（新 spawn + `member.rebound`，模型已有该事件），
+待拍板；B/C 的代价写在台账 §3.62。本轮没改投递代码。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。
