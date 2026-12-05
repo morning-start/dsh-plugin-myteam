@@ -40,7 +40,7 @@ const STYLE_ID = 'myteam-panel-style'
 
 const CSS = `
 .mt-root{display:flex;flex:1 1 auto;width:100%;height:100%;min-height:0;background:var(--dsw-alias-bg-base,var(--dsh-bg,#fff));color:var(--dsw-alias-label-primary,var(--dsh-fg,#1f2328));font-size:14px;line-height:1.55}
-.mt-rail{flex:0 0 64px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0;border-right:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb))}
+.mt-rail{flex:0 0 64px;display:flex;flex-direction:column;align-items:center;gap:6px;padding:14px 0;border-right:1px solid var(--dsw-alias-line-secondary,var(--dsh-line,#e5e7eb));position:sticky;top:0;align-self:flex-start;max-height:100dvh;overflow:auto;background:inherit}
 .mt-rail-brand{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font:600 12px/1 var(--dsh-font-code,ui-monospace,monospace);color:#fff;background:var(--dsw-alias-brand-primary,#2f5fd0);margin-bottom:6px}
 .mt-rail-btn{width:48px;border:0;background:none;border-radius:8px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;color:var(--dsw-alias-label-secondary,var(--dsh-muted,#5c6167));font:inherit;font-size:12px}
 .mt-rail-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}

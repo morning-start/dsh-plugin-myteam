@@ -338,3 +338,17 @@
   再考虑把动作整体做成 `usePanelActions(ctx, sessionId)`；拆之前先给动作补测试。
 - 本轮只做了「让产物身份可见」：文件头注释 + `.gitattributes` 标 generated + AGENTS 说明。
 - Outcome: done（决定记录，未改代码）
+
+## 21. 试用反馈：导航栏跟着页面滑走（已修）
+
+- Saw: 用户在沙盒里滚审计页时，左侧 `mt-rail`（导航）跟着内容一起滚出可视区；量出来 `mt-root` 高 2127px，
+  而宿主的滚动容器 `_scrollBody` 只有 244px——`.mt-root{height:100%}` 在 auto 高度的宿主容器里不生效，
+  面板整体被内容撑高，滚动发生在宿主容器上，rail 自然跟着走。
+- Did: `.mt-rail` 加 `position:sticky; top:0; align-self:flex-start; max-height:100dvh; overflow:auto`，
+  rail 自己滚动、不再随宿主内容滚走；不动宿主 DOM、不加 JS 测量，宿主换布局也成立。
+- Evidence: 真机把 `_scrollBody.scrollTop` 从 0 设到 600，rail 的 `getBoundingClientRect().top` 始终是 76
+  （与滚动容器顶边一致）；修改前同样操作会变成负值。`npm test` 690 pass、`build --check` up to date、
+  `check-project` 12 pass。
+- 说明：页头（团队视图 / chips / 操作按钮）仍随页面滚动，只固定了导航栏——用户反馈的是导航栏；
+  如果希望页头也常驻，下一步给 `.mt-hd` / `.mt-bar` 加 sticky（需要处理两层 top 偏移）。
+- Outcome: done
