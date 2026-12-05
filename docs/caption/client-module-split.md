@@ -12,7 +12,18 @@
 - [x] 2. 纯函数层：`client/format.js`、`client/nav.js` + 单测 — 见 §2
 - [x] 3. 宿主调用与状态：`client/runtime.js`、`client/state.js` + 单测 — 见 §3
 - [x] 4. 样式与通用组件：`client/theme.js`、`client/components/` + 渲染测试 — 见 §4
-- [ ] 5. 视图逐页搬：overview → approval → tasks → runs → team → knowledge → memory → defs → settings → audit — 检查：每页 fixture 渲染测试 + `npm test`
+- [x] 5a. overview（含 StatCards）→ `client/views/overview.js` — 见 §5
+- [ ] 5b. approval（含 RunDetail 的批准流）
+- [ ] 5c. tasks 看板 / 泳道 / 依赖图 / 新建表单
+- [ ] 5d. task-detail（含裁决卡与发布卡）
+- [ ] 5e. runs（列表 / 详情）
+- [ ] 5f. team（名册树 / 子代理 / 建队表单）
+- [ ] 5g. member-detail（子代理记录）
+- [ ] 5h. knowledge（列表 / 详情 / 提案）
+- [ ] 5i. memory
+- [ ] 5j. defs（项目角色 / 全局库 / 蓝图 / 工作流 / 角色详情）
+- [ ] 5k. settings
+- [ ] 5l. audit
 - [ ] 6. 入口收口：`client.js` 生成物，`client/entry.js` 只装配 — 检查：模块 id / 两个注册名 / STYLE_ID 与基线一致
 - [ ] 7. 构建脚本：`scripts/build-client.mjs` 生成与 `--check` — 检查：改模块不生成时 `--check` 非 0 并点名 `client.js`
 - [ ] 8. 门禁接线 + AGENTS 命令 — 检查：故意过期时门禁红
@@ -76,4 +87,16 @@
   - `npm test` → 616 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
 - 说明：组件模块同样尚未接入 `client.js`（第 6 步接线）；InstructionCard 在测试里只验证初始渲染，
   交互（生成 / 复制）留给真机回归与后续视图测试。
+- Outcome: done
+
+## 5. 视图 5a：概览（含 StatCards）
+
+- Saw: 概览页依赖 `StatCards`、`Unavailable`、`statusDot`、`STATUS_ZH`；数据只读快照，动作只有 `go(page)`。
+  10 个页面风格差异大，一次搬完无法逐页判等价——把原计划第 5 项拆成 5a–5l，一页一提交。
+- Did: 新增 `client/views/overview.js`（`renderOverview({ h, snapshot, go, ui })` + `StatCards`），
+  新增 `test/fakes/client-snapshot.js`（按 2026-12-05 基线造 1 队 4 人 3 任务）与 `test/fakes/fake-h.js`（假 h / textOf / byTag），
+  新增 `test/unit/client-view-overview.test.js`（5 条：计数、团队卡、计划横幅、空团队指引、go 路由）。
+- Evidence: `node --test test/unit/client-view-overview.test.js` → 5 pass；`npm test` → 621 pass / 0 fail；
+  `check-project` → 12 pass / 0 warn / 0 fail。
+- 说明：视图模块尚未接入 `client.js`（第 6 步接线）；`ui` 通过参数注入，视图之间不互相 import。
 - Outcome: done

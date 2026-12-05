@@ -1,0 +1,73 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+
+import { renderOverview, StatCards } from '../../client/views/overview.js'
+import { makeCoreComponents } from '../../client/components/core.js'
+import { makeSnapshot } from '../fakes/client-snapshot.js'
+import { byTag, fakeUseState, h, textOf } from '../fakes/fake-h.js'
+
+const ui = makeCoreComponents({ h, useState: fakeUseState })
+
+test('StatCards shows the four baseline counters', () => {
+  const node = StatCards({ h, snapshot: makeSnapshot() })
+  const text = textOf(node)
+  assert.match(text, /团队/)
+  assert.match(text, /4 名成员/)
+  assert.match(text, /3/)
+  assert.match(text, /1 个在跑 · 0 个待裁决/)
+  assert.match(text, /在册成员/)
+  assert.match(text, /可接活的人/)
+  assert.match(text, /待处理命令/)
+  assert.match(text, /工作单队列/)
+  assert.equal(node.children.length, 4)
+  assert.ok(node.children.every((card) => card.props.className.includes('mt-stat')))
+})
+
+test('the overview lists the team card with its members', () => {
+  const node = renderOverview({ h, snapshot: makeSnapshot(), go: () => {}, ui })
+  const text = textOf(node)
+  assert.match(text, /内置队/)
+  assert.match(text, /验证内置三人群/)
+  assert.match(text, /4 人/)
+  assert.match(text, /需求负责人/)
+  assert.match(text, /工程师/)
+  assert.match(text, /看名册/)
+})
+
+test('the overview shows the planned banner only when a plan waits', () => {
+  const none = textOf(renderOverview({ h, snapshot: makeSnapshot(), go: () => {}, ui }))
+  assert.doesNotMatch(none, /个计划等你确认/)
+
+  const withPlan = textOf(
+    renderOverview({
+      h,
+      snapshot: makeSnapshot({
+        runs: [{ id: 'run-1', status: 'planned', goal: 'x' }],
+      }),
+      go: () => {},
+      ui,
+    }),
+  )
+  assert.match(withPlan, /1 个计划等你确认/)
+  assert.match(withPlan, /去确认/)
+})
+
+test('the overview explains how to create the first team', () => {
+  const text = textOf(
+    renderOverview({
+      h,
+      snapshot: makeSnapshot({ teams: [], members: [], totals: { ...makeSnapshot().totals, teams: 0, members: 0 } }),
+      go: () => {},
+      ui,
+    }),
+  )
+  assert.match(text, /还没有团队。让队长在会话里调用 myteam_create_team。/)
+})
+
+test('the overview buttons route through go()', () => {
+  const calls = []
+  const node = renderOverview({ h, snapshot: makeSnapshot(), go: (page) => calls.push(page), ui })
+  assert.ok(calls.length === 0)
+  for (const button of byTag(node, 'button')) button.props.onClick?.()
+  assert.ok(calls.includes('team'))
+})
