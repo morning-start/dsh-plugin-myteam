@@ -73,7 +73,10 @@ export function renderOverview({ h, snapshot, go, ui }) {
           'div',
           { className: 'mt-grid mt-c2' },
           teams.map((team) => {
-            const members = (snapshot.members ?? []).filter((member) => member.teamId === team.id)
+            const roster = (snapshot.members ?? []).filter((member) => member.teamId === team.id)
+            // 名册只算在册的人：released / archived 归「已离开」，由团队页单独列，别让总览数字虚高。
+            const members = roster.filter((member) => member.status !== 'released' && member.status !== 'archived')
+            const left = roster.length - members.length
             return h(
               'div',
               { key: team.id, className: 'mt-card' },
@@ -85,6 +88,7 @@ export function renderOverview({ h, snapshot, go, ui }) {
                 h('span', { className: 'mt-tag' }, STATUS_ZH[team.status] ?? team.status),
                 h('span', { className: 'mt-grow' }),
                 h('span', { className: 'mt-tag' }, `${members.length} 人`),
+                left > 0 ? h('span', { className: 'mt-tag' }, `${left} 已离开`) : null,
               ),
               h(
                 'div',

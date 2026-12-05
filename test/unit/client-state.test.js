@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 
 import { POLL_MS, createSessionMemory, resolveSessionId, sameSnapshot } from '../../client/state.js'
 
-test('the polling interval stays five seconds', () => {
-  assert.equal(POLL_MS, 5000)
+test('the polling interval stays fifteen seconds', () => {
+  assert.equal(POLL_MS, 15000)
 })
 
 test('resolveSessionId prefers the tab session, then the remembered one, then the list head', () => {

@@ -71,3 +71,22 @@ test('the overview buttons route through go()', () => {
   for (const button of byTag(node, 'button')) button.props.onClick?.()
   assert.ok(calls.includes('team'))
 })
+test('the overview counts only active members and marks the rest as left', () => {
+  const base = makeSnapshot()
+  const archived = {
+    ...base.members[0],
+    id: 'member-9-left0000',
+    instanceName: '已归档的人',
+    status: 'archived',
+  }
+  const node = renderOverview({
+    h,
+    snapshot: { ...base, members: [...base.members, archived] },
+    go: () => {},
+    ui,
+  })
+  const text = textOf(node)
+  assert.match(text, /4 人/)
+  assert.match(text, /1 已离开/)
+  assert.doesNotMatch(text, /已归档的人/)
+})

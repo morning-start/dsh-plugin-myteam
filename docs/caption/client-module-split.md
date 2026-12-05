@@ -352,3 +352,25 @@
 - 说明：页头（团队视图 / chips / 操作按钮）仍随页面滚动，只固定了导航栏——用户反馈的是导航栏；
   如果希望页头也常驻，下一步给 `.mt-hd` / `.mt-bar` 加 sticky（需要处理两层 top 偏移）。
 - Outcome: done
+
+## 22. 试用反馈第二波：轮询噪音、清理残留、总览人数
+
+- Saw:
+  1. 会话轨迹每 5 秒多一条 `myteam_panel` 命令记录（`POLL_MS=5000`，面板开着就一直轮询）；
+  2. 用户要求清理功能探针留下的两个成员与 gate 任务；
+  3. 清理后发现总览「内置队」卡片仍写 `6 人`、chips 里还列着已归档的探针成员——总览把 released / archived 也算进名册。
+- Did:
+  - `POLL_MS` 5000 → **15000**；`useSnapshot` 的 tick 在 `document.hidden` 时直接返回，并监听 `visibilitychange`，
+    切回前台立刻刷新一次（不用等下一个 15 秒）。单测同步改名为 fifteen seconds。
+  - 清理（真机、队长工具）：`task-1-54361a8c` cancel；`member-3-6a2dfd09` / `member-7-39b20a18` release + archive；
+    `member-5-987875e6` resume。**cancelled 任务不能归档**（`INVALID_TRANSITION — only a done task can be archived`），
+    所以探针任务以 cancelled 留在「已取消」列；这是模型规则，不是漏做。
+  - 总览团队卡只统计 `status !== released && status !== archived` 的成员，多显示一个 `N 已离开` 标签；
+    新增单测（4 在册 + 1 归档 → `4 人`、`1 已离开`、归档名字不出现在 chips）。
+- Evidence:
+  - 真机总览：`在册 3 人` + `3 已离开`，chips 只剩需求负责人 / 工程师 / 审查者；
+  - 真机任务页：`已取消 1`，卡片 `361a8c 工具面探针 · 负责人：探针工程师`；`0 个待裁决`；
+  - `npm test` 691 pass（新增总览过滤测试），`build --check` up to date，`check-project` 12 pass。
+- 说明：名册里第三个「已离开」是 `file-writer`——它在**这次清理之前**就已经是 left 状态（旧实验遗留），
+  不在本轮清理范围内；要恢复它在团队页用「聘成员」重新聘任即可。
+- Outcome: done

@@ -64,15 +64,23 @@ export function makePanel({ h, useState, useCallback, useEffect, ui }) {
 
     useEffect(() => {
       let alive = true
+      // 页面在后台时不轮询：既省请求，也不往会话轨迹里堆命令记录。
       const tick = () => {
         if (!alive) return
+        if (typeof document !== 'undefined' && document.hidden) return
         void read()
       }
       tick()
       const timer = setInterval(tick, POLL_MS)
+      // 切回前台立即刷一次，不用等下一个 15 秒。
+      const onVisible = () => {
+        if (typeof document !== 'undefined' && !document.hidden) tick()
+      }
+      if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible)
       return () => {
         alive = false
         clearInterval(timer)
+        if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible)
       }
     }, [read])
 
