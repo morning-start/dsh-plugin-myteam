@@ -59,7 +59,8 @@ export function makeSnapshot(overrides = {}) {
       root: 'C:\\work\\default-workspace',
       projectId: 'default-workspace',
       name: 'default-workspace',
-      zones: { product: ['docs/product/**'], app: ['app/**'], tests: ['test/**'] },
+      zones: { zones: { product: ['docs/product/**'], app: ['app/**'], tests: ['test/**'] }, revision: 1 },
+      schemaVersion: 1,
       revision: 1,
     },
     teams: [

@@ -22,8 +22,8 @@
 - [x] 5h. knowledge（列表 / 详情）→ `client/views/knowledge.js` — 见 §11（提案入口在面板表单外）
 - [x] 5i. memory → `client/views/memory.js` — 见 §12
 - [ ] 5j. defs（项目角色 / 全局库 / 蓝图 / 工作流 / 角色详情）
-- [ ] 5k. settings
-- [ ] 5l. audit
+- [x] 5k. settings → `client/views/settings.js` — 见 §14
+- [x] 5l. audit → `client/views/audit.js` — 见 §13
 - [ ] 6. 入口收口：`client.js` 生成物，`client/entry.js` 只装配 — 检查：模块 id / 两个注册名 / STYLE_ID 与基线一致
 - [ ] 7. 构建脚本：`scripts/build-client.mjs` 生成与 `--check` — 检查：改模块不生成时 `--check` 非 0 并点名 `client.js`
 - [ ] 8. 门禁接线 + AGENTS 命令 — 检查：故意过期时门禁红
@@ -206,4 +206,25 @@
   - `node --test test/unit/client-view-memory.test.js` → 4 pass：关闭/读不到、空 bank 指引、
     bank 标题 + 计数 + 最近 5 条 + 成员/队长标注 + 可写页脚、归档页脚、成员 bank 兜底标题 + 只有队长可写。
   - `npm test` → 667 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
+- Outcome: done
+
+## 13. 视图 5l：审计
+
+- Saw: 审计页只有三条分支（没有数据 / 读不到 / 空日志），列表按 seq 倒序、行内带 actorKind 与时间。
+- Did: 新增 `client/views/audit.js`（`renderAudit`）与 `test/unit/client-view-audit.test.js`（3 条）。
+- Evidence: `node --test test/unit/client-view-audit.test.js` → 3 pass（缺数据、auditError、空日志、倒序 #22 → #21）。
+- Outcome: done
+
+## 14. 视图 5k：设置
+
+- Saw: 设置页五段（项目 / 存储 / 副作用回执 / 迁移 / 改 zones），回执倒序，迁移按钮只发 `dryRun: true`，
+  写 zones 的按钮把表单值拼成 `{ addZones }` / `{ removeZones }` 交给入口。
+  测试首轮 1 red：fixture 的 `project.zones` 写成了扁平映射，真实快照是 `{ zones, revision }`——
+  设置页读 `zones.zones` 得到 null，页面上写「没有读到 zones」。
+- Did: 新增 `client/views/settings.js`（`renderSettings`）与 `test/unit/client-view-settings.test.js`（7 条）；
+  fixture 修正 `project.zones` 为嵌套形状并补 `schemaVersion`。
+- Evidence:
+  - `node --test test/unit/client-view-settings.test.js` → 7 pass：项目/存储字段、未初始化原因、
+    回执 error/空/倒序、迁移 dryRun + busy + 输出、add/remove zone 回调载荷、无 onUpdate 只读骨架、写入消息。
+  - `npm test` → 677 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
 - Outcome: done
