@@ -48,3 +48,22 @@
 | 真机工具数 | 第 9 步没做：没起沙盒核"队长会话 30 / 成员会话 6"。集成测试只能证明注册数组，证不了宿主 preset 下真的挂了 30 个 |
 | 架构文档 | `docs/architecture/01` 的工具面一节还没指向 `tools/` 目录（第 10 步只做了 AGENTS §3） |
 | client.js 拆分 | 不在本次 spec 范围 |
+## 5. 真机工具数核对（第二次尝试，2026-12-05 晚）
+
+- 目标：证明「队长会话 30 / 成员会话 6」，而不只是「会话层注册了 36 个」。
+- 做过的探针（都只读，验完删）：
+  1. `tools.resolve(name)` —— **直接把宿主打崩**（`TypeError: Cannot read properties of undefined`，
+     `dsh: fatal load failure`）。`resolve` 需要一个 execution 上下文，空调用不是「返回空」。
+  2. `tools.definitions()` / `tools.schemas()` —— 只返回**全局层**（`working_directory` + `team_task_*` 5 个），
+     看不到会话层注册的 36 个 myteam 工具。
+  3. `tools.layers.scoped` —— 每层能拿到 36 个 myteam 名字（会话层确实注册了），但 `layer.restrictions.data` 是空 Map；
+     成员的 deny 不在这里可读。
+  4. `tools.get(name)` / `tools.executable(name)` —— 对队长会话，`myteam_init` 与 `myteam_report` 都返回 present；
+     说明它不是「按调用者过滤后的视图」，不能用来数成员可见工具。
+- 结论：**这一轮没能拿到「成员 6」的现场证据**。目前对成员侧最硬的证据仍是 2026-12-03 的 U-7 真机记录
+  （成员会话只剩成员工具、队长工具一个没有）+ `member-setup` / `member-role` 的单测。
+- 副作用：为了拿到「活成员」的会话，在 `dev` 沙盒里真聘任了一个 `探针审查者`（`member-3-6a2dfd09` /
+  `session-2-06c690af`），只在沙盒里，不进仓库。
+- 下一步（如果要做实）：功能探针——给成员派一个「先调用 `myteam_init` 再上报结果」的工单，看它报告里是不是
+  「工具不存在」；这比读工具服务内部结构可信，但依赖模型按指令调用。
+- Outcome: unverified（成员 6 / 队长 30 的会话级切分本轮未证；36 个注册面已在 §4 证过）
