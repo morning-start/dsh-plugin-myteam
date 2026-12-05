@@ -502,7 +502,7 @@ export function buildBlueprintInstructions(input) {
  * 蓝图 → 预填的建队表单：每个 roster 槽位展开成一行，写集默认取角色声明里落在本项目 zone 的那部分。
  * 多实例（同一角色 ×2）默认写集会撞，表单会把错误标出来，让人手动切片。
  */
-function BlueprintInstantiate({ h, blueprint, snapshot }) {
+function BlueprintInstantiate({ h, blueprint, snapshot, useState }) {
   const zoneMap = snapshot.project?.zones?.zones ?? snapshot.project?.zones ?? {}
   const zoneNames = Object.keys(zoneMap)
   const roleById = new Map()
@@ -787,7 +787,7 @@ export function BlueprintTab({ h, snapshot, onSave, message, busy, onGlobalActio
               blueprint.hash
                 ? h('div', { className: 'mt-def-zone' }, h('span', { className: 'mt-k' }, 'hash'), h('span', { className: 'mt-v mt-mono' }, String(blueprint.hash).slice(0, 20)))
                 : null,
-              instantiateId === blueprint.id ? h(BlueprintInstantiate, { key: 'instantiate', h, blueprint, snapshot }) : null,
+              instantiateId === blueprint.id ? h(BlueprintInstantiate, { key: 'instantiate', h, blueprint, snapshot, useState }) : null,
             ),
           ),
         ),

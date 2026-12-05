@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { MemberCard, RosterTree, Subagents, renderMemberDetail, renderTeam } from '../../client/views/team.js'
+import { MemberCard, RosterTree, Subagents, TeamWizard, renderMemberDetail, renderTeam } from '../../client/views/team.js'
 import { makeCoreComponents } from '../../client/components/core.js'
 import { makeSnapshot } from '../fakes/client-snapshot.js'
 import { byTag, fakeUseState, h, textOf } from '../fakes/fake-h.js'
@@ -144,4 +144,81 @@ test('a read-only member and an unspawned member are described honestly', () => 
   assert.match(limitedText, /1 条/)
   assert.match(limitedText, /这个成员已暂停/)
   assert.match(limitedText, /恢复要队长调用 myteam_resume/)
+})
+const makeHooks = () => {
+  const states = []
+  let index = 0
+  const useState = (initial) => {
+    const i = index++
+    if (!(i in states)) states[i] = typeof initial === 'function' ? initial() : initial
+    return [
+      states[i],
+      (next) => {
+        states[i] = typeof next === 'function' ? next(states[i]) : next
+      },
+    ]
+  }
+  const draw = (fn) => {
+    index = 0
+    return fn()
+  }
+  return { useState, draw }
+}
+
+test('the create button splits into a menu with manual, blueprint and roles entries', () => {
+  const hooks = makeHooks()
+  let node = hooks.draw(() => renderTeam({ ...base, useState: hooks.useState }))
+  byTag(node, 'button').find((button) => textOf(button).trim() === '▾').props.onClick()
+  node = hooks.draw(() => renderTeam({ ...base, useState: hooks.useState }))
+  const text = textOf(node)
+  assert.match(text, /手动新建/)
+  assert.match(text, /从蓝图构建/)
+  assert.match(text, /从全局角色选配/)
+  const blueprintItem = byTag(node, 'button').find((button) => textOf(button).includes('从蓝图构建'))
+  assert.equal(blueprintItem.props.disabled, true, 'no global blueprints means the entry is disabled')
+})
+
+test('the manual wizard generates a create-team instruction', () => {
+  const hooks = makeHooks()
+  let node = hooks.draw(() => TeamWizard({ h, snapshot: makeSnapshot(), initial: { mode: 'manual' }, onClose: () => {}, useState: hooks.useState }))
+  const inputs = byTag(node, 'input')
+  inputs[1].props.onChange({ target: { value: '结算队' } })
+  inputs[2].props.onChange({ target: { value: '把结算页做到能交付' } })
+  node = hooks.draw(() => TeamWizard({ h, snapshot: makeSnapshot(), initial: { mode: 'manual' }, onClose: () => {}, useState: hooks.useState }))
+  byTag(node, 'button').find((button) => textOf(button).trim() === '生成指令').props.onClick()
+  node = hooks.draw(() => TeamWizard({ h, snapshot: makeSnapshot(), initial: { mode: 'manual' }, onClose: () => {}, useState: hooks.useState }))
+  const pre = byTag(node, 'pre').map((item) => textOf(item)).join('\n')
+  assert.match(pre, /myteam_create_team/)
+  assert.match(pre, /结算队/)
+})
+
+test('the blueprint wizard expands the roster into appoint instructions', () => {
+  const hooks = makeHooks()
+  const snapshot = makeSnapshot({
+    global: {
+      root: 'C:/home/myteam/global',
+      roles: [
+        { id: 'product', name: '需求负责人', writeZones: ['product'], allow: ['read'] },
+        { id: 'reviewer', name: '审查者', writeZones: [], allow: ['read'] },
+      ],
+      blueprints: [
+        { id: 'basic-squad', name: '最小可跑队', purpose: '跑闭环', roster: [{ roleId: 'product', count: 1 }, { roleId: 'reviewer', count: 1 }] },
+      ],
+      workflows: [],
+    },
+  })
+  let node = hooks.draw(() => TeamWizard({ h, snapshot, initial: { mode: 'blueprint' }, onClose: () => {}, useState: hooks.useState }))
+  byTag(node, 'button').find((button) => textOf(button).trim() === '最小可跑队').props.onClick()
+  node = hooks.draw(() => TeamWizard({ h, snapshot, initial: { mode: 'blueprint' }, onClose: () => {}, useState: hooks.useState }))
+  byTag(node, 'button').find((button) => textOf(button).trim() === '生成指令').props.onClick()
+  node = hooks.draw(() => TeamWizard({ h, snapshot, initial: { mode: 'blueprint' }, onClose: () => {}, useState: hooks.useState }))
+  const pre = byTag(node, 'pre').map((item) => textOf(item)).join('\n')
+  assert.match(pre, /myteam_create_team/)
+  assert.match(pre, /myteam_appoint/)
+  assert.match(pre, /basic-squad/)
+})
+
+test('an empty project still offers the create button', () => {
+  const node = renderTeam({ ...base, snapshot: makeSnapshot({ teams: [], members: [] }) })
+  assert.ok(byTag(node, 'button').some((button) => textOf(button).trim() === '新建团队'))
 })

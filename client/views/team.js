@@ -6,6 +6,7 @@
  */
 
 import { STATUS_ZH, shortId, statusDot } from '../format.js'
+import { buildBlueprintInstructions } from './definitions.js'
 
 export function MemberCard({ h, member, onOpen, ui }) {
   const role = member.role
@@ -214,16 +215,207 @@ export function Subagents({ h, items, onLoadLog, useState }) {
   )
 }
 
+/**
+ * 新建团队向导：三种入口共用一个表单。
+ *
+ * - 手动：只生成 `myteam_create_team`；
+ * - 蓝图：把蓝图 roster 展开成「角色 × 数量 + zone 勾选」，生成 create + appoint 序列
+ *   （复用 `buildBlueprintInstructions`，与全局库的「用蓝图建队」同一份逻辑）；
+ * - 全局角色：P2 才做，这里先占位并说明，不假装可用。
+ *
+ * 面板仍然只生成指令，不替模型调队长工具（actor 是 captain）。
+ */
+export function TeamWizard({ h, snapshot, initial, onClose, useState }) {
+  const zoneMap = snapshot.project?.zones?.zones ?? snapshot.project?.zones ?? {}
+  const zoneNames = Object.keys(zoneMap)
+  const roleById = new Map()
+  for (const role of [...(snapshot.global?.roles ?? []), ...(snapshot.roles ?? [])]) roleById.set(role.id, role)
+  const blueprints = snapshot.global?.blueprints ?? []
+  const [tab, setTab] = useState(initial?.mode === 'blueprint' ? 'blueprint' : 'manual')
+  const [teamId, setTeamId] = useState('')
+  const [name, setName] = useState('')
+  const [goal, setGoal] = useState('')
+  const [blueprintId, setBlueprintId] = useState(initial?.blueprintId ?? blueprints[0]?.id ?? '')
+  const [picks, setPicks] = useState([])
+  const [output, setOutput] = useState('')
+  const [error, setError] = useState(null)
+  const blueprint = blueprints.find((item) => item.id === blueprintId) ?? null
+  const slotsOf = (item) => {
+    const slots = []
+    for (const slot of item?.roster ?? []) {
+      for (let index = 0; index < (slot.count ?? 1); index += 1) {
+        slots.push({ roleId: slot.roleId, zones: ((roleById.get(slot.roleId)?.writeZones ?? []).filter((zone) => zoneNames.includes(zone))) })
+      }
+    }
+    return slots
+  }
+  const chooseBlueprint = (id) => {
+    setBlueprintId(id)
+    const item = blueprints.find((entry) => entry.id === id) ?? null
+    setPicks(slotsOf(item))
+    setName(item?.name || '')
+    setGoal(item?.purpose || '')
+    setTeamId(item ? 'team-' + item.id : '')
+    setOutput('')
+    setError(null)
+  }
+  const toggleZone = (index, zone) => {
+    setPicks((previous) =>
+      previous.map((pick, at) =>
+        at === index
+          ? { ...pick, zones: pick.zones.includes(zone) ? pick.zones.filter((item) => item !== zone) : [...pick.zones, zone] }
+          : pick,
+      ),
+    )
+    setOutput('')
+    setError(null)
+  }
+  const generate = () => {
+    if (tab === 'roles') {
+      setError('「从全局角色选配」还在下一阶段（P2）：先用手动或蓝图建队。')
+      return
+    }
+    if (tab === 'manual') {
+      if (!name.trim()) return setError('先填团队名')
+      if (!goal.trim()) return setError('先填目标——没有目标团队不知道自己为什么存在')
+      /** @type {Record<string, unknown>} */
+      const params = { name: name.trim(), goal: goal.trim() }
+      if (teamId.trim()) params.teamId = teamId.trim()
+      setError(null)
+      setOutput('请调用 myteam_create_team，参数如下：\n' + JSON.stringify(params, null, 2))
+      return
+    }
+    if (!blueprint) return setError('先选一张蓝图（全局库还没有蓝图的话，去全局库新建）')
+    const built = buildBlueprintInstructions({
+      blueprint,
+      zoneNames,
+      roleById,
+      teamId: teamId.trim() || 'team-' + blueprint.id,
+      name: name.trim() || blueprint.name || blueprint.id,
+      goal: goal.trim() || blueprint.purpose || '',
+      picks,
+    })
+    if (built.error) return setError(built.error)
+    setError(null)
+    setOutput(built.text)
+  }
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(output)
+    } catch {
+      /* 剪贴板不可用就让人手选 */
+    }
+  }
+  return h(
+    'section',
+    { className: 'mt-team', style: { marginBottom: 12 } },
+    h(
+      'div',
+      { className: 'mt-team-h' },
+      h('b', null, '新建团队'),
+      h('span', { className: 'mt-muted-sm' }, '面板只生成指令：发给队长后由对应的 myteam_* 工具执行'),
+      h('span', { className: 'mt-grow' }),
+      h('button', { type: 'button', className: 'mt-btn', onClick: onClose }, '收起'),
+    ),
+    h(
+      'div',
+      { className: 'mt-actions', style: { marginTop: 8 } },
+      h('button', { type: 'button', className: 'mt-btn' + (tab === 'manual' ? ' primary' : ''), onClick: () => setTab('manual') }, '手动新建'),
+      h('button', { type: 'button', className: 'mt-btn' + (tab === 'blueprint' ? ' primary' : ''), onClick: () => setTab('blueprint') }, '从蓝图构建'),
+      h(
+        'button',
+        { type: 'button', className: 'mt-btn', disabled: true, title: 'P2：从全局角色选配（多选 + 批量复制）' },
+        '从全局角色选配（下一阶段）',
+      ),
+    ),
+    tab === 'blueprint'
+      ? h(
+          'div',
+          { style: { marginTop: 10 } },
+          blueprints.length === 0
+            ? h('div', { className: 'mt-muted-sm' }, '全局库还没有蓝图；去左侧栏 MyTeam → 蓝图新建一张，或先用手动新建。')
+            : h(
+                'div',
+                { className: 'mt-kws' },
+                blueprints.map((item) =>
+                  h(
+                    'button',
+                    {
+                      key: item.id,
+                      type: 'button',
+                      className: 'mt-kw' + (item.id === blueprintId ? ' primary' : ''),
+                      onClick: () => chooseBlueprint(item.id),
+                    },
+                    item.name || item.id,
+                  ),
+                ),
+              ),
+          blueprint
+            ? h(
+                'div',
+                { style: { marginTop: 8 } },
+                picks.map((pick, index) =>
+                  h(
+                    'div',
+                    { key: index, style: { marginBottom: 8 } },
+                    h('div', { className: 'mt-mono' }, (roleById.get(pick.roleId)?.name || pick.roleId) + ' · ' + pick.roleId),
+                    zoneNames.length === 0
+                      ? h('div', { className: 'mt-muted-sm' }, '项目没有 zone：先去设置页添加 zone，否则聘任无法切写集。')
+                      : h(
+                          'div',
+                          { className: 'mt-kws' },
+                          zoneNames.map((zone) =>
+                            h(
+                              'button',
+                              {
+                                key: zone,
+                                type: 'button',
+                                className: 'mt-kw' + (pick.zones.includes(zone) ? ' primary' : ''),
+                                onClick: () => toggleZone(index, zone),
+                              },
+                              zone,
+                            ),
+                          ),
+                        ),
+                  ),
+                ),
+              )
+            : null,
+        )
+      : null,
+    h(
+      'div',
+      { className: 'mt-form', style: { marginTop: 10 } },
+      h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '团队 id（可空）'), h('input', { className: 'mt-input', value: teamId, onChange: (event) => setTeamId(event.target.value), placeholder: '留空由宿主生成' })),
+      h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '团队名'), h('input', { className: 'mt-input', value: name, onChange: (event) => setName(event.target.value) })),
+      h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '目标（一句话）'), h('input', { className: 'mt-input', value: goal, onChange: (event) => setGoal(event.target.value) })),
+    ),
+    error ? h('div', { className: 'mt-action-err', style: { marginTop: 8 } }, error) : null,
+    h(
+      'div',
+      { className: 'mt-actions', style: { marginTop: 8 } },
+      h('button', { type: 'button', className: 'mt-btn primary', onClick: generate }, '生成指令'),
+      output ? h('button', { type: 'button', className: 'mt-btn', onClick: copy }, '复制') : null,
+    ),
+    output ? h('pre', { className: 'mt-pre', style: { marginTop: 8, whiteSpace: 'pre-wrap' } }, output) : null,
+  )
+}
+
 export function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useState, ui }) {
   const [tree, setTree] = useState(false)
-  const [creatingTeam, setCreatingTeam] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [wizard, setWizard] = useState(null)
   const [appointingTeam, setAppointingTeam] = useState(null)
   const teams = snapshot.teams ?? []
   const members = snapshot.members ?? []
   const roles = snapshot.roles ?? []
+  const blueprints = snapshot.global?.blueprints ?? []
   const activeCount = members.filter((member) => member.status === 'active').length
   const leftAll = members.filter((member) => member.status === 'released' || member.status === 'archived').length
-  if (teams.length === 0) return h('div', { className: 'mt-empty' }, '还没有团队。')
+  const openWizard = (mode) => {
+    setWizard({ mode })
+    setMenuOpen(false)
+  }
 
   return h(
     'div',
@@ -240,26 +432,63 @@ export function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useS
       h('i', { className: 'mt-sep' }),
       h('span', null, `${activeCount} 名可接活`),
       h('span', { className: 'mt-grow' }),
-      h('button', { type: 'button', className: 'mt-btn', onClick: () => setCreatingTeam(!creatingTeam) }, creatingTeam ? '收起表单' : '新建团队'),
+      h(
+        'span',
+        { className: 'mt-split' },
+        h('button', { type: 'button', className: 'mt-btn', onClick: () => openWizard('manual') }, '新建团队'),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'mt-btn mt-split-caret',
+            'aria-haspopup': 'menu',
+            'aria-expanded': menuOpen,
+            onClick: () => setMenuOpen(!menuOpen),
+          },
+          '▾',
+        ),
+        menuOpen
+          ? h(
+              'div',
+              { className: 'mt-menu', role: 'menu' },
+              h(
+                'button',
+                { type: 'button', className: 'mt-menu-item', role: 'menuitem', onClick: () => openWizard('manual') },
+                h('span', null, '手动新建'),
+                h('small', null, '空表单，只建队'),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'mt-menu-item',
+                  role: 'menuitem',
+                  disabled: blueprints.length === 0,
+                  onClick: () => openWizard('blueprint'),
+                },
+                h('span', null, '从蓝图构建…'),
+                h('small', null, blueprints.length === 0 ? '全局库还没有蓝图' : '按蓝图队形预填成员与写集'),
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'mt-menu-item',
+                  role: 'menuitem',
+                  disabled: true,
+                  title: 'P2：从全局角色选配（多选 + 批量复制）',
+                },
+                h('span', null, '从全局角色选配…'),
+                h('small', null, '下一阶段：多选全局角色 + 批量复制到项目'),
+              ),
+            )
+          : null,
+      ),
       h('button', { type: 'button', className: 'mt-btn', onClick: () => setTree(!tree) }, tree ? '名册卡' : '名册树'),
     ),
-    creatingTeam
-      ? h(ui.InstructionCard, {
-          title: '新建团队',
-          hint: '面板只生成指令：发给队长后由 myteam_create_team 建队，队长的会话在建立时绑上。',
-          specs: [
-            { key: 'name', label: '团队名', placeholder: '例如：结算队' },
-            { key: 'goal', label: '目标', placeholder: '例如：把结算页做到能交付', multiline: true },
-          ],
-          makeParams: (values) => {
-            const name = values.name.trim()
-            const goal = values.goal.trim()
-            if (!name) return { error: '先填团队名' }
-            if (!goal) return { error: '先填目标——没有目标团队不知道自己为什么存在' }
-            return { tool: 'myteam_create_team', params: { name, goal } }
-          },
-          onClose: () => setCreatingTeam(false),
-        })
+    wizard ? h(TeamWizard, { key: 'wizard', h, snapshot, initial: wizard, onClose: () => setWizard(null), useState }) : null,
+    teams.length === 0
+      ? h('div', { className: 'mt-empty', style: { marginTop: 10 } }, '还没有团队。点上面的「新建团队」，或从右侧 ▾ 选择「从蓝图构建」。')
       : null,
     appointingTeam
       ? h(ui.InstructionCard, {
