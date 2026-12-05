@@ -1090,3 +1090,18 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - **没验到**：真机里没有可用成员会话跑 `myteam_clone_self`（沙盒会话仍处 `会话不可用`），
   所以"派分身 → 分身真的收到 prompt → 回报"这一段没有真机证据。
 - 下一步（P2）：汇报/裁决按 `parentId` 路由，成员只对自己的孩子负责、向上只交 summary；本轮没动路由。
+
+### 3.58 P2：汇报按层级路由（分封制第二步，2026-12-05）
+
+- 用户口径：一级对一级负责，不跨级，也不必事事上报；向上只给趋势。
+- 新增成员工具 `myteam_collect_reports`：只读，返回**直属子成员**（自己派的分身）的待处理汇报
+  （fromMemberId / kind / taskId / note / createdAt），不改命令状态。
+- 队长 `myteam_drain` 默认只消费**直属成员**的汇报：`memberIds = 所有 parentId 为空的成员`；
+  显式传 `includeDescendants: true` 才回收孙辈。
+- `domain/drain.js` 新增两个纯函数：`directChildReports(projection, memberId)`、
+  `filterByReporter(commands, memberIds)`；`task-commands.drain` 接受 `memberIds` 过滤（不传即全量）。
+- 踩到的坑：`pendingCommands` 返回的是投影记录，字段在 `record.data` 上；第一版直接读 `command.fromMemberId`，
+  结果全部被过滤掉（队长 drain 空转），captain-tools 两条 ACCEPTANCE 立刻红。已按 `data.*` 修正。
+- 单测：新增 `test/drain-routing.test.js`（父成员只看直属子成员的汇报；队长默认看不到孙辈；全量才两条）。
+  总数 **569 pass**。
+- **没验到**：真机（沙盒会话仍不可用），所以"分身汇报 → 父成员 collect → 父成员再给队长一条 summary"只在单测层面成立。

@@ -11,7 +11,7 @@
 
 import { fail, ok } from '../kernel/result.js'
 import { planAssignment } from '../domain/assignment.js'
-import { decideCommand, pendingCommands } from '../domain/drain.js'
+import { decideCommand, filterByReporter, pendingCommands } from '../domain/drain.js'
 import { createEvent } from '../domain/events.js'
 import { planCompletion, planVerdict } from '../domain/review.js'
 import { checkScope } from '../domain/scope.js'
@@ -249,7 +249,8 @@ export function createTaskCommands(deps) {
       /** @type {{ commandId: string, action: string }[]} */
       const drained = []
 
-      for (const command of pendingCommands(current)) {
+      const queue = filterByReporter(pendingCommands(current), options.memberIds ?? null)
+      for (const command of queue) {
         const decided = decideCommand(current, command, { now, toSeqOf: options.toSeqOf })
         if (!decided.ok) {
           // 半截事实必须说清楚：否则队长以为一条都没动，而实际上前面几条已经写进去了

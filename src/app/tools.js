@@ -29,7 +29,7 @@
 import { payloadHashOf } from '../domain/effect.js'
 import { DEFAULT_ZONES, openProject } from '../domain/project.js'
 import { resolvePrincipal } from '../domain/identity.js'
-import { pendingCommands } from '../domain/drain.js'
+import { directChildReports, filterByReporter, pendingCommands } from '../domain/drain.js'
 import { COMMAND_KINDS } from '../domain/projection/command.js'
 import { EVIDENCE_KINDS } from '../domain/projection/evidence.js'
 
@@ -381,7 +381,35 @@ export function createMemberTools(deps) {
     },
   }
 
-  return [reportTool, evidenceTool, knowledgeTool, memoryWriteTool, cloneSelfTool]
+  /**
+   * 看自己**直属子成员**交上来的汇报（分封制：只对上一级负责）。
+   * 只读——看完之后由父成员自己决定怎么向上汇总，不把子成员的每条消息原样转发给队长。
+   */
+  const collectReportsTool = {
+    name: 'myteam_collect_reports',
+    description:
+      'Read the pending reports from the clones you spawned (direct children only). Read-only: you decide what to ' +
+      'summarise upward; the captain does not see their raw reports.',
+    parameters: { type: 'object', properties: {} },
+    output: {
+      schema: { type: 'object', properties: { ok: { type: 'boolean' } } },
+      render: (_args, value) => {
+        const v = /** @type {any} */ (value)
+        if (!v?.ok) return text(`读取失败：${v?.code ?? 'UNKNOWN'} — ${v?.message ?? ''}`)
+        if (!v.reports || v.reports.length === 0) return text('没有直属子成员的待处理汇报。')
+        return text(v.reports.map((item) => `${item.fromMemberId} · ${item.kind}：${item.note ?? ''}`).join('\n'))
+      },
+    },
+    async execute(_args, exec) {
+      const ready = await prepare(/** @type {any} */ (exec)?.agent?.id)
+      if (ready.error) return ready.error
+      const actor = /** @type {any} */ (ready.actor)
+      const reports = directChildReports(deps.runtime.projection, actor.memberId)
+      return { ok: true, reports }
+    },
+  }
+
+  return [reportTool, evidenceTool, knowledgeTool, memoryWriteTool, cloneSelfTool, collectReportsTool]
 }
 
 /**
@@ -438,6 +466,7 @@ export const MEMBER_TOOL_NAMES = Object.freeze([
   'myteam_memory_note',
   // 成员给自己派分身（分封制）：名字不能和队长工具重名，否则成员作用域的 deny 会把它摘掉
   'myteam_clone_self',
+  'myteam_collect_reports',
 ])
 
 /**
@@ -1052,12 +1081,32 @@ export function createCaptainTools(deps) {
       description:
         'Consume the member command queue before your next action. One command becomes one event; ' +
         'a submit turns into task.submitted, the others become applied or rejected.',
-      parameters: { type: 'object', properties: {} },
-      async run(_args, actor, sessionId) {
+      parameters: {
+        type: 'object',
+        properties: {
+          includeDescendants: {
+            type: 'boolean',
+            description: 'also consume reports from grandchildren (default false: those belong to the member that spawned them)',
+          },
+        },
+      },
+      async run(args, actor, sessionId) {
+        // 分封制：默认只收**直属成员**的汇报；孙辈的汇报属于派它的那个成员（myteam_collect_reports）。
+        /** @type {Set<string> | null} */
+        let memberIds = null
+        if (args?.includeDescendants !== true) {
+          memberIds = new Set()
+          for (const [key, record] of deps.runtime.projection.entities) {
+            if (!key.startsWith('member__') || record.state !== 'ok') continue
+            if (record.data.parentId === null || record.data.parentId === undefined) memberIds.add(record.id)
+          }
+        }
+        const queue = filterByReporter(pendingCommands(deps.runtime.projection), memberIds)
+
         // `drain` 的 `toSeqOf` 是**同步**的（它在逐条决策里被调用），而读会话 seq 是异步的。
         // 所以先把要提交的那几条命令涉及的会话 seq 一次性查出来，再交给 drain。
         const seqs = new Map()
-        for (const command of pendingCommands(deps.runtime.projection)) {
+        for (const command of queue) {
           if (command.data.kind !== 'submit') continue
           const task = deps.runtime.projection.entities.get(`task__${command.data.taskId}`)
           const attempt = (task?.data?.attempts ?? []).find((item) => item.id === command.data.attemptId)
@@ -1068,6 +1117,7 @@ export function createCaptainTools(deps) {
 
         const result = await deps.tasks.drain(deps.runtime.projection, actor, {
           toSeqOf: (attempt) => seqs.get(attempt?.sessionId) ?? null,
+          memberIds,
         })
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
         const drained = result.value.drained ?? []

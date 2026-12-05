@@ -150,3 +150,47 @@ export function decideCommand(projection, command, spec) {
 
   return ok({ action: 'submitted', taskId: data.taskId, attemptId: data.attemptId, toSeq: /** @type {number} */ (toSeq) })
 }
+
+/**
+ * 某个成员直属子成员的待处理汇报（分封制：只对上一级负责）。
+ *
+ * 只读：不改命令状态。父成员看完之后，向上汇总成自己的一条汇报（那是它的职责），
+ * 而不是把子成员的每条消息原样转给队长。
+ *
+ * @param {import('./projection/core.js').Projection} projection
+ * @param {string} memberId
+ */
+export function directChildReports(projection, memberId) {
+  /** @type {Set<string>} */
+  const children = new Set()
+  for (const [key, record] of projection.entities) {
+    if (!key.startsWith('member__') || record.state !== ENTITY_STATE.OK) continue
+    if (record.data.parentId === memberId) children.add(record.id)
+  }
+
+  const reports = []
+  for (const command of pendingCommands(projection)) {
+    // pendingCommands 返回的是投影记录：字段在 data 上，不在 record 顶层
+    if (!children.has(command.data?.fromMemberId)) continue
+    reports.push({
+      id: command.id,
+      fromMemberId: command.data.fromMemberId,
+      kind: command.data.kind,
+      taskId: command.data.payload?.taskId ?? null,
+      note: command.data.payload?.note ?? null,
+      createdAt: command.data.createdAt ?? null,
+    })
+  }
+  return reports
+}
+
+/**
+ * 只留下这些汇报人提交的命令。memberIds 为 null 表示不筛（队长显式要全量时用）。
+ *
+ * @param {any[]} commands
+ * @param {Set<string> | null} memberIds
+ */
+export function filterByReporter(commands, memberIds) {
+  if (!memberIds) return commands
+  return commands.filter((command) => memberIds.has(command.data?.fromMemberId))
+}
