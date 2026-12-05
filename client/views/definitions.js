@@ -476,8 +476,9 @@ export function GlobalRoles({ h, snapshot, onUpdate, message, busy, onGlobalActi
 export function buildBlueprintInstructions(input) {
   const teamId = String(input.teamId ?? '').trim()
   if (teamId === '') return { error: 'teamId 不能为空' }
+  const append = input.append === true
   const name = String(input.name ?? '').trim()
-  if (name === '') return { error: '队名不能为空' }
+  if (!append && name === '') return { error: '队名不能为空' }
   const picks = input.picks ?? []
   if (picks.length === 0) return { error: '这张蓝图没有队形' }
   const used = new Map()
@@ -488,14 +489,21 @@ export function buildBlueprintInstructions(input) {
       used.set(zone, true)
     }
   }
-  const lines = [`1) myteam_create_team ${JSON.stringify({ teamId, name, goal: String(input.goal ?? '').trim() })}`]
+  const lines = []
+  if (!append) {
+    lines.push(`1) myteam_create_team ${JSON.stringify({ teamId, name, goal: String(input.goal ?? '').trim() })}`)
+  }
   picks.forEach((pick, index) => {
     const params = { teamId, roleId: pick.roleId }
     const subset = (pick.zones ?? []).filter((zone) => input.zoneNames.includes(zone))
     if (subset.length > 0) params.zoneSubset = subset
-    lines.push(`${index + 2}) myteam_appoint ${JSON.stringify(params)}`)
+    lines.push(`${append ? index + 1 : index + 2}) myteam_appoint ${JSON.stringify(params)}`)
   })
-  return { text: `请按顺序调用（蓝图 ${input.blueprint?.id ?? ''}）：\n${lines.join('\n')}` }
+  return {
+    text:
+      (append ? `请按顺序追加到已有团队 ${teamId}：\n` : `请按顺序调用（蓝图 ${input.blueprint?.id ?? ''}）：\n`) +
+      lines.join('\n'),
+  }
 }
 
 /**

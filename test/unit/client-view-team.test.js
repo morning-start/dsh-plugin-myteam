@@ -261,3 +261,26 @@ test('the roles tab copies global roles and appoints each selected count', () =>
   assert.match(pre, /"roleId":"product","zoneSubset":\["product"\]/)
   assert.equal((pre.match(/myteam_appoint/g) ?? []).length, 3, 'two product instances plus one reviewer')
 })
+
+test('the append wizard targets an existing team and emits appointments only', () => {
+  const hooks = makeHooks()
+  const snapshot = makeSnapshot({
+    global: {
+      root: 'C:/home/myteam/global',
+      roles: [{ id: 'reviewer', name: '审查者', writeZones: [], allow: ['read'] }],
+      blueprints: [],
+      workflows: [],
+    },
+  })
+  const draw = () => hooks.draw(() => TeamWizard({ h, snapshot, initial: { mode: 'append', teamId: 'team-1-1a2b3c4d' }, onClose: () => {}, useState: hooks.useState }))
+  let node = draw()
+  const boxes = byTag(node, 'input').filter((input) => input.props.type === 'checkbox')
+  boxes[boxes.length - 1].props.onChange()
+  node = draw()
+  byTag(node, 'button').find((button) => textOf(button).trim() === '生成指令').props.onClick()
+  node = draw()
+  const pre = byTag(node, 'pre').map((item) => textOf(item)).join('\n')
+  assert.match(pre, /追加到已有团队 team-1-1a2b3c4d/)
+  assert.doesNotMatch(pre, /myteam_create_team/)
+  assert.match(pre, /myteam_appoint/)
+})

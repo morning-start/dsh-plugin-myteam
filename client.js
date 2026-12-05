@@ -2199,9 +2199,12 @@ function TeamWizard({ h, snapshot, initial, onClose, useState }) {
   for (const role of [...(snapshot.global?.roles ?? []), ...(snapshot.roles ?? [])]) roleById.set(role.id, role)
   const projectRoleIds = new Set((snapshot.roles ?? []).map((role) => role.id))
   const globalRoles = snapshot.global?.roles ?? []
+  const selectableRoles = initial?.mode === 'append'
+    ? [...(snapshot.roles ?? []), ...globalRoles.filter((role) => !projectRoleIds.has(role.id))]
+    : globalRoles
   const blueprints = snapshot.global?.blueprints ?? []
-  const [tab, setTab] = useState(initial?.mode === 'blueprint' ? 'blueprint' : initial?.mode === 'roles' ? 'roles' : 'manual')
-  const [teamId, setTeamId] = useState('')
+  const [tab, setTab] = useState(initial?.mode === 'append' ? 'roles' : initial?.mode === 'blueprint' ? 'blueprint' : initial?.mode === 'roles' ? 'roles' : 'manual')
+  const [teamId, setTeamId] = useState(initial?.teamId ?? '')
   const [name, setName] = useState('')
   const [goal, setGoal] = useState('')
   const [blueprintId, setBlueprintId] = useState(initial?.blueprintId ?? blueprints[0]?.id ?? '')
@@ -2286,9 +2289,10 @@ function TeamWizard({ h, snapshot, initial, onClose, useState }) {
       setOutput(built.text)
       return
     }
-    if (roleRows.length === 0) return setError('先勾选至少一个全局角色')
-    if (!name.trim()) return setError('先填团队名')
-    if (!goal.trim()) return setError('先填目标——没有目标团队不知道自己为什么存在')
+    if (roleRows.length === 0) return setError('先勾选至少一个角色')
+    const append = initial?.mode === 'append'
+    if (!append && !name.trim()) return setError('先填团队名')
+    if (!append && !goal.trim()) return setError('先填目标——没有目标团队不知道自己为什么存在')
     const synthetic = { id: 'from-global-roles', roster: roleRows.map((row) => ({ roleId: row.roleId, count: row.count })) }
     const built = buildBlueprintInstructions({
       blueprint: synthetic,
@@ -2298,6 +2302,7 @@ function TeamWizard({ h, snapshot, initial, onClose, useState }) {
       name: name.trim(),
       goal: goal.trim(),
       picks: rolePicks,
+      append,
     })
     if (built.error) return setError(built.error)
     const copies = copyRoles
@@ -2319,22 +2324,24 @@ function TeamWizard({ h, snapshot, initial, onClose, useState }) {
     h(
       'div',
       { className: 'mt-team-h' },
-      h('b', null, '新建团队'),
-      h('span', { className: 'mt-muted-sm' }, '面板只生成指令：发给队长后由对应的 myteam_* 工具执行'),
+      h('b', null, initial?.mode === 'append' ? '追加成员到已有团队' : '新建团队'),
+      h('span', { className: 'mt-muted-sm' }, initial?.mode === 'append' ? `teamId：${initial.teamId ?? '—'}；只生成 myteam_appoint 指令` : '面板只生成指令：发给队长后由对应的 myteam_* 工具执行'),
       h('span', { className: 'mt-grow' }),
       h('button', { type: 'button', className: 'mt-btn', onClick: onClose }, '收起'),
     ),
-    h(
-      'div',
-      { className: 'mt-actions', style: { marginTop: 8 } },
-      h('button', { type: 'button', className: 'mt-btn' + (tab === 'manual' ? ' primary' : ''), onClick: () => setTab('manual') }, '手动新建'),
-      h('button', { type: 'button', className: 'mt-btn' + (tab === 'blueprint' ? ' primary' : ''), onClick: () => setTab('blueprint') }, '从蓝图构建'),
-      h(
-        'button',
-        { type: 'button', className: 'mt-btn' + (tab === 'roles' ? ' primary' : ''), onClick: () => setTab('roles') },
-        '从全局角色选配',
-      ),
-    ),
+    initial?.mode === 'append'
+      ? null
+      : h(
+          'div',
+          { className: 'mt-actions', style: { marginTop: 8 } },
+          h('button', { type: 'button', className: 'mt-btn' + (tab === 'manual' ? ' primary' : ''), onClick: () => setTab('manual') }, '手动新建'),
+          h('button', { type: 'button', className: 'mt-btn' + (tab === 'blueprint' ? ' primary' : ''), onClick: () => setTab('blueprint') }, '从蓝图构建'),
+          h(
+            'button',
+            { type: 'button', className: 'mt-btn' + (tab === 'roles' ? ' primary' : ''), onClick: () => setTab('roles') },
+            initial?.mode === 'append' ? '选角色追加' : '从全局角色选配',
+          ),
+        ),
     tab === 'blueprint'
       ? h(
           'div',
@@ -2394,12 +2401,12 @@ function TeamWizard({ h, snapshot, initial, onClose, useState }) {
       ? h(
           'div',
           { style: { marginTop: 10 } },
-          globalRoles.length === 0
-            ? h('div', { className: 'mt-muted-sm' }, '全局库还没有角色。')
+          selectableRoles.length === 0
+            ? h('div', { className: 'mt-muted-sm' }, '没有可用的角色。')
             : h(
                 'div',
                 { className: 'mt-kws', style: { flexDirection: 'column', alignItems: 'stretch', gap: 6 } },
-                globalRoles.map((role) => {
+                selectableRoles.map((role) => {
                   const chosen = roleRows.find((row) => row.roleId === role.id)
                   return h(
                     'label',
@@ -2462,13 +2469,31 @@ function TeamWizard({ h, snapshot, initial, onClose, useState }) {
             : null,
         )
       : null,
-    h(
-      'div',
-      { className: 'mt-form', style: { marginTop: 10 } },
-      h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '团队 id（可空）'), h('input', { className: 'mt-input', value: teamId, onChange: (event) => setTeamId(event.target.value), placeholder: '留空由宿主生成' })),
-      h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '团队名'), h('input', { className: 'mt-input', value: name, onChange: (event) => setName(event.target.value) })),
-      h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '目标（一句话）'), h('input', { className: 'mt-input', value: goal, onChange: (event) => setGoal(event.target.value) })),
-    ),
+    initial?.mode === 'append'
+      ? h(
+          'div',
+          { className: 'mt-form', style: { marginTop: 10 } },
+          h('div', { className: 'mt-mono' }, `目标团队：${initial.teamId ?? '—'}`),
+          (() => {
+            const roster = (snapshot.members ?? []).filter((member) => member.teamId === initial?.teamId && member.status !== 'released' && member.status !== 'archived')
+            return h(
+              'div',
+              { className: 'mt-muted-sm', style: { marginTop: 4, lineHeight: 1.7 } },
+              roster.length === 0
+                ? '这个团队还没有在册成员。'
+                : `在册 ${roster.length} 名：` + roster.map((member) => `${member.instanceName || member.roleId}（${(member.patterns ?? []).join(' / ') || '只读'}）`).join('；'),
+              h('br'),
+              '写集不能与在册成员重叠；同角色再聘一个时必须切 zoneSubset，否则 myteam_appoint 会拒。',
+            )
+          })(),
+        )
+      : h(
+          'div',
+          { className: 'mt-form', style: { marginTop: 10 } },
+          h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '团队 id（可空）'), h('input', { className: 'mt-input', value: teamId, onChange: (event) => setTeamId(event.target.value), placeholder: '留空由宿主生成' })),
+          h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '团队名'), h('input', { className: 'mt-input', value: name, onChange: (event) => setName(event.target.value) })),
+          h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '目标（一句话）'), h('input', { className: 'mt-input', value: goal, onChange: (event) => setGoal(event.target.value) })),
+        ),
     error ? h('div', { className: 'mt-action-err', style: { marginTop: 8 } }, error) : null,
     h(
       'div',
@@ -2618,7 +2643,10 @@ function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useState, u
               h('b', null, team.name || team.id),
               h('span', { className: 'mt-tag' }, STATUS_ZH[team.status] ?? team.status ?? '—'),
               team.status !== 'dissolved'
-                ? h('button', { key: 'appoint', type: 'button', className: 'mt-btn', onClick: () => setAppointingTeam(team.id) }, '聘成员')
+                ? [
+                    h('button', { key: 'appoint', type: 'button', className: 'mt-btn', onClick: () => setAppointingTeam(team.id) }, '聘成员'),
+                    h('button', { key: 'batch', type: 'button', className: 'mt-btn', onClick: () => setWizard({ mode: 'append', teamId: team.id }) }, '批量追加'),
+                  ]
                 : null,
               dissolve && team.status !== 'dissolved'
                 ? dissolve.confirmingId === team.id
@@ -3574,8 +3602,9 @@ function GlobalRoles({ h, snapshot, onUpdate, message, busy, onGlobalAction, act
 function buildBlueprintInstructions(input) {
   const teamId = String(input.teamId ?? '').trim()
   if (teamId === '') return { error: 'teamId 不能为空' }
+  const append = input.append === true
   const name = String(input.name ?? '').trim()
-  if (name === '') return { error: '队名不能为空' }
+  if (!append && name === '') return { error: '队名不能为空' }
   const picks = input.picks ?? []
   if (picks.length === 0) return { error: '这张蓝图没有队形' }
   const used = new Map()
@@ -3586,14 +3615,21 @@ function buildBlueprintInstructions(input) {
       used.set(zone, true)
     }
   }
-  const lines = [`1) myteam_create_team ${JSON.stringify({ teamId, name, goal: String(input.goal ?? '').trim() })}`]
+  const lines = []
+  if (!append) {
+    lines.push(`1) myteam_create_team ${JSON.stringify({ teamId, name, goal: String(input.goal ?? '').trim() })}`)
+  }
   picks.forEach((pick, index) => {
     const params = { teamId, roleId: pick.roleId }
     const subset = (pick.zones ?? []).filter((zone) => input.zoneNames.includes(zone))
     if (subset.length > 0) params.zoneSubset = subset
-    lines.push(`${index + 2}) myteam_appoint ${JSON.stringify(params)}`)
+    lines.push(`${append ? index + 1 : index + 2}) myteam_appoint ${JSON.stringify(params)}`)
   })
-  return { text: `请按顺序调用（蓝图 ${input.blueprint?.id ?? ''}）：\n${lines.join('\n')}` }
+  return {
+    text:
+      (append ? `请按顺序追加到已有团队 ${teamId}：\n` : `请按顺序调用（蓝图 ${input.blueprint?.id ?? ''}）：\n`) +
+      lines.join('\n'),
+  }
 }
 
 /**

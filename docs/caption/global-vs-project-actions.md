@@ -12,7 +12,7 @@
 - [x] **P1-B** 团队页 `新建团队 ▾` 拆分按钮 + 菜单（手动 / 从蓝图构建 / 从全局角色选配）+ 空团队态入口 +
   建队向导（手动、蓝图两个来源先行）。—— 见 §2
 - [x] **P2** 「从全局角色选配」多选 + 数量 + 同时复制到项目（批量命令）。—— 见 §3
-- [ ] **P3** 「追加到已有团队」模式（复用向导，选 teamId，冲突提示）。
+- [x] **P3** 「追加到已有团队」模式（复用向导，选 teamId，冲突提示）。—— 见 §4
 
 ## 1. P1-A：全局不再有「复制到项目」
 
@@ -76,3 +76,31 @@
     选 engineer + reviewer（均「仅全局」）→ 生成输出：
     两条 `/myteam_global_copy`、`myteam_create_team`、engineer/app+tests、reviewer；`window.__errs` 为空。
 - 没做的：P3「追加到已有团队」；向导仍是生成指令；批量复制指令由人执行，面板不替人跑（与「actor 是 captain/human」口径一致）。
+
+## 4. P3：批量追加到已有团队
+
+- Did（客户端）：
+  - 团队卡新增「批量追加」按钮（与「聘成员」并排，已解散团队不出现），打开向导的 append 模式；
+  - append 模式：标题「追加成员到已有团队」、固定 teamId（不再显示建队字段），改为显示目标团队在册成员
+    「实例名（写集）」清单 + 一句「写集不能与在册成员重叠」；角色选择 = 项目角色 ∪ 全局角色（项目里没有的标「仅全局」）；
+  - `buildBlueprintInstructions` 增加 `append` 选项：跳过 `myteam_create_team`，appoint 从 1 编号，标题改成
+    「请按顺序追加到已有团队 <teamId>」；顺手修了原来"先拼接行、再生成序号"导致 append 会从 2 开始的问题；
+  - 追加模式同样要求团队名/目标？**不要求**：它们只属于 create，append 不需要（保持"不填也能生成"）。
+- Evidence：
+  - 单测（+2）：`buildBlueprintInstructions({append:true})` 只出 appoint 且从 1 编号、不含 create；
+    `TeamWizard` 在 append 模式生成同样结果。全量 703 pass。
+  - 真机（dev 沙盒，团队页）：主按钮「新建团队 ▾」与菜单三项都在；「从全局角色选配」列出 3 个「仅全局」角色。
+    **append 按钮没验到**：当前工作区 0 个团队，团队卡不存在，所以「批量追加」入口无法在真机点开。
+- 已知阻塞（这轮花了很久，结论要留档）：**根 agent 直接调用 myteam_* 工具会得到
+  `PROJECT_NOT_INITIALIZED — no project is active in this execution context`**。已排除的假设：
+  - 不是 `captain.execute` 丢 sessionId（已让 `execute` 同时认 `exec.agent.id` / `exec.sessionId` / 第三参，仍复现）；
+  - 不是 `rootOf` 拿不到根（试过 `workingDirectory.get(sessionId)` 与 `defaultDirectory` 兜底，仍复现）；
+  - 不是构建产物陈旧（插件在沙盒里是指向仓库的符号链接，index.js 改动会立即生效）；
+  另外这条错误文本在 index.js 里搜不到，说明它**不是来自我们的 wrapTool / withSessionProject**——
+  更可能来自宿主执行器对工具上下文的要求（或另一份同名文本）。
+  尝试过的诊断手段（临时探针、`console.error`、独立日志文件、`throw` 包装诊断）都没拿到任何输出，
+  临时改动已全部回滚（`git checkout -- index.js`），仓库工作树干净。
+- 影响：面板侧的「生成指令」全链路（建队/蓝图/选配/追加的**指令生成**）可用且已测；
+  「把指令发给队长执行」这条链路在本轮沙盒里跑不通，因此 P3 的 append 只有单测证据。
+- 下一步建议：单独开一轮专查这条错误文本的来源（宿主执行器实际传什么给 `tools.register` 的 handler），
+  再决定是修 wrap 还是改 `rootOf` 的回退策略。

@@ -420,3 +420,20 @@ test('the project definitions page imports a global role through the copy action
   importButtons[0].props.onClick()
   assert.deepEqual(calls, [{ command: 'copy', payload: { kind: 'role', id: 'reviewer', to: 'project' } }])
 })
+
+test('an append run emits only appointments, numbered from one', () => {
+  const built = buildBlueprintInstructions({
+    blueprint: { id: 'x', roster: [] },
+    zoneNames: ['app'],
+    roleById: new Map([['engineer', { id: 'engineer', writeZones: ['app'] }]]),
+    teamId: 'team-1-1a2b3c4d',
+    name: '',
+    goal: '',
+    picks: [{ roleId: 'engineer', zones: ['app'] }],
+    append: true,
+  })
+  assert.equal(built.error, undefined)
+  assert.match(built.text, /追加到已有团队 team-1-1a2b3c4d/)
+  assert.doesNotMatch(built.text, /myteam_create_team/)
+  assert.match(built.text, /1\) myteam_appoint/)
+})

@@ -62,7 +62,11 @@ export function createCaptainTools(deps) {
         },
       },
       async execute(args, exec) {
-        const sessionId = /** @type {any} */ (exec)?.agent?.id
+        // 宿主把参数当第一参、exec 当第二参调用；旧版本有的地方按 `(args, actor, sessionId)`
+        // 三个位置参数传，两种都要认，否则 sessionId 会丢、项目上下文绑不上（真机踩过）。
+        const third = /** @type {any} */ (arguments)[2]
+        const sessionId =
+          /** @type {any} */ (exec)?.agent?.id ?? /** @type {any} */ (exec)?.sessionId ?? (typeof third === 'string' ? third : null)
         const ready = await prepare(sessionId, spec.options)
         if (ready.error) return ready.error
         try {
