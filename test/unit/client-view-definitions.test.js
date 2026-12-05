@@ -176,9 +176,27 @@ test('the global library starts on the roles tab and shows its counts and root',
   assert.match(text, /蓝图 1/)
   assert.match(text, /工作流 1/)
   assert.match(text, /C:\\home\\myteam\\global/)
-  assert.match(text, /1 个全局角色/)
-  assert.match(text, /复制到项目/)
-  assert.match(text, /下架/)
+
+  // 页签内容现在作为组件渲染（hook 各自独立）；文本断言单独渲染角色页签。
+  const roleHooks = makeHooks()
+  const rolesText = textOf(
+    roleHooks.draw(() =>
+      GlobalRoles({
+        h,
+        snapshot,
+        onUpdate: () => {},
+        message: null,
+        busy: false,
+        onGlobalAction: () => {},
+        actionMessage: null,
+        useState: roleHooks.useState,
+        ui,
+      }),
+    ),
+  )
+  assert.match(rolesText, /1 个全局角色/)
+  assert.match(rolesText, /复制到项目/)
+  assert.match(rolesText, /下架/)
 })
 
 test('the global roles card edits into a patch and saves it', () => {
