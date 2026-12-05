@@ -69,7 +69,8 @@
       "type": "bare-name-dependency",
       "root": ".",
       "exclude": [
-        "client.js"
+        "client.js",
+        "client/"
       ]
     },
     {

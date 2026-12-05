@@ -34,7 +34,7 @@ test('the stylesheet is carried verbatim and keeps its style id', () => {
   const start = client.indexOf('const CSS = ' + bt)
   assert.ok(start > 0, 'client.js lost the CSS block')
   const open = client.indexOf(bt, start)
-  const close = client.indexOf('\n' + bt, open + 1)
+  const close = client.indexOf(bt, open + 1)
   const shipped = client.slice(open + 1, close)
   assert.equal(shipped, CSS, 'theme.js and client.js stylesheets drifted')
   assert.ok(client.includes("const STYLE_ID = '" + STYLE_ID + "'"), 'client.js lost STYLE_ID')

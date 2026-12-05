@@ -21,7 +21,8 @@
     "locale/*.json",
     "icon.svg",
     "README.md",
-    "docs"
+    "docs",
+    "scripts"
   ],
   "dsh": {
     "bundle": {
@@ -36,10 +37,12 @@
     }
   },
   "scripts": {
-    "test": "node --test \"test/**/*.test.js\"",
+    "test": "node --test \"test/**/*.test.js\" && node scripts/build-client.mjs --check",
     "test:unit": "node --test \"test/unit/*.test.js\"",
     "test:integration": "node --test \"test/integration/*.test.js\"",
     "test:real-host": "node test/real-host/check-delivery.mjs",
-    "test:watch": "node --test --watch \"test/**/*.test.js\""
+    "test:watch": "node --test --watch \"test/**/*.test.js\"",
+    "build:client": "node scripts/build-client.mjs",
+    "test:client-build": "node scripts/build-client.mjs --check"
   }
 }

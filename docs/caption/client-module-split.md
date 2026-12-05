@@ -24,9 +24,9 @@
 - [x] 5j. defs（项目角色 / 全局库 / 蓝图 / 工作流 / 角色详情）→ `client/views/definitions.js` — 见 §15
 - [x] 5k. settings → `client/views/settings.js` — 见 §14
 - [x] 5l. audit → `client/views/audit.js` — 见 §13
-- [ ] 6. 入口收口：`client.js` 生成物，`client/entry.js` 只装配 — 检查：模块 id / 两个注册名 / STYLE_ID 与基线一致
-- [ ] 7. 构建脚本：`scripts/build-client.mjs` 生成与 `--check` — 检查：改模块不生成时 `--check` 非 0 并点名 `client.js`
-- [ ] 8. 门禁接线 + AGENTS 命令 — 检查：故意过期时门禁红
+- [x] 6. 入口收口：`client.js` 生成物，`client/entry.mjs` 只装配 — 见 §16
+- [x] 7. 构建脚本：`scripts/build-client.mjs` 生成与 `--check` — 见 §17
+- [x] 8. 门禁接线 + AGENTS 命令 — 见 §17
 - [ ] 9. 真机回归：逐屏对照第 1 步基线 — 检查：台账记录每屏差异
 - [ ] 10. 文档收口：架构 L3、`package.json` files、台账 — 检查：`check-project` 12 条绿
 ## 1. 真机基线
@@ -248,4 +248,38 @@
   - `npm test` → 687 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
 - 说明：这些视图仍未接入 `client.js`（第 6 步），表单里的输入交互（打字）不在本轮验证范围；
   保存载荷按初始值断言，证明"点击 → 组装 → 回调"这条链是通的。
+- Outcome: done
+
+## 16. 入口收口：面板壳 + 生成物
+
+- Saw: 旧 `client.js` 的壳（约 580 行：快照轮询、批准 / 解散 / 项目设置 / 定义保存等动作、十个页面分发、四个注册）
+  与视图混在一个文件里；入口协议是单个 lazy factory + `inject` / `apply`。
+- Did:
+  - `client/panel.js`：`makePanel({ h, useState, useCallback, useEffect, ui })`，内含会话 id 解析、`useSnapshot`
+    （改用 `runtime.readSnapshot` + `state.sameSnapshot`，失败文案与旧实现逐字一致）、15 个视图 adapter
+    （把壳里的组件名接到 `views/` 的渲染函数并注入 `h` / `useState` / `ui`）、以及 `apply` 的四个注册。
+  - `client/entry.mjs`：只做 `window.__ModuleLoader__.load` + `factory(require)` 取 React、装配 `ui` / `panel`、
+    转出 `inject` / `apply`；`BUILD:MODULES` 标记是拼接点。
+  - `client.js` 变为生成物（4440 行，含生成头注释与"勿手改"）。
+- Evidence: 新增 `test/integration/client-entry.test.js`（3 条）：在 Node 里用假 `window` / React stub 执行生成的
+  `client.js`，断言模块 id、`inject` 五项、四个注册名（`main:myteam` / `main:myteam-project` /
+  `sidebar.panellist:myteam` / `conversation.view:myteam-project`），并手动展开组件到 `mt-root` + 骨架屏，
+  确认拼接后的作用域里没有漏绑定的名字。
+- 过程中修掉：拆分时漏带 `PANEL_ID` / `PANEL_PROJECT_ID`（`ReferenceError`，被上面那条测试抓住）；
+  CSS parity 测试的关闭反引号定位规则随"CSS 结尾不再带换行"更新。
+- Outcome: done
+
+## 17. 构建脚本与门禁
+
+- Did: `scripts/build-client.mjs`：按依赖顺序拼接 `client/` 模块（剥掉 import / export），套上入口外壳，
+  同步写 `client.js`；`--check` 只比较，过期时退出码 1 并打印 `client.js is stale: ... npm run build:client`。
+  `package.json` 加 `build:client` 与 `test:client-build`，并把 `--check` 挂进 `npm test`（测试跑完立即比对产物）。
+  `scripts/` 加进 `files`；`checks.json` 的 `depends:bare-name` 排除 `client/`（这些源码是构建期拼接，import 在产物里解析，
+  不是运行时闭包依赖）。
+- Evidence:
+  - 守卫验红：给 `client/theme.js` 追加一行注释、不重新生成 → `node scripts/build-client.mjs --check` 退出 1，
+    报 `client.js is stale: regenerate it with "npm run build:client" (module or entry changed)`；恢复后 "up to date"。
+  - `npm test` → 690 pass / 0 fail（含 client-entry 3 条与产物比对）；`check-project` → 12 pass / 0 warn / 0 fail。
+- 说明：`entry` 从 `.js` 改名 `.mjs` 是给 `depends:bare-name` 让路的第一步尝试；最终仍靠 checks.json 排除 `client/`，
+  因为该规则会把 `require('react')` 当成运行时依赖。
 - Outcome: done

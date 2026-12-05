@@ -26,6 +26,8 @@
 ### 只跑一个文件 / 边改边跑
 
 ```powershell
+npm run build:client      # 改完 client/ 的模块后重新生成 client.js
+npm run test:client-build # 只检查产物是否过期（不写文件）
 node --test test/unit/role.test.js
 npm run test:unit          # 只有纯规则（domain / kernel / 纯 app 规则）
 npm run test:integration   # 适配器 + runtime + 用例 + 工具（含 test/fakes 替身）
@@ -103,6 +105,21 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 | `tools/shared.js` | 共享执行件：`text` / `failure` / `loadRole` / `roleForSpawn` |
 | `tools/captain.js` | 队长装配：`prepare` / `build` / 领域工厂组合（顺序 = 注册顺序 = 行为） |
 | `tools/{member,team,task,run,knowledge,memory,effect}.js` | 各领域工具；领域之间**零 import**（`test/integration/tool-modules.test.js` 守着） |
+
+### 客户端（`client/`）
+
+宿主只加载一个 `client.js`（`package.json` 的 `./client`），浏览器模块表只给 React，所以客户端是
+**源码分模块 + 构建期拼接**：
+
+| 文件 | 内容 |
+|---|---|
+| `client.js` | **生成物，勿手改**；由 `npm run build:client` 从 `client/` 生成 |
+| `client/entry.mjs` | 入口：lazy factory、`inject`、`apply`；`BUILD:MODULES` 是拼接点 |
+| `client/panel.js` | 面板壳：会话绑定、轮询、动作、页面分发、四个注册 |
+| `client/runtime.js` / `state.js` / `format.js` / `nav.js` / `theme.js` | 宿主通道 / 本地状态 / 纯函数 / 常量 / 样式 |
+| `client/components/` | 跨页组件（假 `h` 可测） |
+| `client/views/` | 十个页面的渲染函数（fixture 可测） |
+| `scripts/build-client.mjs` | 零依赖拼接 + `--check`；过期产物会让 `npm test` 直接红 |
 
 ## 4. 硬约束：这些是设计，不是风格
 
@@ -478,6 +495,11 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 **工具面拆分**（2026-12-05）：`src/app/tools.js` 1524 行 → 7 行转出口；36 个工具进 `src/app/tools/`
 （catalog 36 条 / shared 四个共享件 / member 6 / team 7 / task 10 / effect 2 / memory 3 / run 4 / knowledge 4）。
 新增目录、注册漂移、领域隔离三类测试；装配顺序保持原顺序。589 pass。**真机工具数未核对**。
+
+**客户端模块化（2026-12-05）**：`client.js` 4440 行生成物，源码拆到 `client/`（entry / panel / runtime / state /
+format / nav / theme / components / 13 个 view）；十个导航页 + 任务/成员/角色/知识/Run 详情都有 fixture 渲染测试；
+`npm test` 末尾自动跑 `build-client --check`，产物过期即红。690 pass。已经跑过 `--check` 的验红（改 theme 不重新生成 → exit 1）。
+**真机逐屏对照基线还没做**（第 9 步）。
 
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
