@@ -374,3 +374,17 @@
 - 说明：名册里第三个「已离开」是 `file-writer`——它在**这次清理之前**就已经是 left 状态（旧实验遗留），
   不在本轮清理范围内；要恢复它在团队页用「聘成员」重新聘任即可。
 - Outcome: done
+
+## 23. 全局库「蓝图 / 工作流」页签一打开就崩（已修）
+
+- Saw: 点全局库的「蓝图」页签，`slot entry crashed in main: TypeError: Cannot read properties of null (reading name)`；
+  用 `console.error` 抓栈落到 `BlueprintTab`，再在浏览器里 fetch 实际加载的 `client.js` 看行号，发现崩在表单的
+  `value: form.name`——`form` 是 null。
+- 根因: `renderGlobalLibrary` **直接调用** tab 组件（`GlobalRoles({...})` / `BlueprintTab({...})` / `WorkflowTab({...})`），
+  等于把三个组件的 hook 都挂到父组件同一张 hook 表上。切页签时 hook 顺序/数量变了，React 把别的 state 按位置套给
+  `form`，于是 `useState({...})` 读回来是 `null`。这不是迁移到 `.myteam` 引起的，全局库路径没变。
+- Did: 三个页签改成 `h(Shell, props)` 正常渲染（各自独立 hook 表）；删掉临时 debug 日志；重新生成 `client.js`。
+- Evidence: 真机点「蓝图」显示 `最小可跑队 / basic-squad / product×1 engineer×1 reviewer×1 / 最小交付流程 / 并发 2 · 5 列 / 门禁 命令验证 → 审查`；
+  点「工作流」显示 `最小交付流程 / basic-delivery / T1–T3 模板`；两次 `console` 都没有报错。
+- 同类风险：其它「组件函数被直接调用」的地方如果内部有 `useState`/`useEffect`，也会踩同一坑；目前只有这三个页签有 hook。
+- Outcome: done

@@ -3547,10 +3547,10 @@ function renderGlobalLibrary(props) {
       h('span', { className: 'mt-muted-sm mt-mono' }, global?.root ?? ''),
     ),
     tab === 'roles'
-      ? GlobalRoles({ h, snapshot, onUpdate, message: props.roleMessage, busy: definitionBusy, onGlobalAction, actionMessage, useState, ui })
+      ? h(GlobalRoles, { h, snapshot, onUpdate, message: props.roleMessage, busy: definitionBusy, onGlobalAction, actionMessage, useState, ui })
       : tab === 'blueprints'
-        ? BlueprintTab({ h, snapshot, onSave: onSaveBlueprint, message: blueprintMessage, busy: definitionBusy, onGlobalAction, actionMessage, useState })
-        : WorkflowTab({ h, snapshot, onSave: onSaveWorkflow, message: workflowMessage, busy: definitionBusy, onGlobalAction, actionMessage, useState }),
+        ? h(BlueprintTab, { h, snapshot, onSave: onSaveBlueprint, message: blueprintMessage, busy: definitionBusy, onGlobalAction, actionMessage, useState })
+        : h(WorkflowTab, { h, snapshot, onSave: onSaveWorkflow, message: workflowMessage, busy: definitionBusy, onGlobalAction, actionMessage, useState }),
   )
 }
 
