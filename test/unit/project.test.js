@@ -6,12 +6,11 @@ import {
   PROJECT_SCHEMA_VERSION,
   createProject,
   domainNameOf,
-  openProject,
-  readProject,
+  projectIdFromRoot,
   validateProject,
-  writeProject,
   zoneMapOf,
 } from '../../src/domain/project.js'
+import { openProject, readProject, writeProject } from '../../src/app/project-open.js'
 import { resolveWriteSet } from '../../src/domain/writeset.js'
 import { MemoryDefinitionStore } from '../fakes/ports.js'
 
@@ -163,4 +162,10 @@ test('a storage failure while writing is STORE_WRITE_FAILED, not a silent succes
   assert.equal(result.ok, false)
   assert.equal(/** @type {any} */ (result).error.code, 'STORE_WRITE_FAILED')
   assert.equal(/** @type {any} */ (result).error.retryable, true)
+})
+test('projectIdFromRoot: the workspace folder decides the default project id', () => {
+  assert.equal(projectIdFromRoot('/repo'), 'repo')
+  assert.equal(projectIdFromRoot('E:\\Work\\Demo Team\\'), 'demo-team')
+  assert.equal(projectIdFromRoot('/a/B_c.d/'), 'b-c-d')
+  assert.equal(projectIdFromRoot(null), 'myteam')
 })

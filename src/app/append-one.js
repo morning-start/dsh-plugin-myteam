@@ -1,13 +1,13 @@
-import { applyEvent } from '../domain/projection/index.js'
+import { applyEvent, ENTITY_STATE } from '../domain/projection/index.js'
 import { fail, ok } from '../kernel/result.js'
 
 /**
- * 用例层唯一的写入口：**先写事件、再折投影**。
+ * 用例层唯一的写入口：**先纯折一遍、确认能落再写**。
  *
- * 三份逐字相同的实现（member / task / team commands）收到这里；knowledge / run 的
- * `appendOne` 是「先折后写」的另一种语义，不合并——合并会改变"坏事件落不落盘"。
+ * 为什么不是「先写后折」：reducer 拒绝的事件一旦写进日志，历史就永久带着一条读不出来的记录
+ * （旧用例层踩过；契约 C3 与「不猜」都要求坏事件不落盘）。折不过就返回失败，**一个字节都不写**。
  *
- * 写成功但折叠失败 = 造事件的代码有 bug：返回 INTERNAL，并把原因说清楚（不静默）。
+ * 实体被折成 UNAVAILABLE 也拒绝：那条事件会把实体打坏，不能落盘。
  *
  * @param {{ append: (event: any) => Promise<any> }} store
  */
@@ -17,12 +17,14 @@ export function createAppendOne(store) {
    * @param {any} event
    */
   return async function appendOne(projection, event) {
+    const checked = applyEvent(projection, event)
+    if (!checked.ok) return checked
+    const record = checked.value.entities.get(`${event.entity.kind}__${event.entity.id}`)
+    if (record?.state === ENTITY_STATE.UNAVAILABLE) {
+      return fail(record.reason.code, record.reason.message)
+    }
     const written = await store.append(event)
     if (!written.ok) return written
-    const next = applyEvent(projection, event)
-    if (!next.ok) {
-      return fail('INTERNAL', `the event just written cannot be folded: ${next.error.message}`)
-    }
-    return ok({ event, projection: next.value })
+    return ok({ event, projection: checked.value })
   }
 }

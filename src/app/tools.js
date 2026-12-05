@@ -27,7 +27,8 @@
  */
 
 import { payloadHashOf } from '../domain/effect.js'
-import { DEFAULT_ZONES, openProject } from '../domain/project.js'
+import { DEFAULT_ZONES, projectIdFromRoot } from '../domain/project.js'
+import { openProject } from './project-open.js'
 import { resolvePrincipal } from '../domain/identity.js'
 import { directChildReports, filterByReporter, pendingCommands } from '../domain/drain.js'
 import { COMMAND_KINDS } from '../domain/projection/command.js'
@@ -621,7 +622,7 @@ export function createCaptainTools(deps) {
           .split(/[\\/]/)
           .filter(Boolean)
           .pop()
-        const projectId = args.projectId ?? String(fallbackId ?? 'myteam').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
+        const projectId = args.projectId ?? projectIdFromRoot(root)
         const opened = await openProject(definitions, {
           projectId,
           name: args.name ?? projectId,

@@ -89,6 +89,11 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 域的纯度不靠自觉：门禁按**第一段目录名**判层，它跑一次就知道你有没有越界。
 `domain` 允许 `node:crypto`（`role.js` 要算内容 hash，那是纯计算）。
 
+**domain 也不许做 IO**：`project.json` 的读写曾住在 `domain/project.js`，现在搬到
+`src/app/project-open.js`（app 拿 `DefinitionStore` 做读写）。`test/unit/domain-purity.test.js`
+扫描 `src/domain/**`：禁止 `.read(` / `.write(` / `.append(` / `.list(`、禁止 `node:*`（`node:crypto` 除外）、
+禁止 import `app/adapters/ports`——import 门禁看不见"注入进来的 IO"，这条测试补的就是那个缺口。
+
 ## 4. 硬约束：这些是设计，不是风格
 
 | 约束 | 具体是什么 | 破了会怎样 |
@@ -454,6 +459,11 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 新增 `team-commands.rebindSession`（队长、非 active/同会话/有活跃 attempt 拒绝）、`agents.isLive`；
 真机：`session-4-c3953ea4` → `session-1-f0c5c102`（gen 2），成员收到工单后 progress/submit，
 并用 `myteam_clone_self` 派分身写完 `src/a.txt`/`src/b.txt`。577 pass。
+
+**架构修复四条**（2026-12-05）：① 事件写入统一「先折后写」（坏事件不落盘），knowledge/run 与 member/task/team 共用 `append-one.js`；
+② `project.json` 的读写从 domain 搬到 `src/app/project-open.js`，`test/unit/domain-purity.test.js` 守住 domain 零 IO；
+③ 项目 id 规则收敛到 `domain/project.js` 的 `projectIdFromRoot`；④ 面板输入装配下沉 `src/app/panel-inputs.js`
+（顺手修了 ENOENT 导致面板自动初始化永远走不到的问题），`index.js` 的 handler 约 180 行 → 约 15 行。584 pass。
 
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；

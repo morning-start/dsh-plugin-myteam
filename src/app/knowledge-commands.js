@@ -7,7 +7,8 @@
 
 import { fail, ok } from '../kernel/result.js'
 import { createEvent } from '../domain/events.js'
-import { applyEvent, ENTITY_STATE } from '../domain/projection/index.js'
+import { ENTITY_STATE } from '../domain/projection/index.js'
+import { createAppendOne } from './append-one.js'
 
 /**
  * @param {{ store: import('../ports/ports.js').EventStore, ids: { next: (prefix: string) => string }, clock: { now: () => number } }} deps
@@ -27,23 +28,8 @@ export function createKnowledgeCommands(deps) {
     return ok(undefined)
   }
 
-  /**
-   * @param {import('../domain/projection/core.js').Projection} projection
-   * @param {import('../kernel/types.js').EventRecord} event
-   */
-  async function appendOne(projection, event) {
-    // 先纯折一遍：reducer 拒绝时**不写**，而不是"写了再 poison"。
-    // 旧用例层是写后折；新模型不沿用——一个坏事件写进去，历史就永久坏了。
-    const checked = applyEvent(projection, event)
-    if (!checked.ok) return checked
-    const record = checked.value.entities.get(`${event.entity.kind}__${event.entity.id}`)
-    if (record?.state === ENTITY_STATE.UNAVAILABLE) {
-      return fail(record.reason.code, record.reason.message)
-    }
-    const written = await deps.store.append(event)
-    if (!written.ok) return written
-    return ok({ event, projection: checked.value })
-  }
+  /** 用例层唯一的写入口（实现见 append-one.js）。 */
+  const appendOne = createAppendOne(deps.store)
 
   /**
    * @param {import('../domain/projection/core.js').Projection} projection

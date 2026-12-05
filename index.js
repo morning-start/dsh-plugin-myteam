@@ -15,7 +15,9 @@
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { DEFAULT_ZONES, openProject } from './src/domain/project.js'
+import { DEFAULT_ZONES } from './src/domain/project.js'
+import { openProject } from './src/app/project-open.js'
+import { createPanelInputs } from './src/app/panel-inputs.js'
 import { BLUEPRINTS_DIR, WORKFLOWS_DIR } from './src/kernel/paths.js'
 import { readBuiltinDefinitions } from './src/adapters/builtin-definitions.js'
 import { seedBuiltinDefinitions } from './src/app/builtin-seeding.js'
@@ -336,6 +338,18 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     }
   }
 
+  // 面板快照的输入装配（定义文件 / 审计 / 项目状态 / 会话列表）住在 app 层，接线层只调一次。
+  const panelInputs = createPanelInputs({
+    runtime: rt,
+    rootOf,
+    presetOf,
+    globalRoot,
+    globalBlueprints,
+    globalWorkflows,
+    defaultZones: DEFAULT_ZONES,
+    listSessions: () => ctx.sessions?.list?.() ?? [],
+  })
+
   const ensureProjectInitialized = createProjectBootstrap({
     presetOf,
     rootOf,
@@ -394,190 +408,14 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
           if (!refreshed?.ok) {
             return { kind: 'error', text: `折投影失败：${refreshed?.error?.message ?? 'unknown'}` }
           }
-          // 卡片要显示职责 / 工具 / Skill，这些在**角色定义文件**里（D18），投影里没有。
-          // 读不到就传 `null`：面板照实写"定义未读到"，不拿示例内容填空。
-          const roles = new Map()
-          try {
-            const sessionId = invocation?.agent?.id ?? invocation?.agentId ?? null
-            const root = typeof sessionId === 'string' ? await rootOf(sessionId) : null
-            const repository = root ? rt.rolesFor(root) : null
-            if (repository) {
-              const ids = await repository.list()
-              if (ids?.ok) {
-                for (const id of ids.value) {
-                  const one = await repository.read(id)
-                  // 项目定义页**不**过滤归档角色：成员卡要靠它显示人设，藏起来只会多出一堆"未读到"
-                  if (one?.ok) roles.set(id, one.value)
-                }
-              }
-            }
-          } catch {
-            /* 定义读不到不是面板的失败：卡片会写"定义未读到" */
-          }
-          // 全局角色库（契约 05）：文件在 `<DSH_HOME>/myteam/global/roles`，读不到就是空库，不是错误。
-          const globalRoles = new Map()
-          let globalError = null
-          try {
-            const repository = rt.rolesFor(globalRoot)
-            if (repository) {
-              const ids = await repository.list()
-              if (ids?.ok) {
-                for (const id of ids.value) {
-                  const one = await repository.read(id)
-                  // 下架的（meta.archivedAt）只从目录消失；按 id 仍读得到
-                  if (one?.ok && !one.value?.meta?.archivedAt) globalRoles.set(id, one.value)
-                }
-              } else {
-                globalError = ids?.error?.message ?? '全局角色列表读取失败'
-              }
-            } else {
-              globalError = `全局库没有可读的定义存储：${globalRoot}`
-            }
-          } catch (cause) {
-            globalError = cause instanceof Error ? cause.message : String(cause)
-          }
-          // 全局蓝图 / 工作流（契约 06）：文件在 `<globalRoot>/{blueprints,workflows}`，
-          // 读不到（包括文件坏了）就记 error，列表照实留空——不拿示例内容填空。
-          const globalBlueprintMap = new Map()
-          let globalBlueprintError = null
-          try {
-            const ids = await globalBlueprints.list()
-            if (ids.ok) {
-              for (const id of ids.value) {
-                const one = await globalBlueprints.read(id)
-                if (one.ok) {
-                  if (!one.value?.meta?.archivedAt) globalBlueprintMap.set(id, one.value)
-                } else {
-                  globalBlueprintError = one.error?.message ?? 'blueprint read failed'
-                }
-              }
-            } else {
-              globalBlueprintError = ids.error?.message ?? 'blueprint list failed'
-            }
-          } catch (cause) {
-            globalBlueprintError = cause instanceof Error ? cause.message : String(cause)
-          }
-          const globalWorkflowMap = new Map()
-          let globalWorkflowError = null
-          try {
-            const ids = await globalWorkflows.list()
-            if (ids.ok) {
-              for (const id of ids.value) {
-                const one = await globalWorkflows.read(id)
-                if (one.ok) {
-                  if (!one.value?.meta?.archivedAt) globalWorkflowMap.set(id, one.value)
-                } else {
-                  globalWorkflowError = one.error?.message ?? 'workflow read failed'
-                }
-              }
-            } else {
-              globalWorkflowError = ids.error?.message ?? 'workflow list failed'
-            }
-          } catch (cause) {
-            globalWorkflowError = cause instanceof Error ? cause.message : String(cause)
-          }
-          // 审计页要的是**事件尾巴**：显式读一次，读失败照实写 error（不显示成空表）。
-          let audit = null
-          let auditError = null
-          try {
-            const recent = await rt.recentEvents(100)
-            if (recent?.ok) audit = recent.value
-            else auditError = recent?.error?.message ?? '审计读取失败'
-          } catch (cause) {
-            auditError = cause instanceof Error ? cause.message : String(cause)
-          }
-          // 项目是否已初始化：只读一次 project.json，读不到就是"还没有"——不是错误，
-          // 面板要的是能照着做的指引，而不是一堆看起来正常的 0。
-          let project = null
-          let preset = null
-          let isMyTeamSession = false
-          let sessionId = null
-          try {
-            sessionId = invocation?.agent?.id ?? invocation?.agentId ?? null
-            preset = typeof sessionId === 'string' ? await presetOf(sessionId) : null
-            isMyTeamSession = preset === 'myteam'
-            const root = typeof sessionId === 'string' ? await rootOf(sessionId) : null
-            if (!root) {
-              project = { initialized: false, reason: '这个会话没有工作目录，project.json 没有落点' }
-            } else {
-              const definitions = rt.definitionsFor(root)
-              const raw = definitions ? await definitions.read('project.json') : null
-              if (!raw && isMyTeamSession) {
-                // "只有用 MyTeam 启动的会话才自动初始化项目"：别人的会话一个字节都不写
-                const fallbackId = String(root).split(/[\\/]/).filter(Boolean).pop()
-                const projectId = String(fallbackId ?? 'myteam').toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
-                const opened = await openProject(definitions, { projectId, name: projectId, zones: DEFAULT_ZONES })
-                if (opened.ok) {
-                  const reread = await definitions.read('project.json')
-                  project = {
-                    initialized: true,
-                    root,
-                    projectId: reread?.projectId ?? projectId,
-                    name: reread?.name ?? projectId,
-                    zones: reread?.zones ?? null,
-                    schemaVersion: reread?.schemaVersion ?? null,
-                    autoInitialized: opened.value.created,
-                  }
-                } else {
-                  project = { initialized: false, root, reason: `自动初始化失败：${opened.error?.message ?? 'unknown error'}` }
-                }
-              } else {
-                project = raw
-                ? {
-                    initialized: true,
-                    root,
-                    projectId: raw.projectId ?? null,
-                    name: raw.name ?? null,
-                    zones: raw.zones ?? null,
-                    schemaVersion: raw.schemaVersion ?? null,
-                  }
-                : { initialized: false, root, reason: '工作区里还没有 project.json' }
-              }
-            }
-          } catch (cause) {
-            const message = cause instanceof Error ? cause.message : String(cause)
-            project = {
-              initialized: false,
-              reason: /ENOENT|no such file/i.test(message) ? '工作区里还没有 project.json' : message,
-            }
-          }
-
-          // 成员卡的人设来源：项目优先，全局兜底（内置三人群只种在全局库；聘任也这么解析，契约 02/04 TM1）。
-          // 注意不要写进上面的 roles —— 那是项目定义页的列表，混进全局角色会让"项目里有什么"说谎。
-          // 面板的"子代理"区要看到临时子代理：宿主只给当前加载的会话，这里原样交出去，
-          // 由快照过滤掉成员与队长（不编父子关系）。
-          let liveSessions = []
-          try {
-            liveSessions = (ctx.sessions?.list?.() ?? []).map((live) => ({
-              id: live?.header?.id ?? live?.id ?? null,
-              cwd: live?.header?.cwd ?? null,
-              preset: live?.header?.agentPreset ?? null,
-            })).filter((item) => typeof item.id === 'string')
-          } catch {
-            /* 列不出来就是空，面板显示"没有正在运行的子代理" */
-          }
-
-          const memberRoles = new Map(globalRoles)
-          for (const [id, role] of roles) memberRoles.set(id, role)
-
+          const collected = await panelInputs(invocation)
+          const { preset, isMyTeamSession, sessionId: _sessionId, ...inputs } = collected
           return handlePanelRequest(rt.projection, invocation.rawInput, {
             now: clock.now(),
-            roles,
-            memberRoles,
-            liveSessions,
             memory: memoryStore.ok ? memoryStore.value : null,
             effects: effectReceipts.ok ? effectReceipts.value : null,
             session: { preset, isMyTeam: isMyTeamSession },
-            globalRoles,
-            globalRoot,
-            globalError,
-            globalBlueprints: globalBlueprintMap,
-            globalBlueprintError,
-            globalWorkflows: globalWorkflowMap,
-            globalWorkflowError,
-            audit,
-            auditError,
-            project,
+            ...inputs,
           })
         },
       }),

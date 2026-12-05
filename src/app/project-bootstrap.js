@@ -8,6 +8,8 @@
  *
  * 纯编排：IO 全部由注入的函数提供，所以这条规则可以被单测钉住。
  */
+import { projectIdFromRoot } from '../domain/project.js'
+
 
 /**
  * @param {{
@@ -54,14 +56,7 @@ export function createProjectBootstrap(deps) {
     }
     if (existing) return { created: false, reason: 'ALREADY_INITIALIZED', projectId: existing.projectId ?? null }
 
-    const fallbackId = String(root)
-      .split(/[\\/]/)
-      .filter(Boolean)
-      .pop()
-    const projectId = String(fallbackId ?? 'myteam')
-      .toLowerCase()
-      .replace(/[^a-z0-9-]+/g, '-')
-      .replace(/^-+|-+$/g, '')
+    const projectId = projectIdFromRoot(root)
 
     const opened = await deps.openProject(definitions, { projectId, name: projectId, zones: deps.defaultZones ?? {} })
     if (!opened.ok) return { created: false, reason: opened.error?.code ?? 'INIT_FAILED' }
