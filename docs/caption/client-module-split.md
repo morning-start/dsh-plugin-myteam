@@ -14,7 +14,7 @@
 - [x] 4. 样式与通用组件：`client/theme.js`、`client/components/` + 渲染测试 — 见 §4
 - [x] 5a. overview（含 StatCards）→ `client/views/overview.js` — 见 §5
 - [x] 5b. approval + run-detail（批准流）→ `client/views/approval.js`、`run-detail.js` — 见 §6
-- [ ] 5c. tasks 看板 / 泳道 / 依赖图 / 新建表单
+- [x] 5c. tasks 看板 / 泳道 / 依赖图 / 新建表单 → `client/views/tasks.js` — 见 §7
 - [ ] 5d. task-detail（含裁决卡与发布卡）
 - [ ] 5e. runs（列表 / 详情）
 - [ ] 5f. team（名册树 / 子代理 / 建队表单）
@@ -114,4 +114,22 @@
     run-detail：头部 / 定义快照 / 任务映射、批准只在 planned、忙碌禁用 + 错误、空映射空态。
   - `npm test` → 630 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
 - 说明：`runs` 列表页仍归 5e；本条目只搬了详情，所以计划里 5e 的范围收窄为「运行列表」。
+- Outcome: done
+
+## 7. 视图 5c：任务页三视图 + 新建表单
+
+- Saw: 任务页自己持六个视图状态（mode / linkMode / linkFrom / linkOutput / creating / showArchived），
+  看板列按 `board.columns` 过滤归档，泳道按成员分组，依赖图用层级算法排 SVG；新建表单是"生成指令"而不是提交。
+  另外发现 fixture 的 `board.columns` 写成了对象数组（真实快照是 id 字符串数组），导致看板列全空——测试先抓到了。
+- Did: 新增 `client/views/tasks.js`：`renderTasks`（看板 + 归档开关 + 三视图切换）、`TaskLanes`、`TaskGraph`、
+  `renderTaskNewForm`；新增 `test/unit/client-view-tasks.test.js`（7 条）；fixture 修正 `board.columns` 为字符串数组、
+  给任务补 `view`。
+- Evidence:
+  - 测试首轮 3 red：看板列 0、卡片找不到、图标题截断断言写错；分别证明列过滤、卡片交互、`shortTitle` 三条路径真的被断言到。
+  - 修正后 `node --test test/unit/client-view-tasks.test.js` → 7 pass：
+    看板头（3 个任务 / 0 个在跑 / 六个列）、卡片短号 + zone + 负责人 + 点击、归档计数只在有归档时出现、
+    泳道 5 行（4 成员 + 未指派）、依赖图 2 节点 1 边 + 长标题截断 + 空态、连线模式走 onPick / 普通模式走 onOpen、
+    新建表单 5 个字段 + 空标题本地校验。
+  - `npm test` → 637 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
+- 说明：依赖图的连线回调（生成 `myteam_task_dep` 指令）在入口接线；本轮只验证"点节点会回调"。
 - Outcome: done

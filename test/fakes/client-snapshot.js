@@ -37,14 +37,15 @@ export function makeSnapshot(overrides = {}) {
     members,
     roles: [],
     tasks: [
-      { id: 'task-1-d087d4', title: '派分身写两个文件', status: 'planned', zone: 'app', priority: 'P2', assignee: null, deps: [] },
-      { id: 'task-2-2b76b8', title: '派分身写两个文件', status: 'planned', zone: 'app', priority: 'P2', assignee: null, deps: [] },
+      { id: 'task-1-d087d4', title: '派分身写两个文件', status: 'planned', zone: 'app', priority: 'P2', assignee: null, deps: [], view: 'ready' },
+      { id: 'task-2-2b76b8', title: '派分身写两个文件', status: 'planned', zone: 'app', priority: 'P2', assignee: null, deps: [], view: 'ready' },
       {
         id: 'task-10-0f6ac0db',
         title: '派分身写两个文件',
         status: 'running',
         zone: 'app',
         priority: 'P1',
+        view: 'running',
         assignee: 'member-5-987875e6b',
         deps: [],
         attempts: [{ id: 'attempt-2', gen: 2, status: 'running' }],
@@ -54,9 +55,9 @@ export function makeSnapshot(overrides = {}) {
     ],
     board: {
       columns: {
-        ready: [{ id: 'task-1-d087d4' }, { id: 'task-2-2b76b8' }],
+        ready: ['task-1-d087d4', 'task-2-2b76b8'],
         blocked: [],
-        running: [{ id: 'task-10-0f6ac0db' }],
+        running: ['task-10-0f6ac0db'],
         gate: [],
         done: [],
         cancelled: [],
