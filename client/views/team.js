@@ -230,24 +230,37 @@ export function TeamWizard({ h, snapshot, initial, onClose, useState }) {
   const zoneNames = Object.keys(zoneMap)
   const roleById = new Map()
   for (const role of [...(snapshot.global?.roles ?? []), ...(snapshot.roles ?? [])]) roleById.set(role.id, role)
+  const projectRoleIds = new Set((snapshot.roles ?? []).map((role) => role.id))
+  const globalRoles = snapshot.global?.roles ?? []
   const blueprints = snapshot.global?.blueprints ?? []
-  const [tab, setTab] = useState(initial?.mode === 'blueprint' ? 'blueprint' : 'manual')
+  const [tab, setTab] = useState(initial?.mode === 'blueprint' ? 'blueprint' : initial?.mode === 'roles' ? 'roles' : 'manual')
   const [teamId, setTeamId] = useState('')
   const [name, setName] = useState('')
   const [goal, setGoal] = useState('')
   const [blueprintId, setBlueprintId] = useState(initial?.blueprintId ?? blueprints[0]?.id ?? '')
   const [picks, setPicks] = useState([])
+  const [roleRows, setRoleRows] = useState([])
+  const [rolePicks, setRolePicks] = useState([])
+  const [copyRoles, setCopyRoles] = useState(true)
   const [output, setOutput] = useState('')
   const [error, setError] = useState(null)
   const blueprint = blueprints.find((item) => item.id === blueprintId) ?? null
+  const defaultZones = (roleId) => (roleById.get(roleId)?.writeZones ?? []).filter((zone) => zoneNames.includes(zone))
   const slotsOf = (item) => {
     const slots = []
     for (const slot of item?.roster ?? []) {
       for (let index = 0; index < (slot.count ?? 1); index += 1) {
-        slots.push({ roleId: slot.roleId, zones: ((roleById.get(slot.roleId)?.writeZones ?? []).filter((zone) => zoneNames.includes(zone))) })
+        slots.push({ roleId: slot.roleId, zones: defaultZones(slot.roleId) })
       }
     }
     return slots
+  }
+  const expandRows = (rows) => {
+    const out = []
+    for (const row of rows) {
+      for (let index = 0; index < row.count; index += 1) out.push({ roleId: row.roleId, zones: defaultZones(row.roleId) })
+    }
+    return out
   }
   const chooseBlueprint = (id) => {
     setBlueprintId(id)
@@ -259,45 +272,72 @@ export function TeamWizard({ h, snapshot, initial, onClose, useState }) {
     setOutput('')
     setError(null)
   }
-  const toggleZone = (index, zone) => {
-    setPicks((previous) =>
-      previous.map((pick, at) =>
-        at === index
-          ? { ...pick, zones: pick.zones.includes(zone) ? pick.zones.filter((item) => item !== zone) : [...pick.zones, zone] }
-          : pick,
-      ),
-    )
+  const setZones = (list, setList, index, zone) => {
+    setList(list.map((pick, at) => at === index ? { ...pick, zones: pick.zones.includes(zone) ? pick.zones.filter((item) => item !== zone) : [...pick.zones, zone] } : pick))
+    setOutput('')
+    setError(null)
+  }
+  const toggleRole = (roleId) => {
+    const exists = roleRows.some((row) => row.roleId === roleId)
+    const rows = exists ? roleRows.filter((row) => row.roleId !== roleId) : [...roleRows, { roleId, count: 1 }]
+    setRoleRows(rows)
+    setRolePicks(expandRows(rows))
+    setOutput('')
+    setError(null)
+  }
+  const setCount = (roleId, raw) => {
+    const count = Math.max(1, Math.min(8, Math.floor(Number(raw) || 1)))
+    const rows = roleRows.map((row) => (row.roleId === roleId ? { ...row, count } : row))
+    setRoleRows(rows)
+    setRolePicks(expandRows(rows))
     setOutput('')
     setError(null)
   }
   const generate = () => {
-    if (tab === 'roles') {
-      setError('「从全局角色选配」还在下一阶段（P2）：先用手动或蓝图建队。')
-      return
-    }
     if (tab === 'manual') {
       if (!name.trim()) return setError('先填团队名')
       if (!goal.trim()) return setError('先填目标——没有目标团队不知道自己为什么存在')
-      /** @type {Record<string, unknown>} */
       const params = { name: name.trim(), goal: goal.trim() }
       if (teamId.trim()) params.teamId = teamId.trim()
       setError(null)
       setOutput('请调用 myteam_create_team，参数如下：\n' + JSON.stringify(params, null, 2))
       return
     }
-    if (!blueprint) return setError('先选一张蓝图（全局库还没有蓝图的话，去全局库新建）')
+    if (tab === 'blueprint') {
+      if (!blueprint) return setError('先选一张蓝图（全局库还没有蓝图的话，去全局库新建）')
+      const built = buildBlueprintInstructions({
+        blueprint,
+        zoneNames,
+        roleById,
+        teamId: teamId.trim() || 'team-' + blueprint.id,
+        name: name.trim() || blueprint.name || blueprint.id,
+        goal: goal.trim() || blueprint.purpose || '',
+        picks,
+      })
+      if (built.error) return setError(built.error)
+      setError(null)
+      setOutput(built.text)
+      return
+    }
+    if (roleRows.length === 0) return setError('先勾选至少一个全局角色')
+    if (!name.trim()) return setError('先填团队名')
+    if (!goal.trim()) return setError('先填目标——没有目标团队不知道自己为什么存在')
+    const synthetic = { id: 'from-global-roles', roster: roleRows.map((row) => ({ roleId: row.roleId, count: row.count })) }
     const built = buildBlueprintInstructions({
-      blueprint,
+      blueprint: synthetic,
       zoneNames,
       roleById,
-      teamId: teamId.trim() || 'team-' + blueprint.id,
-      name: name.trim() || blueprint.name || blueprint.id,
-      goal: goal.trim() || blueprint.purpose || '',
-      picks,
+      teamId: teamId.trim() || 'team-from-roles',
+      name: name.trim(),
+      goal: goal.trim(),
+      picks: rolePicks,
     })
     if (built.error) return setError(built.error)
+    const copies = copyRoles
+      ? roleRows.filter((row) => !projectRoleIds.has(row.roleId)).map((row) => '/myteam_global_copy {"kind":"role","id":"' + row.roleId + '","to":"project"}')
+      : []
     setError(null)
-    setOutput(built.text)
+    setOutput((copies.length > 0 ? '先把全局角色复制到项目：\n' + copies.join('\n') + '\n\n' : '') + built.text)
   }
   const copy = async () => {
     try {
@@ -324,8 +364,8 @@ export function TeamWizard({ h, snapshot, initial, onClose, useState }) {
       h('button', { type: 'button', className: 'mt-btn' + (tab === 'blueprint' ? ' primary' : ''), onClick: () => setTab('blueprint') }, '从蓝图构建'),
       h(
         'button',
-        { type: 'button', className: 'mt-btn', disabled: true, title: 'P2：从全局角色选配（多选 + 批量复制）' },
-        '从全局角色选配（下一阶段）',
+        { type: 'button', className: 'mt-btn' + (tab === 'roles' ? ' primary' : ''), onClick: () => setTab('roles') },
+        '从全局角色选配',
       ),
     ),
     tab === 'blueprint'
@@ -371,13 +411,85 @@ export function TeamWizard({ h, snapshot, initial, onClose, useState }) {
                                 key: zone,
                                 type: 'button',
                                 className: 'mt-kw' + (pick.zones.includes(zone) ? ' primary' : ''),
-                                onClick: () => toggleZone(index, zone),
+                                onClick: () => setZones(picks, setPicks, index, zone),
                               },
                               zone,
                             ),
                           ),
                         ),
                   ),
+                ),
+              )
+            : null,
+        )
+      : null,
+    tab === 'roles'
+      ? h(
+          'div',
+          { style: { marginTop: 10 } },
+          globalRoles.length === 0
+            ? h('div', { className: 'mt-muted-sm' }, '全局库还没有角色。')
+            : h(
+                'div',
+                { className: 'mt-kws', style: { flexDirection: 'column', alignItems: 'stretch', gap: 6 } },
+                globalRoles.map((role) => {
+                  const chosen = roleRows.find((row) => row.roleId === role.id)
+                  return h(
+                    'label',
+                    { key: role.id, className: 'mt-actions', style: { gap: 8, cursor: 'pointer' } },
+                    h('input', { type: 'checkbox', checked: Boolean(chosen), onChange: () => toggleRole(role.id) }),
+                    h('b', null, role.name || role.id),
+                    h('span', { className: 'mt-tag mt-mono' }, role.id),
+                    h('span', { className: 'mt-tag' }, projectRoleIds.has(role.id) ? '已在项目' : '仅全局'),
+                    h('span', { className: 'mt-grow' }),
+                    chosen
+                      ? h('input', {
+                          type: 'number',
+                          min: 1,
+                          max: 8,
+                          value: chosen.count,
+                          className: 'mt-input',
+                          style: { width: 64 },
+                          onChange: (event) => setCount(role.id, event.target.value),
+                        })
+                      : null,
+                  )
+                }),
+              ),
+          rolePicks.length > 0
+            ? h(
+                'div',
+                { style: { marginTop: 8 } },
+                rolePicks.map((pick, index) =>
+                  h(
+                    'div',
+                    { key: index, style: { marginBottom: 8 } },
+                    h('div', { className: 'mt-mono' }, (roleById.get(pick.roleId)?.name || pick.roleId) + ' · ' + pick.roleId),
+                    zoneNames.length === 0
+                      ? h('div', { className: 'mt-muted-sm' }, '项目没有 zone：先去设置页添加 zone，否则聘任无法切写集。')
+                      : h(
+                          'div',
+                          { className: 'mt-kws' },
+                          zoneNames.map((zone) =>
+                            h(
+                              'button',
+                              {
+                                key: zone,
+                                type: 'button',
+                                className: 'mt-kw' + (pick.zones.includes(zone) ? ' primary' : ''),
+                                onClick: () => setZones(rolePicks, setRolePicks, index, zone),
+                              },
+                              zone,
+                            ),
+                          ),
+                        ),
+                  ),
+                ),
+                h(
+                  'label',
+                  { className: 'mt-actions', style: { gap: 8, marginTop: 4 } },
+                  h('input', { type: 'checkbox', checked: copyRoles, onChange: () => setCopyRoles(!copyRoles) }),
+                  h('span', { className: 'mt-muted-sm' }, '同时把「仅全局」的角色复制到项目（生成 /myteam_global_copy 指令）'),
                 ),
               )
             : null,
@@ -475,11 +587,10 @@ export function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useS
                   type: 'button',
                   className: 'mt-menu-item',
                   role: 'menuitem',
-                  disabled: true,
-                  title: 'P2：从全局角色选配（多选 + 批量复制）',
+                  onClick: () => openWizard('roles'),
                 },
                 h('span', null, '从全局角色选配…'),
-                h('small', null, '下一阶段：多选全局角色 + 批量复制到项目'),
+                h('small', null, '多选全局角色 + 数量；可同时复制到项目'),
               ),
             )
           : null,

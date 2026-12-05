@@ -11,7 +11,7 @@
   `.myteam/roles` 口径。—— 见 §1
 - [x] **P1-B** 团队页 `新建团队 ▾` 拆分按钮 + 菜单（手动 / 从蓝图构建 / 从全局角色选配）+ 空团队态入口 +
   建队向导（手动、蓝图两个来源先行）。—— 见 §2
-- [ ] **P2** 「从全局角色选配」多选 + 数量 + 同时复制到项目（批量命令）。
+- [x] **P2** 「从全局角色选配」多选 + 数量 + 同时复制到项目（批量命令）。—— 见 §3
 - [ ] **P3** 「追加到已有团队」模式（复用向导，选 teamId，冲突提示）。
 
 ## 1. P1-A：全局不再有「复制到项目」
@@ -59,3 +59,20 @@
     - 从蓝图构建 → 选「最小可跑队」→ 生成 team-basic-squad + product/product、engineer/app+tests、reviewer（无 zoneSubset）；
     - window.__errs 为空。顺带确认按工作区隔离：新会话是另一个工作区，团队数为 0。
 - 没做的：从全局角色选配（P2）、追加到已有团队（P3）；向导仍是「生成指令」，不直接执行。
+
+## 3. P2：从全局角色选配
+
+- Did（客户端，`TeamWizard`）：
+  - 「从全局角色选配」页签启用（菜单项与向导页签都能进）；列出全局角色，每行：勾选 / 名称 / id /
+    「已在项目」或「仅全局」标签 / 数量（1–8）；
+  - 选中后按数量展开成实例行，每行可勾 zone（默认取角色 writeZones ∩ 项目 zone）；
+  - 「同时把『仅全局』的角色复制到项目」默认勾选：生成时先在输出最前面给出每个角色的
+    `/myteam_global_copy {"kind":"role","id":"...","to":"project"}`，再接 create + appoint；
+  - 团队名 / 目标改为**必填**（之前 roles 模式会用合成默认值，属于"假装填过"）；
+  - 生成复用 `buildBlueprintInstructions`（把选配结果合成一个临时 roster），所以写集撞车 / 角色缺失的校验与蓝图一致。
+- Evidence：
+  - 单测（+1）：勾选 engineer、reviewer，reviewer 数量改 2 → 输出含两条 copy、create、3 条 appoint；全量 701 pass。
+  - 真机（工作区 `E:\Workplace\providers-aaaa\ncm-helper`，项目 0 角色）：
+    选 engineer + reviewer（均「仅全局」）→ 生成输出：
+    两条 `/myteam_global_copy`、`myteam_create_team`、engineer/app+tests、reviewer；`window.__errs` 为空。
+- 没做的：P3「追加到已有团队」；向导仍是生成指令；批量复制指令由人执行，面板不替人跑（与「actor 是 captain/human」口径一致）。

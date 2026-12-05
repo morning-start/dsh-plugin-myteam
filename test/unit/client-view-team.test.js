@@ -222,3 +222,42 @@ test('an empty project still offers the create button', () => {
   const node = renderTeam({ ...base, snapshot: makeSnapshot({ teams: [], members: [] }) })
   assert.ok(byTag(node, 'button').some((button) => textOf(button).trim() === '新建团队'))
 })
+
+test('the roles tab copies global roles and appoints each selected count', () => {
+  const hooks = makeHooks()
+  const snapshot = makeSnapshot({
+    roles: [],
+    global: {
+      root: 'C:/home/myteam/global',
+      roles: [
+        { id: 'product', name: '需求负责人', writeZones: ['product'], allow: ['read'] },
+        { id: 'reviewer', name: '审查者', writeZones: [], allow: ['read'] },
+      ],
+      blueprints: [],
+      workflows: [],
+    },
+  })
+  const draw = () => hooks.draw(() => TeamWizard({ h, snapshot, initial: { mode: 'roles' }, onClose: () => {}, useState: hooks.useState }))
+  let node = draw()
+  const boxes = byTag(node, 'input').filter((input) => input.props.type === 'checkbox')
+  boxes[0].props.onChange()
+  node = draw()
+  const boxes2 = byTag(node, 'input').filter((input) => input.props.type === 'checkbox')
+  boxes2[1].props.onChange()
+  node = draw()
+  const countInput = byTag(node, 'input').filter((input) => input.props.type === 'number').pop()
+  countInput.props.onChange({ target: { value: '2' } })
+  node = draw()
+  const textInputs = byTag(node, 'input').filter((input) => !input.props.type || input.props.type === 'text')
+  textInputs[1].props.onChange({ target: { value: '选配队' } })
+  textInputs[2].props.onChange({ target: { value: '从全局角色组队' } })
+  node = draw()
+  byTag(node, 'button').find((button) => textOf(button).trim() === '生成指令').props.onClick()
+  node = draw()
+  const pre = byTag(node, 'pre').map((item) => textOf(item)).join('\n')
+  assert.match(pre, /myteam_global_copy/)
+  assert.match(pre, /"id":"product"/)
+  assert.match(pre, /myteam_create_team/)
+  assert.match(pre, /"roleId":"product","zoneSubset":\["product"\]/)
+  assert.equal((pre.match(/myteam_appoint/g) ?? []).length, 3, 'two product instances plus one reviewer')
+})
