@@ -198,6 +198,24 @@ export function createAgents(deps) {
       return ok({ id, resumed: true })
     },
 
+    /**
+     * 会话现在**在不在宿主里**（不 resume、不启动回合）。派活前用它判断"要不要换绑"：
+     * 卸载的成员会话对 `sendMessage` 是 `NOT_RESUMABLE`（台账 §3.62），换绑前必须知道它死没死。
+     * @param {unknown} session
+     * @returns {Promise<{ ok: boolean, value?: { id: string, live: boolean }, error?: any }>}
+     */
+    async isLive(session) {
+      const id = idOf(session)
+      if (typeof id !== 'string') return fail('INVALID_PAYLOAD', 'isLive needs a session id')
+      try {
+        const live = await deps.sessions?.get?.(id)
+        return ok({ id, live: Boolean(live) })
+      } catch {
+        // get 抛错只说明"没加载"，不代表会话不存在——这里要的是"活没活"，所以算不活
+        return ok({ id, live: false })
+      }
+    },
+
     /** @param {unknown} session */
     async release(session) {
       const id = idOf(session)

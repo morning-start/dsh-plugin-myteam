@@ -69,6 +69,11 @@ async function setup() {
   // 假的 Agents：只要我们给 sessionId，就给回一个 SessionRef（真实现是 agents.create）
   const delivered = []
   const agents = {
+    // 真宿主里 spawn provider 不能冷续（台账 §3.62）；这里用开关模拟"会话活没活"
+    live: true,
+    async isLive() {
+      return { ok: true, value: { id: 'any', live: this.live } }
+    },
     async deliver(spec) {
       delivered.push(spec)
       return { ok: true, value: { delivered: true, messageId: 'msg-1' } }
@@ -787,6 +792,48 @@ test('dependencies can be added and removed, and a cycle is refused', async () =
     assert.equal(removed.ok, true, JSON.stringify(removed))
     await s.rt.refresh()
     assert.deepEqual(s.rt.projection.entities.get('task__t2').data.deps, [])
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('ACCEPTANCE: a cold member is rebound to a fresh session before the task is assigned', async () => {
+  const s = await setup()
+  try {
+    // 成员开局回合结束后会话被卸载：spawn provider 不能冷续，派活前必须换绑（台账 §3.62）
+    s.agents.live = false
+
+    const team = await s.captainTools.myteam_create_team.execute({ name: '冷会话队', goal: '验换绑' }, captainExec)
+    assert.equal(team.ok, true, JSON.stringify(team))
+
+    const appoint = await s.captainTools.myteam_appoint.execute(
+      { teamId: team.teamId, roleId: 'code-front', memberId: 'm1' },
+      captainExec,
+    )
+    assert.equal(appoint.ok, true, JSON.stringify(appoint))
+    const coldSession = appoint.sessionId
+
+    await s.captainTools.myteam_task_create.execute(
+      { taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' },
+      captainExec,
+    )
+    const assign = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(assign.ok, true, JSON.stringify(assign))
+    assert.equal(assign.rebound, true, '冷会话必须换绑，不能假装送到')
+
+    const told = s.delivered.at(-1).to
+    assert.notEqual(told, coldSession, '工作单不能还发给死会话')
+
+    const member = s.rt.projection.entities.get('member__m1')
+    assert.equal(member.data.sessionRef.id, told, '成员要指到新会话')
+    assert.equal(member.data.sessionRef.generation, 2, '换绑一次算一代')
+
+    // attempt 记的也必须是新会话：drain 的结束窗口读的是这个 id
+    const assignedTask = s.rt.projection.entities.get('task__t1').data
+    const attempt = (assignedTask.attempts ?? []).find((item) => item.id === assign.attemptId) ?? assignedTask.activeAttempt
+    const attemptSession =
+      attempt?.sessionId ?? s.rt.projection.entities.get('attempt__' + assign.attemptId)?.data?.sessionId ?? null
+    if (attemptSession !== null) assert.equal(attemptSession, told)
   } finally {
     s.cleanup()
   }

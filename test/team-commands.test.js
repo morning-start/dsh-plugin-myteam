@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
+import { createTaskCommands } from '../src/app/task-commands.js'
 import { createTeamCommands } from '../src/app/team-commands.js'
 import { createRoleRepository } from '../src/app/role-store.js'
 import { foldEvents } from '../src/domain/projection/index.js'
@@ -479,4 +480,107 @@ test('one member may only hold two active clones', async () => {
   })
   assert.equal(third.ok, false)
   assert.equal(third.error.code, 'CLONE_FANOUT_LIMIT')
+})
+
+/** 建队 + 聘一个带会话的成员，返回 memberId（member-1） */
+async function seedMemberWithSession({ store, roles, commands }, sessionId = 's-1') {
+  await seedRole(roles)
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core',
+    name: '核心队',
+    goal: 'x',
+    captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  const appointed = await commands.appointMember(await projectionOf(store), captain, {
+    teamId: 'core',
+    roleId: 'code-front',
+    zoneMap,
+    sessionRef: { host: 'dsh', id: sessionId },
+  })
+  assert.equal(appointed.ok, true, JSON.stringify(appointed))
+  return 'member-1'
+}
+
+test('rebinding points the member at a new session and bumps the generation (member.rebound)', async () => {
+  const env = setup()
+  const memberId = await seedMemberWithSession(env)
+  const before = env.store.size
+
+  const rebound = await env.commands.rebindSession(await projectionOf(env.store), captain, {
+    teamId: 'core',
+    memberId,
+    sessionRef: { host: 'dsh', id: 's-2' },
+  })
+  assert.equal(rebound.ok, true, JSON.stringify(rebound))
+  assert.equal(rebound.value.sessionRef.id, 's-2')
+  assert.equal(rebound.value.sessionRef.generation, 2, '换绑一次算一代')
+  assert.equal(rebound.value.event.type, 'member.rebound')
+  assert.equal(env.store.size, before + 1, 'one action, one event (C3)')
+
+  const projection = await projectionOf(env.store)
+  const member = /** @type {any} */ (projection).entities.get('member__' + memberId)
+  assert.equal(member.data.sessionRef.id, 's-2')
+  assert.equal(member.data.sessionRef.generation, 2, '折出来的世代也要涨')
+})
+
+test('rebinding refuses a member actor, the same session, and a paused member', async () => {
+  const env = setup()
+  const memberId = await seedMemberWithSession(env)
+  const projection = await projectionOf(env.store)
+
+  const byMember = await env.commands.rebindSession(projection, memberActor(memberId), {
+    teamId: 'core',
+    memberId,
+    sessionRef: { host: 'dsh', id: 's-2' },
+  })
+  assert.equal(byMember.ok, false)
+  assert.equal(byMember.error.code, 'FORBIDDEN')
+
+  const same = await env.commands.rebindSession(projection, captain, {
+    teamId: 'core',
+    memberId,
+    sessionRef: { host: 'dsh', id: 's-1' },
+  })
+  assert.equal(same.ok, false)
+  assert.equal(same.error.code, 'INVALID_PAYLOAD')
+
+  await env.commands.changeMemberStatus(projection, captain, { memberId }, 'member.paused', 'paused')
+  const paused = await env.commands.rebindSession(await projectionOf(env.store), captain, {
+    teamId: 'core',
+    memberId,
+    sessionRef: { host: 'dsh', id: 's-3' },
+  })
+  assert.equal(paused.ok, false)
+  assert.equal(paused.error.code, 'MEMBER_NOT_ACTIVE')
+})
+
+test('a member with a live attempt cannot be rebound: the attempt remembers the old session (MEMBER_BUSY)', async () => {
+  const env = setup()
+  const memberId = await seedMemberWithSession(env)
+  const tasks = createTaskCommands({ store: env.store, ids: env.ids, clock: env.clock })
+
+  const created = await tasks.createTask(await projectionOf(env.store), captain, {
+    title: '写个页面',
+    acceptance: ['能打开'],
+    zone: 'frontend',
+    zoneMap,
+  })
+  assert.equal(created.ok, true, JSON.stringify(created))
+  const assigned = await tasks.assignTask(await projectionOf(env.store), captain, {
+    taskId: created.value.taskId,
+    memberId,
+    fromSeq: 0,
+    zoneMap,
+  })
+  assert.equal(assigned.ok, true, JSON.stringify(assigned))
+
+  const before = env.store.size
+  const rebound = await env.commands.rebindSession(await projectionOf(env.store), captain, {
+    teamId: 'core',
+    memberId,
+    sessionRef: { host: 'dsh', id: 's-9' },
+  })
+  assert.equal(rebound.ok, false)
+  assert.equal(rebound.error.code, 'MEMBER_BUSY')
+  assert.equal(env.store.size, before, 'a refused rebind writes nothing')
 })

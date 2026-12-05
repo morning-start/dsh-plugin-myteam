@@ -973,9 +973,59 @@ export function createCaptainTools(deps) {
         if (!member || member.state !== 'ok') {
           return { ok: false, code: 'NOT_FOUND', message: `member "${args.memberId}" does not exist` }
         }
-        const memberSessionId = member.data?.sessionRef?.id
+        let memberSessionId = member.data?.sessionRef?.id
         if (typeof memberSessionId !== 'string') {
           return { ok: false, code: 'NOT_FOUND', message: `member "${args.memberId}" has no session, so there is nothing to run the task in` }
+        }
+
+        // 冷成员：`spawn` provider 不能冷续（台账 §3.62），会话卸载后 sendMessage 恒 NOT_RESUMABLE。
+        // 派活前先确认它还活着；死了就现场 spawn 一个同角色会话，写 member.rebound 换绑过去，
+        // **再** assign——attempt 的 sessionId 因此落在新会话上，drain 的结束窗口才读得到。
+        let reboundNote = null
+        if (deps.agents && deps.ids && typeof deps.agents.isLive === 'function') {
+          const alive = await deps.agents.isLive({ host: 'dsh', id: memberSessionId })
+          if (alive.ok && alive.value.live === false) {
+            const roles = deps.runtime.rolesFor(root)
+            let loadedRole = roles ? await roles.read(member.data.roleId) : null
+            // 内置角色在全局库：与 myteam_appoint 同一条回退（TM1）
+            if (loadedRole && !loadedRole.ok && loadedRole.error.code === 'NOT_FOUND' && deps.globalRoles) {
+              const globalRoles = deps.globalRoles()
+              if (globalRoles) loadedRole = await globalRoles.read(member.data.roleId)
+            }
+            if (loadedRole && !loadedRole.ok) {
+              return { ok: false, code: loadedRole.error.code, message: loadedRole.error.message }
+            }
+            const role = loadedRole?.ok
+              ? {
+                  id: loadedRole.value.id,
+                  profile: loadedRole.value.profile,
+                  toolPolicy: loadedRole.value.capability?.toolPolicy ?? { allow: [], deny: [] },
+                }
+              : null
+            const spawned = await deps.agents.spawn({
+              sessionId: deps.ids.next('session'),
+              parentSessionId: sessionId,
+              role,
+            })
+            if (!spawned.ok) {
+              return {
+                ok: false,
+                code: 'DELIVERY_FAILED',
+                message:
+                  `member "${args.memberId}" session "${memberSessionId}" is not live, and the spawn provider ` +
+                  `cannot cold-resume it; restarting the member failed too: ${spawned.error.message}`,
+              }
+            }
+            const rebound = await deps.teams.rebindSession(deps.runtime.projection, actor, {
+              teamId: member.data.teamId,
+              memberId: args.memberId,
+              sessionRef: spawned.value.session,
+            })
+            if (!rebound.ok) return { ok: false, code: rebound.error.code, message: rebound.error.message }
+            await deps.runtime.refresh()
+            memberSessionId = spawned.value.session.id
+            reboundNote = `成员会话已换绑：${memberSessionId}（generation ${rebound.value.sessionRef.generation}）`
+          }
         }
 
 // 成员空闲时会话会被卸载，`sessions.get(id)` 就读不到——而 `fromSeq` 必须在这个会话里拿。
@@ -993,7 +1043,8 @@ export function createCaptainTools(deps) {
               cause instanceof Error ? cause.message : String(cause)
             }`,
           }
-        }        const result = await deps.tasks.assignTask(deps.runtime.projection, actor, {
+        }
+        const result = await deps.tasks.assignTask(deps.runtime.projection, actor, {
           taskId: args.taskId,
           memberId: args.memberId,
           fromSeq,
@@ -1077,7 +1128,10 @@ export function createCaptainTools(deps) {
           ok: true,
           attemptId: result.value.attemptId,
           delivered: true,
-          message: `已派给 ${args.memberId}，attempt ${result.value.attemptId}；工作单已送达成员会话`,
+          rebound: reboundNote !== null,
+          message:
+            `已派给 ${args.memberId}，attempt ${result.value.attemptId}；工作单已送达成员会话` +
+            (reboundNote ? `；${reboundNote}` : ''),
         }
       },
     }),

@@ -287,6 +287,70 @@ export function createTeamCommands(deps) {
     },
 
     /**
+     * 换绑成员的会话（契约 01 #？，`member.rebound`）。
+     *
+     * 为什么需要它：`spawn` provider 不能冷续（台账 §3.62）——成员开局回合结束、会话卸载之后，
+     * `sendMessage` 恒 `NOT_RESUMABLE`。派活前发现会话不活，就现场 spawn 一个新会话，
+     * 写这条事件把成员指过去，再派活；**attempt 的 sessionId 就落在新会话上**，
+     * 所以换绑必须发生在 assign 之前。
+     *
+     * 三条拒绝：非 active 成员（没什么可换）、没有活会话 id、以及**有活跃 attempt**
+     * （attempt 里存着旧 sessionId，换绑会让 drain 读不到结束窗口）。
+     *
+     * @param {import('../domain/projection/core.js').Projection} projection
+     * @param {any} actor
+     * @param {{ teamId?: string, memberId: string, sessionRef: { host?: string, id: string } }} input
+     */
+    async rebindSession(projection, actor, input) {
+      const authorized = requireCaptain(actor)
+      if (!authorized.ok) return authorized
+
+      const record = projection.entities.get(`member__${input.memberId}`)
+      if (!record || record.state !== ENTITY_STATE.OK) {
+        return fail('NOT_FOUND', `member "${input.memberId}" does not exist or is unreadable`)
+      }
+      const member = record.data
+      if (input.teamId !== undefined && member.teamId !== input.teamId) {
+        return fail('NOT_FOUND', `member "${input.memberId}" does not belong to team "${input.teamId}"`)
+      }
+      if (member.status !== 'active') {
+        return fail('MEMBER_NOT_ACTIVE', `member "${input.memberId}" is ${member.status}; only an active member can be rebound`)
+      }
+      const nextId = input.sessionRef?.id
+      if (typeof nextId !== 'string' || nextId.trim() === '') {
+        return fail('INVALID_PAYLOAD', 'rebinding needs sessionRef.id: the session the member should be pointed at')
+      }
+      if (nextId === member.sessionRef?.id) {
+        return fail('INVALID_PAYLOAD', `member "${input.memberId}" is already bound to session "${nextId}"`)
+      }
+      if (hasLiveAttempt(projection, input.memberId)) {
+        return fail(
+          'MEMBER_BUSY',
+          `member "${input.memberId}" holds a live attempt: its attempt remembers the old session id, ` +
+            'so rebinding now would leave drain without an end window. Finish or revoke the attempt first',
+        )
+      }
+
+      const sessionRef = {
+        host: input.sessionRef?.host ?? 'dsh',
+        id: nextId,
+        // 换绑一次算一代（T9）：generation 只增不减
+        generation: (member.sessionRef?.generation ?? 1) + 1,
+      }
+      const event = createEvent({
+        type: 'member.rebound',
+        actor,
+        at: deps.clock.now(),
+        entity: { kind: 'member', id: input.memberId },
+        revision: record.revision + 1,
+        payload: { sessionRef, previousSessionRef: member.sessionRef ?? null },
+      })
+      const written = await appendOne(projection, event)
+      if (!written.ok) return written
+      return ok({ memberId: input.memberId, sessionRef, .../** @type {any} */ (written).value })
+    },
+
+    /**
      * 暂停 / 恢复是**队长的动作**（契约 01 #5/#6）。
      *
      * Q4 的口径：暂停只拦新派活，在跑的那次不强制打断——但契约同时又要求
