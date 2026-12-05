@@ -416,12 +416,162 @@ export function GlobalRoles({ h, snapshot, onUpdate, message, busy, onGlobalActi
   )
 }
 
+/**
+ * 把"用蓝图建队"变成一段可复制的指令序列。
+ *
+ * 面板不替模型调队长工具（actor 是 captain），所以这里只产出"请按顺序调用"的文本；
+ * 校验只做三件本地能确定的事：teamId 非空、角色能在项目/全局库里找到、同一 zone 不被两个
+ * 新成员同时占用（剩下的写集/在册冲突由 `myteam_appoint` 自己拒）。
+ *
+ * @param {{ blueprint: any, zoneNames: string[], roleById: Map<string, any>, teamId: string, name: string, goal: string, picks: { roleId: string, zones: string[] }[] }} input
+ */
+export function buildBlueprintInstructions(input) {
+  const teamId = String(input.teamId ?? '').trim()
+  if (teamId === '') return { error: 'teamId 不能为空' }
+  const name = String(input.name ?? '').trim()
+  if (name === '') return { error: '队名不能为空' }
+  const picks = input.picks ?? []
+  if (picks.length === 0) return { error: '这张蓝图没有队形' }
+  const used = new Map()
+  for (const pick of picks) {
+    if (!input.roleById.has(pick.roleId)) return { error: `角色 ${pick.roleId} 在项目与全局库里都找不到` }
+    for (const zone of pick.zones ?? []) {
+      if (used.has(zone)) return { error: `zone "${zone}" 被两个新成员同时选中；多实例请把写集切开` }
+      used.set(zone, true)
+    }
+  }
+  const lines = [`1) myteam_create_team ${JSON.stringify({ teamId, name, goal: String(input.goal ?? '').trim() })}`]
+  picks.forEach((pick, index) => {
+    const params = { teamId, roleId: pick.roleId }
+    const subset = (pick.zones ?? []).filter((zone) => input.zoneNames.includes(zone))
+    if (subset.length > 0) params.zoneSubset = subset
+    lines.push(`${index + 2}) myteam_appoint ${JSON.stringify(params)}`)
+  })
+  return { text: `请按顺序调用（蓝图 ${input.blueprint?.id ?? ''}）：\n${lines.join('\n')}` }
+}
+
+/**
+ * 蓝图 → 预填的建队表单：每个 roster 槽位展开成一行，写集默认取角色声明里落在本项目 zone 的那部分。
+ * 多实例（同一角色 ×2）默认写集会撞，表单会把错误标出来，让人手动切片。
+ */
+function BlueprintInstantiate({ h, blueprint, snapshot }) {
+  const zoneMap = snapshot.project?.zones?.zones ?? snapshot.project?.zones ?? {}
+  const zoneNames = Object.keys(zoneMap)
+  const roleById = new Map()
+  for (const role of [...(snapshot.global?.roles ?? []), ...(snapshot.roles ?? [])]) roleById.set(role.id, role)
+  const slots = []
+  for (const slot of blueprint.roster ?? []) {
+    for (let index = 0; index < (slot.count ?? 1); index += 1) {
+      slots.push({ key: `${slot.roleId}-${index}`, roleId: slot.roleId })
+    }
+  }
+  const defaultZones = (roleId) => {
+    const role = roleById.get(roleId)
+    const zones = (role?.writeZones ?? []).filter((zone) => zoneNames.includes(zone))
+    return zones
+  }
+  const [form, setForm] = useState({
+    teamId: `team-${blueprint.id}`,
+    name: blueprint.name || blueprint.id,
+    goal: blueprint.purpose || '',
+  })
+  const [picks, setPicks] = useState(() => slots.map((slot) => ({ roleId: slot.roleId, zones: defaultZones(slot.roleId) })))
+  const [output, setOutput] = useState('')
+  const [error, setError] = useState(null)
+  const set = (key, value) => setForm((previous) => ({ ...previous, [key]: value }))
+  const toggleZone = (index, zone) => {
+    setPicks((previous) =>
+      previous.map((pick, at) =>
+        at === index
+          ? { ...pick, zones: pick.zones.includes(zone) ? pick.zones.filter((item) => item !== zone) : [...pick.zones, zone] }
+          : pick,
+      ),
+    )
+    setOutput('')
+    setError(null)
+  }
+  const generate = () => {
+    const built = buildBlueprintInstructions({ blueprint, zoneNames, roleById, picks, ...form })
+    if (built.error) {
+      setError(built.error)
+      setOutput('')
+      return
+    }
+    setError(null)
+    setOutput(built.text)
+  }
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(output)
+    } catch {
+      /* 剪贴板不可用就让人手选 */
+    }
+  }
+  return h(
+    'section',
+    { className: 'mt-team', style: { marginTop: 10 } },
+    h(
+      'div',
+      { className: 'mt-team-h' },
+      h('b', null, `用蓝图建队：${blueprint.name || blueprint.id}`),
+      h('span', { className: 'mt-grow' }),
+      h('span', { className: 'mt-tag' }, `${slots.length} 名`),
+    ),
+    h(
+      'div',
+      { className: 'mt-form' },
+      h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, 'teamId'), h('input', { className: 'mt-input', value: form.teamId, onChange: (event) => set('teamId', event.target.value) })),
+      h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '队名'), h('input', { className: 'mt-input', value: form.name, onChange: (event) => set('name', event.target.value) })),
+      h('label', { className: 'mt-field' }, h('span', { className: 'mt-field-k' }, '目标（一句话）'), h('input', { className: 'mt-input', value: form.goal, onChange: (event) => set('goal', event.target.value) })),
+    ),
+    h(
+      'div',
+      { style: { marginTop: 10 } },
+      slots.map((slot, index) => {
+        const role = roleById.get(slot.roleId)
+        return h(
+          'div',
+          { key: slot.key, style: { marginBottom: 10 } },
+          h('div', { className: 'mt-mono' }, `${role?.name || slot.roleId} · ${slot.roleId}`),
+          zoneNames.length === 0
+            ? h('div', { className: 'mt-muted-sm' }, '项目没有 zone：先去设置页添加 zone，否则聘任无法切写集。')
+            : h(
+                'div',
+                { className: 'mt-kws' },
+                zoneNames.map((zone) =>
+                  h(
+                    'button',
+                    {
+                      key: zone,
+                      type: 'button',
+                      className: `mt-kw${picks[index]?.zones.includes(zone) ? ' primary' : ''}`,
+                      onClick: () => toggleZone(index, zone),
+                    },
+                    zone,
+                  ),
+                ),
+              ),
+        )
+      }),
+    ),
+    error ? h('div', { className: 'mt-action-err', style: { marginTop: 8 } }, error) : null,
+    h(
+      'div',
+      { className: 'mt-actions', style: { marginTop: 8 } },
+      h('button', { type: 'button', className: 'mt-btn primary', onClick: generate }, '生成指令'),
+      output ? h('button', { type: 'button', className: 'mt-btn', onClick: copy }, '复制') : null,
+    ),
+    output ? h('pre', { className: 'mt-pre', style: { marginTop: 8 } }, output) : null,
+  )
+}
+
 export function BlueprintTab({ h, snapshot, onSave, message, busy, onGlobalAction, actionMessage, useState }) {
   const global = snapshot.global
   const blueprints = global?.blueprints ?? []
   const workflowName = new Map((global?.workflows ?? []).map((item) => [item.id, item.name || item.id]))
   const gateLabel = { command: '命令验证', review: '审查', archive: '存档' }
   const [editing, setEditing] = useState(null)
+  const [instantiateId, setInstantiateId] = useState(null)
   const [form, setForm] = useState({ name: '', purpose: '', roster: '', workflowId: '', concurrency: '3', gates: 'command, review', summary: '' })
   const openForm = (blueprint) => {
     setEditing(blueprint?.id ?? '__new')
@@ -540,6 +690,15 @@ export function BlueprintTab({ h, snapshot, onSave, message, busy, onGlobalActio
                 blueprint.builtin ? h('span', { className: 'mt-tag' }, '内置') : null,
                 blueprint.version ? h('span', { className: 'mt-tag' }, `v${blueprint.version}`) : null,
                 blueprint.builtin ? null : h('button', { type: 'button', className: 'mt-btn', onClick: () => openForm(blueprint) }, '编辑'),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'mt-btn primary',
+                    onClick: () => setInstantiateId(instantiateId === blueprint.id ? null : blueprint.id),
+                  },
+                  instantiateId === blueprint.id ? '收起建队' : '用蓝图建队',
+                ),
                 ...definitionActions(h, 'blueprint', blueprint.id, { builtin: blueprint.builtin, onGlobalAction }),
               ),
               h('p', { className: 'mt-muted-sm', style: { marginTop: 6 } }, blueprint.purpose ?? '（没有写用途）'),
@@ -580,6 +739,7 @@ export function BlueprintTab({ h, snapshot, onSave, message, busy, onGlobalActio
               blueprint.hash
                 ? h('div', { className: 'mt-def-zone' }, h('span', { className: 'mt-k' }, 'hash'), h('span', { className: 'mt-v mt-mono' }, String(blueprint.hash).slice(0, 20)))
                 : null,
+              instantiateId === blueprint.id ? h(BlueprintInstantiate, { key: 'instantiate', h, blueprint, snapshot }) : null,
             ),
           ),
         ),

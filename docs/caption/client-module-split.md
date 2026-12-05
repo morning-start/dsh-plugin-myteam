@@ -388,3 +388,28 @@
   点「工作流」显示 `最小交付流程 / basic-delivery / T1–T3 模板`；两次 `console` 都没有报错。
 - 同类风险：其它「组件函数被直接调用」的地方如果内部有 `useState`/`useEffect`，也会踩同一坑；目前只有这三个页签有 hook。
 - Outcome: done
+
+## 24. 用蓝图建队（不做全局角色批量多选）
+
+- 背景：用户提出「增加全局团队，一键复制到项目」与「角色多选批量导入」两个方向，问哪个更合适。
+  结论：**不新增全局团队实体**——蓝图（`roster: roleId×count + workflowId + defaults`）已经是队形模板；
+  也不做全局角色页的批量多选——聘任本来就有「项目 → 全局」回退，批量复制不是必要动作。
+  缺的是「把蓝图变成可执行的建队步骤」，所以先补这个。
+- Did（客户端）：
+  - `client/views/definitions.js` 新增 `buildBlueprintInstructions`（纯函数，可单测）与 `BlueprintInstantiate` 组件：
+    蓝图卡加「用蓝图建队」，展开成“每个 roster 槽位一行 + 写集 zone 勾选”的预填表单，生成可复制指令序列：
+    `myteam_create_team` 一条 + `myteam_appoint` 每个实例一条。
+  - 校验只做本地能确定的：teamId/队名非空、角色在项目或全局库能找到、同一 zone 不被两个新成员同时选中；
+    其余（与在册成员写集冲突、状态非法）交给 `myteam_appoint` 自己拒，面板不假装成功。
+  - 只读角色（writeZones 为空）不写 `zoneSubset`；多实例（engineer×2）默认写集相同会报「被两个新成员同时选中」，
+    让人手动切开（例如 app / tests）。
+- Evidence:
+  - 单测：蓝图 4 行槽位 → 1 条 create + 4 条 appoint（含只读角色省略 zoneSubset）；重叠 zone 与未知角色各一条负例。
+  - 真机（全局库 → 蓝图 → 用蓝图建队 → 生成指令）输出：`team-basic-squad` + product/product、engineer/app+tests、
+    reviewer（无 zoneSubset），`window.__errs` 为空。
+  - `npm test` 695 pass；`check-project` 12 pass。
+- 没做的：
+  - 表单仍是“生成指令”而不是直接执行——actor 是 captain，面板不替模型调工具（沿用既有口径）；
+  - 「追加到已有团队」还没做（复用同一表单 + 选 teamId 即可，但冲突更多，留到下一刀）；
+  - 多实例的写集切片是手工勾选，没有自动分配算法。
+- Outcome: done（第一阶段）

@@ -5,6 +5,7 @@ import {
   BlueprintTab,
   GlobalRoles,
   WorkflowTab,
+  buildBlueprintInstructions,
   renderDefinitions,
   renderGlobalLibrary,
   renderRoleDetail,
@@ -336,4 +337,59 @@ test('the workflow form sends the parsed templates array', () => {
   assert.equal(saves.length, 1)
   assert.equal(saves[0][1].draft.taskTemplates.length, 2)
   assert.deepEqual(saves[0][1].draft.gates, ['command', 'review'])
+})
+test('a blueprint expands into a create-team plus one appoint per slot', () => {
+  const blueprint = { id: 'basic-squad', name: '最小可跑队', purpose: '跑闭环', roster: [{ roleId: 'product', count: 1 }, { roleId: 'engineer', count: 2 }, { roleId: 'reviewer', count: 1 }] }
+  const roleById = new Map([
+    ['product', { id: 'product', name: '需求负责人', writeZones: ['product'] }],
+    ['engineer', { id: 'engineer', name: '工程师', writeZones: ['app', 'tests'] }],
+    ['reviewer', { id: 'reviewer', name: '审查者', writeZones: [] }],
+  ])
+  const built = buildBlueprintInstructions({
+    blueprint,
+    zoneNames: ['product', 'app', 'tests'],
+    roleById,
+    teamId: 'team-basic-squad',
+    name: '最小可跑队',
+    goal: '跑闭环',
+    picks: [
+      { roleId: 'product', zones: ['product'] },
+      { roleId: 'engineer', zones: ['app'] },
+      { roleId: 'engineer', zones: ['tests'] },
+      { roleId: 'reviewer', zones: [] },
+    ],
+  })
+  assert.equal(built.error, undefined)
+  assert.match(built.text, /1\) myteam_create_team \{"teamId":"team-basic-squad","name":"最小可跑队","goal":"跑闭环"\}/)
+  assert.match(built.text, /2\) myteam_appoint \{"teamId":"team-basic-squad","roleId":"product","zoneSubset":\["product"\]\}/)
+  assert.match(built.text, /3\) myteam_appoint \{"teamId":"team-basic-squad","roleId":"engineer","zoneSubset":\["app"\]\}/)
+  assert.match(built.text, /4\) myteam_appoint \{"teamId":"team-basic-squad","roleId":"engineer","zoneSubset":\["tests"\]\}/)
+  // reviewer 是只读：不写 zoneSubset（空数组没有意义）
+  assert.match(built.text, /5\) myteam_appoint \{"teamId":"team-basic-squad","roleId":"reviewer"\}/)
+})
+
+test('the instantiate form refuses overlapping zones and unknown roles', () => {
+  const blueprint = { id: 'b', name: 'B', roster: [{ roleId: 'engineer', count: 2 }] }
+  const roleById = new Map([['engineer', { id: 'engineer', writeZones: ['app'] }]])
+  const overlap = buildBlueprintInstructions({
+    blueprint,
+    zoneNames: ['app'],
+    roleById,
+    teamId: 'team-b',
+    name: 'B',
+    goal: '',
+    picks: [{ roleId: 'engineer', zones: ['app'] }, { roleId: 'engineer', zones: ['app'] }],
+  })
+  assert.match(overlap.error, /被两个新成员同时选中/)
+
+  const missing = buildBlueprintInstructions({
+    blueprint,
+    zoneNames: ['app'],
+    roleById,
+    teamId: 'team-b',
+    name: 'B',
+    goal: '',
+    picks: [{ roleId: 'ghost', zones: [] }],
+  })
+  assert.match(missing.error, /找不到/)
 })
