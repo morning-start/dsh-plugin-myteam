@@ -121,6 +121,10 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 | `client/views/` | 十个页面的渲染函数（fixture 可测） |
 | `scripts/build-client.mjs` | 零依赖拼接 + `--check`；过期产物会让 `npm test` 直接红 |
 
+`client.js` 现在约 4500 行，**它不是手写的**：等于 `client/` 下 19 个模块的行数之和（约 4100 行代码 + 少量注释/空行）。
+宿主只认单个产物，所以不能拆成多文件加载；**读代码、review、改代码都去 `client/`**。`.gitattributes` 里把它标成
+`linguist-generated` + `-diff`，PR 里不展开它的 diff；产物是否过期由 `--check` 管。
+
 ## 4. 硬约束：这些是设计，不是风格
 
 | 约束 | 具体是什么 | 破了会怎样 |

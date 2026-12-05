@@ -5,3 +5,6 @@
 *.jpg binary
 *.jpeg binary
 *.webp binary
+
+# client.js is generated (sources live in client/); hide it from reviews and diffs.
+client.js linguist-generated=true -diff

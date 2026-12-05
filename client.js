@@ -1,7 +1,10 @@
 /**
  * MyTeam Web 端产物 —— **生成物，勿手改**。
  *
- * 源文件在 client/（入口 client/entry.js，页面 client/views/，面板壳 client/panel.js）。
+ * 这个文件不是手写代码：它是 client/ 下 19 个模块按依赖顺序拼接出来的宿主入口
+ * （入口 client/entry.mjs，页面 client/views/，面板壳 client/panel.js，共享件 client/runtime|state|format|nav|theme|components）。
+ * 行数 ≈ 各模块之和，所以看起来很长；**review 与改代码都请读 client/ 下的源文件**。
+ *
  * 改完源码跑 `npm run build:client` 重新生成；`node scripts/build-client.mjs --check` 会拦过期产物。
  *
  * 三条真机验过的 wire 事实：
