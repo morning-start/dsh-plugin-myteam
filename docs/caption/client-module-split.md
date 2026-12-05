@@ -19,7 +19,7 @@
 - [x] 5e. runs 列表 → `client/views/runs.js` — 见 §9（详情已在 5b 搬）
 - [x] 5f. team（名册树 / 子代理 / 建队与聘成员表单）→ `client/views/team.js` — 见 §10
 - [x] 5g. member-detail（子代理记录）→ 同 `team.js` — 见 §10
-- [ ] 5h. knowledge（列表 / 详情 / 提案）
+- [x] 5h. knowledge（列表 / 详情）→ `client/views/knowledge.js` — 见 §11（提案入口在面板表单外）
 - [ ] 5i. memory
 - [ ] 5j. defs（项目角色 / 全局库 / 蓝图 / 工作流 / 角色详情）
 - [ ] 5k. settings
@@ -178,4 +178,19 @@
   - `npm test` → 657 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
 - 说明：聘任表单要 `snapshot.roles`（fixture 里是空数组，表单能渲染但 choices 为空）；子代理「看记录」的异步展开
   依赖真入口的 useState，本轮只验证按钮存在，展开与错误分支留给第 9 步真机回归。
+- Outcome: done
+
+## 11. 视图 5h：知识列表与详情
+
+- Saw: 知识页按四个状态分组，只有非空分组才渲染；提案横幅只在有待采纳时出现；
+  详情要把 `proposedBy/adoptedBy` 三种 actor（member / captain / human）翻译成人话，证据与来源任务列 id。
+- Did: 新增 `client/views/knowledge.js`（`renderKnowledge`、`KnowledgeCard`、`renderKnowledgeDetail`）与
+  `test/unit/client-view-knowledge.test.js`（6 条）。
+- Evidence:
+  - 首轮 1 red：断言 `→ knowledge-3-cccc` 时卡片没被展开——假 `h` 不调用函数组件（与团队页同一个坑）；
+    改成直接渲染 `KnowledgeCard` 后通过，页面级测试只断言分组头。
+  - `node --test test/unit/client-view-knowledge.test.js` → 6 pass：空态、计数 + 提案横幅、卡片字段 + 点击、
+    superseded 指向、详情 actor/ids/正文、（无）与（没有正文）与队长 actor。
+  - `npm test` → 663 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
+- 说明：面板没有"新建知识提案"表单（提案是成员/队长的工具动作），所以本页只有列表与详情。
 - Outcome: done
