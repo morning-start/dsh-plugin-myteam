@@ -26,9 +26,23 @@
 ### 只跑一个文件 / 边改边跑
 
 ```powershell
-node --test test/projection.test.js
+node --test test/unit/role.test.js
+npm run test:unit          # 只有纯规则（domain / kernel / 纯 app 规则）
+npm run test:integration   # 适配器 + runtime + 用例 + 工具（含 test/fakes 替身）
+npm run test:real-host -- tmp/sandboxes/dev/home/storages/myteam_events/events
 node --test --watch "test/**/*.test.js"
 ```
+
+**测试按"需要多少真实东西"分三层**：
+
+| 目录 | 放什么 | 判据 |
+|---|---|---|
+| `test/unit/` | 纯规则：domain、kernel、不碰 IO 的 app 规则 | 不 import `adapters`、不 import `node:fs/os/path` |
+| `test/integration/` | 适配器、`runtime`、用例层写事件、工具注册与面板快照 | 会碰存储 / 宿主替身 |
+| `test/real-host/` | 真宿主才能验的检查（脚本 + 步骤文档） | 需要沙盒跑出来的事件存储；**不进 `npm test`** |
+
+`test/fakes/` 是三层共用的替身，不要挪进任何一层。新增测试先问"它需要宿主吗"：需要 → integration；只是规则 → unit。
+真机项照 [test/real-host/README.md](test/real-host/README.md) 走，判据是落盘事件与 `check-delivery.mjs` 的退出码。
 
 ### 什么时候需要真宿主
 
