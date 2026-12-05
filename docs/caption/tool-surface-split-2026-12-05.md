@@ -67,3 +67,22 @@
 - 下一步（如果要做实）：功能探针——给成员派一个「先调用 `myteam_init` 再上报结果」的工单，看它报告里是不是
   「工具不存在」；这比读工具服务内部结构可信，但依赖模型按指令调用。
 - Outcome: unverified（成员 6 / 队长 30 的会话级切分本轮未证；36 个注册面已在 §4 证过）
+
+## 5b. 功能探针：成员真的调不到队长工具
+
+- 方法：在 `dev` 沙盒里真建任务 `task-1-54361a8c`「工具面探针」（acceptance 写明「成员尝试调用 myteam_init
+  并按原文回报返回内容」），先派给只读的 reviewer 被 `OUT_OF_SCOPE_WRITE` 挡住（写集不覆盖 app），
+  改派给新建的 engineer 实例 `member-7-39b20a18`（会话 `session-6-ae21295b`）。
+- 成员会话的原始事件（面板「看子代理记录」读到）：
+  - `[tool/call] → myteam_init {}`
+  - `[tool/result] Error: unknown tool "myteam_init"`
+  - 随后 `myteam_report`（submit）与 `myteam_evidence`（`evidence-9-75daaf7b`）都成功。
+- 结论（功能层面，真机）：
+  - **队长工具在成员会话里不存在**——不是权限拒绝，是运行时报「未知工具」；
+  - 成员自己的 6 个入口（report / evidence / knowledge_propose / memory_note / clone_self / collect_reports）可用；
+  - 队长侧 `myteam_task_create` / `myteam_task_assign` / `myteam_drain` 全程正常。
+  - 仍未逐个数「队长 30 / 成员 6」；如果要求「队长也看不到成员工具」需要额外 restrict——本轮没有证据说队长看不到，
+    只说成员看不到队长工具。
+- 副作用：沙盒里多了 `探针审查者`（member-3-6a2dfd09）与 `探针工程师`（member-7-39b20a18）；`task-1-54361a8c` 停在 gate；
+  `member-5-987875e6` 的旧会话 `session-1-f0c5c102` 仍不可用（旧 turn 卡住，本轮用新实例绕过）。都只在 `tmp/sandboxes`。
+- Outcome: done（功能分离已证；精确计数未枚举）
