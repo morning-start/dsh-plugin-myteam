@@ -17,7 +17,7 @@
  * 这不是缺陷，是目前能诚实做到的极限：没有会话就没有"是谁在写"。
  */
 
-import { createMemberIndex, decideWrite } from '../domain/guard.js'
+import { createMemberIndex, decideRead, decideWrite } from '../domain/guard.js'
 
 /**
  * @param {{ projection: import('../domain/projection/core.js').Projection, clock?: { now: () => number } }} deps
@@ -34,6 +34,15 @@ export function createWriteGuard(deps) {
     /** 任命/释放/换绑之后重建索引；运行时开着的时候不能靠重新 fold */
     refresh(projection) {
       index.rebuild(projection)
+    },
+
+    /**
+     * 读工具（read / glob / grep）dispatch 前调用。读越界不参与写违规计数。
+     * @param {{ host?: string, id: string } | string | null} session
+     * @param {unknown} rawPath
+     */
+    checkRead(session, rawPath) {
+      return decideRead(index.memberOf(session), rawPath)
     },
 
     /**

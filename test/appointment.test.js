@@ -242,3 +242,34 @@ test('an explicit empty write set stays read-only: the appointment cannot hand i
   assert.equal(declared.ok, true, JSON.stringify(declared))
   assert.deepEqual(declared.value.writeSet.patterns, [])
 })
+
+test('the appointment snapshots the read boundary too, and defaults to unrestricted', () => {
+  const projection = projectOf([teamCreated()])
+  const role = roleOf()
+
+  const open = planAppointment(projection, { teamId: 'core', memberId: 'm1', role, zoneSubset: ['frontend'], zoneMap })
+  assert.equal(open.ok, true, JSON.stringify(open))
+  assert.deepEqual(open.value.readSet, { patterns: [], wildcard: true })
+
+  const scoped = planAppointment(projection, {
+    teamId: 'core',
+    memberId: 'm2',
+    role,
+    zoneSubset: ['frontend'],
+    readZones: ['docs'],
+    zoneMap,
+  })
+  assert.equal(scoped.ok, true, JSON.stringify(scoped))
+  assert.deepEqual(scoped.value.readSet, { patterns: ['docs/**'], wildcard: false })
+
+  const unknown = planAppointment(projection, {
+    teamId: 'core',
+    memberId: 'm3',
+    role,
+    zoneSubset: ['frontend'],
+    readZones: ['ghost'],
+    zoneMap,
+  })
+  assert.equal(unknown.ok, false)
+  assert.equal(unknown.error.code, 'ZONE_UNRESOLVED')
+})

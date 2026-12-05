@@ -125,6 +125,7 @@ export function createTeamCommands(deps) {
         memberId,
         role: /** @type {any} */ (loaded).value,
         zoneSubset: input.zoneSubset,
+        readZones: input.readZones,
         instanceName: input.instanceName,
         zoneMap: input.zoneMap,
         sessionRef: input.sessionRef ?? null, // 有真会话就带上；没有就是 null（批 7 的 Agents 补上）

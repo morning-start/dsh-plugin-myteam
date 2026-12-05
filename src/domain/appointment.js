@@ -148,6 +148,16 @@ export function planAppointment(projection, spec) {
   const writeSet = resolveWriteSet(requested, spec.zoneMap)
   if (!writeSet.ok) return writeSet
 
+  // 读边界：与写集同源（zone 图），但**不强制**是写集的子集——只读角色也可读更广
+  const readZones = spec.readZones ?? '*'
+  /** @type {{ patterns: string[], wildcard: boolean }} */
+  let readSet = { patterns: [], wildcard: true }
+  if (readZones !== '*') {
+    const resolvedRead = resolveWriteSet(readZones, spec.zoneMap)
+    if (!resolvedRead.ok) return resolvedRead
+    readSet = { patterns: /** @type {any} */ (resolvedRead).value.patterns, wildcard: false }
+  }
+
   // M1/C17/D7：与团队内**所有**活跃成员（含分身）两两不相交
   for (const other of activeMembersOf(projection, spec.teamId)) {
     const theirs = other.data.writeSet
@@ -176,6 +186,7 @@ export function planAppointment(projection, spec) {
       patterns: /** @type {any} */ (writeSet).value.patterns,
       hash: hashWriteSet(/** @type {any} */ (writeSet).value),
     },
+    readSet,
     sessionRef: spec.sessionRef ?? null,
   })
 }

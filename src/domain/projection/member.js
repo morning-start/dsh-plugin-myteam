@@ -41,6 +41,8 @@ function createMember(data, payload, event, parentId) {
     instanceName: payload.instanceName.trim(),
     parentId,
     writeSet: { patterns: [...writeSet.patterns], hash: writeSet.hash ?? null },
+    // 读边界也是聘任时落的快照；老事件没带就按"不限制"处理（兼容）
+    readSet: payload.readSet ?? { patterns: [], wildcard: true },
     sessionRef: payload.sessionRef ?? null,
     status: 'active',
     createdAt: event.at,

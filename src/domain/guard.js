@@ -18,6 +18,7 @@
 
 import { ENTITY_STATE, listOf } from './projection/core.js'
 import { isPluginPath, normalizePath, pathAllowed } from './scope.js'
+import { covers } from './writeset.js'
 
 /**
  * 从投影建一个"会话 → 成员"的内存索引。运行时打开时建一次，任命/释放后重建（D30）。
@@ -45,6 +46,8 @@ export function createMemberIndex(projection) {
           teamId: record.data.teamId,
           status: record.data.status,
           writeSet: record.data.writeSet ?? { zones: [], patterns: [] },
+          // 读边界：老事件没带 readSet 的成员按"不限制"处理（兼容），不是按空集
+          readSet: record.data.readSet ?? { patterns: [], wildcard: true },
         })
       }
     }
@@ -112,4 +115,43 @@ export function decideWrite(member, rawPath) {
   }
 
   return { allowed: true, path }
+}
+
+/**
+ * 读守卫的判定（能力与责任边界解耦之后，读边界也要真的拦）。
+ *
+ * 与写守卫的差别：**读不拦插件目录**（成员读自己的日志没有破坏性），只拦"读集之外"。
+ * `wildcard`（老成员 / 未指定读边界）= 不限制；「读集为空但非 wildcard」= 什么都读不到。
+ *
+ * @param {any | null} member
+ * @param {unknown} rawPath
+ * @returns {{ allowed: boolean, code?: string, path: string | null, reason?: string }}
+ */
+export function decideRead(member, rawPath) {
+  if (!member) return { allowed: true, path: null, reason: 'not a member: the guard only polices its own members (C30)' }
+
+  const readSet = member.readSet ?? { patterns: [], wildcard: true }
+  if (readSet.wildcard) return { allowed: true, path: normalizePath(rawPath) }
+
+  const path = normalizePath(rawPath)
+  if (path === null) {
+    return {
+      allowed: false,
+      code: 'READ_OUT_OF_SCOPE',
+      path: null,
+      reason: `path "${String(rawPath)}" cannot be normalised (absolute, escapes the repository, or empty)`,
+    }
+  }
+
+  if (covers({ patterns: readSet.patterns }, path)) return { allowed: true, path }
+
+  const patterns = readSet.patterns ?? []
+  return {
+    allowed: false,
+    code: 'READ_OUT_OF_SCOPE',
+    path,
+    reason: patterns.length === 0
+      ? `member "${member.id}" has no read set: it may not read ${path}`
+      : `${path} is outside member "${member.id}"'s read set (${patterns.join(', ')})`,
+  }
 }

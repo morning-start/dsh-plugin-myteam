@@ -108,6 +108,8 @@ export function planClone(projection, spec) {
     roleHash: body.roleHash,
     instanceName: (spec.instanceName ?? `${body.instanceName}（分身）`).trim(),
     writeSet: { patterns: writeSet.patterns, hash: hashWriteSet(writeSet) },
+    // 读边界不是分身可以自己放宽的东西：逐字继承本体的读集（K1 的同一逻辑）
+    readSet: body.readSet ?? { patterns: [], wildcard: true },
     // 批 7：会话可以由调用方带进来（派分身时先预留 session id、spawn、再写这条事件）。
     // 不带就是 null —— 那表示"还没有会话"，不是"随便给一个"。
     sessionRef: spec.sessionRef ?? null,

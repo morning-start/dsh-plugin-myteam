@@ -421,6 +421,9 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 
 **能力与责任边界解耦**（2026-12-05）：角色可以不写 `writeZones` —— 它只带能力（人设/工具/Skills），写边界由队长聘任时用 `zoneSubset` 指定（校验项目 zone 图 + 与在册不重叠）；显式 `[]` 仍是只读，写了 zones 的老语义不变（可收窄不可超出）。`createRole` 缺席时不再默认 `[]`，面板区分「边界待定 / 只读」。571 pass。**读边界仍只是声明，没有守卫**。
 
+**读边界也真的拦**（2026-12-05）：聘任 payload 增加 `readSet`（默认 `*`；clone 继承本体），Member 投影带它，
+`decideRead` + `READ_TOOLS`（read/glob/grep）在守卫里生效；`READ_OUT_OF_SCOPE` 进错误码；`myteam_appoint` 可选 `readZones`；面板成员详情显示读集。573 pass。**没验到真机**；grep 模式按路径匹配，可能误拒，属已知保守代价。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。

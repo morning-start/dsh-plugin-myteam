@@ -1119,3 +1119,18 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 面板：角色卡对"边界待定"显示 `边界待定`，显式空写集显示 `只读`。
 - 单测：角色三态（缺席 / `[]` / 有值）、聘任三态（指定 / 缺席拒绝 / 只读拒绝塞 zone）。总数 **571 pass**。
 - **没动**：读边界（`readZones`）仍然只是声明，没有守卫——要真做"能读哪里"，需要给 host 的 read 工具加钩子，另起一轮。
+
+### 3.60 读边界也真的拦（2026-12-05）
+
+- 上一条把写边界交给聘任；这条把**读边界**补齐——不然"责任边界"只对写生效。
+- 事件：`member.appointed` 的 payload 增加 `readSet: { patterns, wildcard }`（聘任时按 zone 图解析；不传 = `*`）；
+  `member.cloned` 逐字继承本体的 `readSet`（读边界不是分身能自己放宽的东西）。
+- 投影：Member 带 `readSet`；**老事件没有这个字段 → wildcard:true**（兼容，不会把老成员锁死）。
+- 守卫：`domain/guard.js` 新增 `decideRead`；`tool-guard` 增加 `READ_TOOLS = read / glob / grep`，
+  写守卫同时读 `checkRead`。`glob` / `grep` 的模式串也拿去匹配（保守：模式不在读集里就拒）。
+- 错误码：契约 02 加 `READ_OUT_OF_SCOPE`。
+- 工具：`myteam_appoint` 增加可选 `readZones`；面板成员详情显示「读集」（`不限` / N 条 + patterns）。
+- 单测：聘任读集三态（默认 wildcard / 指定 docs / 未知 zone 拒绝）、`decideRead` 四种情形。总数 **573 pass**。
+- **没验到**真机：守卫在 host 的 read 工具上真的生效没有现场证据（沙盒会话仍不可用）。
+- **保守代价**：`grep` 的模式（如 `foo`）会被当路径去匹配读集，可能误拒；先按"宁可收窄"处理，
+  若真机里发现合法读取被拒，再改成"只校验 `path` 参数、不校验 pattern"。

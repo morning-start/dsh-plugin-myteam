@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { createWriteGuard } from '../src/app/write-guard.js'
-import { createMemberIndex, decideWrite } from '../src/domain/guard.js'
+import { createMemberIndex, decideRead, decideWrite } from '../src/domain/guard.js'
 import { foldEvents } from '../src/domain/projection/index.js'
 import { FrozenClock } from './fakes/ports.js'
 import { memberAppointed, teamCreated } from './fakes/events.js'
@@ -143,4 +143,26 @@ test('refreshing the index after a new appointment makes the new session known',
   )
   assert.equal(guard.knownMembers(), 1)
   assert.equal(guard.check({ host: 'dsh', id: 's-new' }, 'src/server/x.ts').allowed, false)
+})
+test('the read guard: unrestricted members read anything, scoped members stay inside their set', () => {
+  const member = {
+    id: 'm1',
+    writeSet: { patterns: ['src/web/**'] },
+    readSet: { patterns: ['docs/**'], wildcard: false },
+  }
+
+  assert.equal(decideRead(null, 'src/web/a.ts').allowed, true)
+  assert.equal(decideRead(member, 'docs/readme.md').allowed, true)
+
+  const outside = decideRead(member, 'src/web/a.ts')
+  assert.equal(outside.allowed, false)
+  assert.equal(outside.code, 'READ_OUT_OF_SCOPE')
+
+  const unrestricted = { ...member, readSet: { patterns: [], wildcard: true } }
+  assert.equal(decideRead(unrestricted, 'src/web/a.ts').allowed, true)
+
+  const empty = { ...member, readSet: { patterns: [], wildcard: false } }
+  const denied = decideRead(empty, 'docs/readme.md')
+  assert.equal(denied.allowed, false)
+  assert.match(denied.reason, /no read set/)
 })

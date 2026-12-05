@@ -22,7 +22,7 @@
  *
  * ## 三条诚实的边界
  *
- * 1. **只拦写类工具**（`WRITE_TOOLS`）。读类工具没有写意图，拦它会让成员没法看文件。
+ * 1. **读与写都拦**：`READ_TOOLS`（read / glob / grep）按聘任时落的 `readSet` 判，
  * 2. **认不出的写工具不拦**。比如 `bash` 里 `rm x.ts`，参数里根本没有路径字段。
  *    这种靠事后核（F16）抓，因为那时能从会话变更集里看到结果。**守卫不是唯一防线，这是设计。**
  * 3. **不是成员就放行**（C30/D32）：`guard.check` 自己已经这么做，这里只负责把会话 id 递进去。
@@ -48,6 +48,12 @@ export const PATH_KEYS = Object.freeze([
 
 /** 有写意图的工具名。认不出的写工具会落到 F16 的事后核。 */
 export const WRITE_TOOLS = Object.freeze(['write', 'edit', 'delete', 'remove', 'move', 'rename', 'create_file', 'write_file', 'apply_patch'])
+
+/**
+ * 读类工具（2026-12-05 起也拦）：读边界由聘任时落的 `readSet` 决定。
+ * `glob` / `grep` 的模式串也拿去做匹配——保守做法：模式不在读集里就拒，宁可让人收窄模式。
+ */
+export const READ_TOOLS = Object.freeze(['read', 'glob', 'grep'])
 
 /**
  * 在参数里递归收集路径。
@@ -88,7 +94,28 @@ export function createToolGuard(deps) {
    */
   function toolGuard(execution) {
     const name = execution?.name
-    if (typeof name !== 'string' || !WRITE_TOOLS.includes(name)) return undefined
+    if (typeof name !== 'string') return undefined
+
+    const sessionId = execution?.agent?.id ?? null
+    const sessionRef = sessionId ? { host: 'dsh', id: sessionId } : null
+
+    if (READ_TOOLS.includes(name)) {
+      const readPaths = collectPaths(execution.arguments)
+      const pattern = /** @type {any} */ (execution.arguments)?.pattern
+      if (typeof pattern === 'string' && pattern.trim() !== '') readPaths.push(pattern)
+      for (const path of readPaths) {
+        const decision = guard.checkRead(sessionRef, path)
+        if (!decision.allowed) {
+          return {
+            reason: decision.reason ?? `reading ${path} is outside this member's read set`,
+            info: { name: 'READ_OUT_OF_SCOPE', code: 'READ_OUT_OF_SCOPE', reason: decision.reason },
+          }
+        }
+      }
+      return undefined
+    }
+
+    if (!WRITE_TOOLS.includes(name)) return undefined
 
     const paths = collectPaths(execution.arguments)
     if (paths.length === 0) {
@@ -96,9 +123,8 @@ export function createToolGuard(deps) {
       return undefined
     }
 
-    const sessionId = execution?.agent?.id ?? null
     for (const path of paths) {
-      const decision = guard.check(sessionId ? { host: 'dsh', id: sessionId } : null, path)
+      const decision = guard.check(sessionRef, path)
       if (!decision.allowed) {
         return {
           reason: decision.reason ?? `writing ${path} is outside this member's write set`,

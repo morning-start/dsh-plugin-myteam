@@ -285,6 +285,11 @@ export function buildPanelSnapshot(projection, options = {}) {
       status: record.data.status,
       readOnly: (record.data.writeSet?.patterns ?? []).length === 0,
       patterns: [...(record.data.writeSet?.patterns ?? [])],
+      // 读边界也是聘任时的快照；老成员没带就是"不限"
+      readSet: {
+        patterns: [...(record.data.readSet?.patterns ?? [])],
+        wildcard: record.data.readSet?.wildcard !== false,
+      },
       parentId: record.data.parentId ?? null,
       hasSession: Boolean(record.data.sessionRef),
       sessionId: record.data.sessionRef?.id ?? null,

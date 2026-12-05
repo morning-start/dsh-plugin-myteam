@@ -3469,6 +3469,24 @@ function MemberDetail({ member, teamName, onBack, onLoadLog }) {
                 member.patterns.map((pattern) => h('span', { key: pattern, className: 'mt-kw mt-mono' }, pattern)),
               ),
         ),
+        h(
+          'div',
+          { className: 'mt-layer' },
+          h('b', null, '读集'),
+          h('span', null, member.readSet?.wildcard === false ? `${(member.readSet?.patterns ?? []).length} 条` : '不限'),
+          h('i'),
+        ),
+        h(
+          'div',
+          { className: 'mt-card' },
+          member.readSet?.wildcard === false
+            ? h(
+                'div',
+                { className: 'mt-kws' },
+                (member.readSet?.patterns ?? []).map((pattern) => h('span', { key: pattern, className: 'mt-kw mt-mono' }, pattern)),
+              )
+            : h('span', { className: 'mt-muted-sm' }, '聘任时没有指定读边界：这个成员可以读整个项目。'),
+        ),
         h('div', { className: 'mt-layer' }, h('b', null, '记录'), h('i')),
         h(
           'div',
