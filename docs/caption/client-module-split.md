@@ -324,3 +324,17 @@
   - 两次操作期间 `window.__errs` 为 `[]`。
 - 副作用：沙盒项目多了一个 `engineer-smoke` 角色文件（只在 `tmp/sandboxes` 的工作区里，不进仓库、不影响测试）。
 - Outcome: done（两个缺口都补上真机证据）
+
+## 20. 「再拆 panel.js」的决定：不做
+
+- 背景：`client.js` 约 4500 行引起疑问后，曾提议把 `client/panel.js`（734 行）里的命令动作
+  （批准 / 解散 / 项目设置 / 定义保存 / 日志读取）抽到 `client/actions.js`。
+- 决定：**不做这次拆分**。理由：
+  1. 它是源码长度问题，不是产物长度问题——artifact 总行数不会变，唯一收益是单文件更好读；
+  2. 动作与 20 多个 `useState` + `refresh` 强耦合，拆出去要么传一长串依赖，要么再包一层 hook，
+     复杂度上升而测试仍要模拟 React；
+  3. 现有分工已经可读：`panel.js` 只做「状态 + 动作 + 分发」，页面在 `views/`，通道在 `runtime.js`。
+- 若以后要做：先抽 `runMemberLog` / `runAgentLog` 这类纯命令读取（它们只依赖 `runtime.readCommand`），
+  再考虑把动作整体做成 `usePanelActions(ctx, sessionId)`；拆之前先给动作补测试。
+- 本轮只做了「让产物身份可见」：文件头注释 + `.gitattributes` 标 generated + AGENTS 说明。
+- Outcome: done（决定记录，未改代码）
