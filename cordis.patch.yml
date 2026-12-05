@@ -60,9 +60,6 @@
             config:
               fetch: true
               searchTimeoutMs: 60000
-          # 队长可以临时派子代理（成员之外的一次性活）；团队页的「子代理」区就是看它们。
-          - id: tool-subagent
-            name: '@deepseek-ai/dsh-tool-subagent'
           - id: compaction
             name: cordis:group
             group: true

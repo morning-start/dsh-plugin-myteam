@@ -1134,3 +1134,22 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - **没验到**真机：守卫在 host 的 read 工具上真的生效没有现场证据（沙盒会话仍不可用）。
 - **保守代价**：`grep` 的模式（如 `foo`）会被当路径去匹配读集，可能误拒；先按"宁可收窄"处理，
   若真机里发现合法读取被拒，再改成"只校验 `path` 参数、不校验 pattern"。
+
+### 3.61 清沙盒 + 真机重跑（2026-12-05）
+
+- 沙盒处理：删掉 `tmp/sandboxes/dev/home/{sessions,storages,myteam}`（会话 / 事件域 / 全局库），
+  保留 profile；重启后工作区列表为空，选「默认工作区」（沙盒内的 `default-workspace`）。
+- **发现**：一旦把 `@deepseek-ai/dsh-tool-subagent` 放进 preset，**整个 MyTeam 预设会静默消失**
+  （新会话只剩标准/PTC/极简/创造）。换成 `@deepseek-ai/dsh-subagent` 也一样。移除后预设立刻恢复。
+  所以 `cordis.patch.yml` 里这一行**撤掉**了；要加得先查清 module id / 必需 config，不能盲加。
+  副作用：`subagent` 工具暂时不在 MyTeam 预设里（队长不能派裸子代理），成员自派分身不受影响。
+- 真机正例（干净沙盒）：
+  - `myteam_init` → `项目已存在：default-workspace（没有覆盖）`（会话级自动初始化已建好）；
+  - `myteam_create_team` → `team-1-b10b6d34`；
+  - 聘内置三人群全部成功：`member-3-bd7d714b`（product）/ `member-5-987875e6`（engineer）/ `member-7-aa9c032d`（reviewer）；
+  - 面板 `1 个团队 / 3 名成员 / 3 人可接活`；成员详情显示 `写集 6 条`、`读集 不限`、工具 allow（内置角色从全局库回退解析成功）。
+- 真机负例（同一个限制又在）：`myteam_task_create` → `task-10-0f6ac0db`；`myteam_task_assign` →
+  `DELIVERY_FAILED … subagent "session-4-c3953ea4" is unavailable`，任务回 `planned`、没留卡住的 attempt。
+  这是宿主投递限制（§3.32/§3.34 同一条），**不是**我们这轮代码的问题。
+- 因此「成员自派分身 → 分身干活 → 父成员 collect → 队长只看直属」这一段**仍然没有真机证据**，
+  只有单测。要继续验，得先解决沙盒里 subagent 投递（或换桌面宿主）。

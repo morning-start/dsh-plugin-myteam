@@ -424,6 +424,12 @@ myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会�
 **读边界也真的拦**（2026-12-05）：聘任 payload 增加 `readSet`（默认 `*`；clone 继承本体），Member 投影带它，
 `decideRead` + `READ_TOOLS`（read/glob/grep）在守卫里生效；`READ_OUT_OF_SCOPE` 进错误码；`myteam_appoint` 可选 `readZones`；面板成员详情显示读集。573 pass。**没验到真机**；grep 模式按路径匹配，可能误拒，属已知保守代价。
 
+**清沙盒 + 真机重跑**（2026-12-05）：删会话/事件域/全局库后重启，选沙盒默认工作区。
+**关键发现**：preset 里只要加 `@deepseek-ai/dsh-tool-subagent`（或 `dsh-subagent`），MyTeam 预设会**静默消失**，
+所以这一行撤掉了（subagent 工具暂不在预设里）。真机跑通：init → 建 `team-1-b10b6d34` → 聘三内置角色全成功，
+面板 3 成员、成员详情写集/读集正确；`task-10-0f6ac0db` 建好但 `assign` 仍 `DELIVERY_FAILED`（host subagent 不可用，老限制）。
+所以分身/汇报路由仍只有单测。
+
 **Q1–Q4 也拍板了**（2026-12-04，见 [04 §8](docs/architecture/04-领域模型.md)）：verdicts 全留、events 不自动裁剪
 （30k 阈值只是告警）；证据独立成 `evidence.recorded`；多实例由队长切片、不自动均分；
 暂停只拦新派活、在跑的不强制打断（现已实现：myteam_pause / myteam_resume）。
