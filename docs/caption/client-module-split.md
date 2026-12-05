@@ -305,3 +305,22 @@
     该分支由 `client-entry` 测试覆盖不到（需要真宿主标准会话），保留为未验项。
 - 文档：`docs/architecture/01` L3 加客户端分模块 + 生成物 + `--check` 说明；AGENTS §1/§3 已在前一步更新。
 - Outcome: done（标准会话分支未验）
+
+## 19. 补上两个未验分支（真机）
+
+- Saw: §18 留了两个没验到的分支：标准会话的「团队视图不可用」、以及项目角色详情（基线时项目里 0 个角色）。
+- Did:
+  - 往沙盒项目写了一个项目角色 `roles/engineer-smoke.json`（由 `builtin/roles/engineer.json` 改 id / scope / name，
+    内容 hash 留零——它只是缓存），让定义页出现可点的角色卡。
+  - 在同一个沙盒里新建会话、把预设切到「标准模式」并真发了消息（`你好，标准会话测试`，模型正常回复），
+    再点「团队视图」。
+- Evidence:
+  - **项目角色详情**：定义页显示 `1 个角色定义`、卡片 `冒烟工程师 / engineer-smoke / 工具 5 / 写集 2 / 无人在岗 / project`；
+    点卡进详情后显示 `‹ 返回定义`、hash 全值、`0 名在岗成员`、职责、人设全文、工具面（read/glob/grep/write/pwsh + deny 未声明）、
+    写集 `写 app` `写 tests`、读集 `读 全部`。截图 `client-module-split-role-detail.png`。
+  - **标准会话**：会话头没有 MyTeam 标记；点「团队视图」得到原文：
+    `团队视图不可用` / `这个会话不是用「MyTeam 团队」预设启动的（预设：非 MyTeam（命令未注册）），所以这里不读当前项目，也不会自动初始化项目。`
+    `/ 全局库仍然可以看：左侧栏「MyTeam」。`，与 §1 基线缺口的期望串一致。截图 `client-module-split-standard-unavailable.png`。
+  - 两次操作期间 `window.__errs` 为 `[]`。
+- 副作用：沙盒项目多了一个 `engineer-smoke` 角色文件（只在 `tmp/sandboxes` 的工作区里，不进仓库、不影响测试）。
+- Outcome: done（两个缺口都补上真机证据）
