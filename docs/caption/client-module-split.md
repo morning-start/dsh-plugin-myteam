@@ -10,7 +10,7 @@
 
 - [x] 1. 真机基线：十页 + 任务/成员/角色详情的文案骨架与截图 — 见 §1（角色详情没截到：定义页 0 个角色）
 - [x] 2. 纯函数层：`client/format.js`、`client/nav.js` + 单测 — 见 §2
-- [ ] 3. 宿主调用与状态：`client/runtime.js`、`client/state.js` + 单测 — 检查：假 ctx 下 `{ok,value}` 解包与 5000ms 轮询断言
+- [x] 3. 宿主调用与状态：`client/runtime.js`、`client/state.js` + 单测 — 见 §3
 - [ ] 4. 样式与通用组件：`client/theme.js`、`client/components/` + 渲染测试 — 检查：class 名与文本对基线
 - [ ] 5. 视图逐页搬：overview → approval → tasks → runs → team → knowledge → memory → defs → settings → audit — 检查：每页 fixture 渲染测试 + `npm test`
 - [ ] 6. 入口收口：`client.js` 生成物，`client/entry.js` 只装配 — 检查：模块 id / 两个注册名 / STYLE_ID 与基线一致
@@ -43,4 +43,19 @@
   - 守卫验红：把 `format.js` 的 `active` 改成 `X` 后 parity 测试报 `client.js lost status active`（2 fail）；改回后 7 pass。
     注意：恢复时 `git checkout` 不适用（文件尚未入库），改用脚本写回，已确认 `active` 仍是「在册」。
   - `npm test` → 596 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
+- Outcome: done
+
+## 3. 宿主调用与本地状态
+
+- Saw: `useSnapshot` 与六个动作各自复制了一遍「拿 remote → execute → 判 {ok,value} → 取 result → 判 kind」；
+  会话 id 的优先级、`stamp/rev` 去重、5000ms 轮询都埋在 React 函数里，Node 里测不到。
+- Decided: 把通道收进 `client/runtime.js`（`panelLine` / `executeLine` / `unwrap` / `readSnapshot` / `runPanelAction` / `readCommand`），
+  把会话与去重规则收进 `client/state.js`（`POLL_MS` / `resolveSessionId` / `sameSnapshot` / `createSessionMemory`）。
+  失败文案逐条照旧：快照「…返回的键：…」、动作「宿主没有返回执行结果（命令未解析）」、记录「宿主没有返回结果」。
+- Did: 新增两个模块 + `test/unit/client-runtime.test.js`（6 条）+ `test/unit/client-state.test.js`（4 条）。
+- Evidence:
+  - `node --test test/unit/client-runtime.test.js test/unit/client-state.test.js` → 11 pass。
+  - 守卫验红：`POLL_MS` 改 4000 → state 测试 1 fail（actual 4000）；改回 5000 → 4 pass。
+  - `npm test` → 607 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
+- 说明：这两个模块尚未被 `client.js` 引用（第 6 步接生成物时才接线）；现在与基线不冲突，靠第 2 步的 parity 测试避免两边漂移。
 - Outcome: done
