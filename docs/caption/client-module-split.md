@@ -13,7 +13,7 @@
 - [x] 3. 宿主调用与状态：`client/runtime.js`、`client/state.js` + 单测 — 见 §3
 - [x] 4. 样式与通用组件：`client/theme.js`、`client/components/` + 渲染测试 — 见 §4
 - [x] 5a. overview（含 StatCards）→ `client/views/overview.js` — 见 §5
-- [ ] 5b. approval（含 RunDetail 的批准流）
+- [x] 5b. approval + run-detail（批准流）→ `client/views/approval.js`、`run-detail.js` — 见 §6
 - [ ] 5c. tasks 看板 / 泳道 / 依赖图 / 新建表单
 - [ ] 5d. task-detail（含裁决卡与发布卡）
 - [ ] 5e. runs（列表 / 详情）
@@ -99,4 +99,19 @@
 - Evidence: `node --test test/unit/client-view-overview.test.js` → 5 pass；`npm test` → 621 pass / 0 fail；
   `check-project` → 12 pass / 0 warn / 0 fail。
 - 说明：视图模块尚未接入 `client.js`（第 6 步接线）；`ui` 通过参数注入，视图之间不互相 import。
+- Outcome: done
+
+## 6. 视图 5b：待确认页 + Run 详情（批准流）
+
+- Saw: 「待确认」页三块（计划 / 知识提案 / 待处理命令）是纯展示；两步批准状态（`confirmingId/busy/error`）
+  由入口持有。批准按钮也在 `RunDetail` 里出现，两边共用同一组回调——所以这两个视图一起搬，避免接线时各搬一半。
+- Did: 新增 `client/views/approval.js`（`renderApproval(props)`）与 `client/views/run-detail.js`（`renderRunDetail(props)`），
+  逐字照搬；新增 `test/unit/client-view-approval.test.js`（5 条）与 `test/unit/client-view-run-detail.test.js`（4 条）；
+  fixture 的 `board.tasks` 补上（详情页任务映射从那里查状态，之前 fixture 只有列）。
+- Evidence:
+  - `node --test test/unit/client-view-approval.test.js test/unit/client-view-run-detail.test.js` → 9 pass。
+    approval：空态、计划批准两步 + id 路由、confirming 忙碌禁用、知识提案 + 待处理命令、错误行；
+    run-detail：头部 / 定义快照 / 任务映射、批准只在 planned、忙碌禁用 + 错误、空映射空态。
+  - `npm test` → 630 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
+- 说明：`runs` 列表页仍归 5e；本条目只搬了详情，所以计划里 5e 的范围收窄为「运行列表」。
 - Outcome: done

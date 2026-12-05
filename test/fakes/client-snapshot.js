@@ -74,5 +74,7 @@ export function makeSnapshot(overrides = {}) {
     unavailable: [],
     degraded: false,
   }
+  // 看板与任务列表是同一份任务：详情页 / 依赖图都从 board.tasks 读。
+  base.board.tasks = base.tasks
   return { ...base, ...overrides }
 }
