@@ -15,7 +15,7 @@
 - [x] 5a. overview（含 StatCards）→ `client/views/overview.js` — 见 §5
 - [x] 5b. approval + run-detail（批准流）→ `client/views/approval.js`、`run-detail.js` — 见 §6
 - [x] 5c. tasks 看板 / 泳道 / 依赖图 / 新建表单 → `client/views/tasks.js` — 见 §7
-- [ ] 5d. task-detail（含裁决卡与发布卡）
+- [x] 5d. task-detail（含裁决卡与发布卡）→ `client/views/task-detail.js` — 见 §8
 - [ ] 5e. runs（列表 / 详情）
 - [ ] 5f. team（名册树 / 子代理 / 建队表单）
 - [ ] 5g. member-detail（子代理记录）
@@ -132,4 +132,20 @@
     新建表单 5 个字段 + 空标题本地校验。
   - `npm test` → 637 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
 - 说明：依赖图的连线回调（生成 `myteam_task_dep` 指令）在入口接线；本轮只验证"点节点会回调"。
+- Outcome: done
+
+## 8. 视图 5d：任务详情（证据 / 尝试 / 裁决 / 发布）
+
+- Saw: 详情页有五块数据（验收 / 证据按 attempt 分组 / 尝试 / 裁决历史 / 依赖），两个"生成指令"块：
+  发布卡只在 `done` 出现且 `requestKey` 要把版本号里的点换掉（存储键只允许 `[A-Za-z0-9_-]`）；
+  裁决卡只在 `gate` 出现，`attemptId` 默认最近一次尝试，理由必填。
+- Did: 新增 `client/views/task-detail.js`（`renderTaskDetail` + `renderVerdictPanel`），新增
+  `test/unit/client-view-task-detail.test.js`（7 条）。
+- Evidence:
+  - `node --test test/unit/client-view-task-detail.test.js` → 7 pass：
+    头部身份行（状态 / P1 / zone / 负责人 / 尝试数）、验收 + 证据分组 + 尝试列表、四块空态文案、
+    裁决历史 + 依赖短号、发布卡只在 done 且 `release_task-10-0f6ac0db_v0_1_0`（点已换成下划线）+ settle 提示、
+    gate 时裁决卡默认 `attempt-2` + 空理由被拦、无 attempt 时空 attemptId 被拦。
+  - `npm test` → 644 pass / 0 fail；`check-project` → 12 pass / 0 warn / 0 fail。
+- 说明：裁决 / 发布的输出框与复制按钮尚未接入口（第 6 步接线），本轮只验证"生成的内容对、校验先拦"。
 - Outcome: done
