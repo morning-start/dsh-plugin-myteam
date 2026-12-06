@@ -140,6 +140,15 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 `runtime.projection` / `runtime.store` / 守卫都是那一份。**不要再回到"进程一个 EventStore"**——那会让两个工作区串数据。
 Memory / Effect 回执目前仍在 profile 的 storageDomain，属于待迁项（见 `docs/caption/project-scope-per-workspace.md`）。
 
+**工具执行要绑在 `execute` 上，不是 `run`**：`createCaptainTools` / `createMemberTools` 暴露的是
+`execute(args, exec)`，宿主调的就是它。`wrapTool` 必须同时包 `execute`（用 `exec.agent.id` 取根）与 `run`
+（兼容旧签名）。只包 `run` 的症状是：工具"能注册、能列出"，但一调用就报
+`PROJECT_NOT_INITIALIZED — no project is active in this execution context`（`project-runtimes` 的 `requireCurrent` 抛出）。
+
+**动作归属**：全局库只负责看与管理（编辑 / 下架），**没有**「复制到项目」——它没有当前项目上下文。
+"进到某个项目"的动作都从项目侧发起：定义页「从全局库引入角色」、团队页 `新建团队 ▾`
+（手动 / 从蓝图构建 / 从全局角色选配）、团队卡「批量追加」。面板只生成可复制的 `myteam_*` 指令，由队长执行。
+
 ## 4. 硬约束：这些是设计，不是风格
 
 | 约束 | 具体是什么 | 破了会怎样 |

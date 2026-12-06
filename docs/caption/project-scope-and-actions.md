@@ -20,9 +20,9 @@
 - [x] 1. 逐条核对规格场景与现有测试的对应关系，产出"已证 / 未证"清单，未证的写进下面各项 — 见 §1
 - [x] 2. 补 `file-table` 单测（目录不存在时 `keys()` 为空、put/get/remove 往返、temp 残留不被列出）— 见 §2
 - [x] 3. 补旧布局迁移的集成证据（`project.json` + `roles/*.json` 被复制、marker 写入、二次打开不重复）— 见 §3
-- [ ] 4. 补"全局页无复制入口 + 项目页引入角色"的端到端证据（当前只有单测 + 一次真机点击） | 检查：真机记录 `.myteam/roles/<id>.json` 出现
-- [ ] 5. 跑三门禁并记录输出 | 检查：三条命令各自 exit 0
-- [ ] 6. 文档收口：`AGENTS.md` 记 `.myteam/` 布局与本轮结论；规格 `tasks.md` 勾选 | 检查：`check-project` 的 `docs:links` 绿
+- [x] 4. 补"全局页无复制入口 + 项目页引入角色"的端到端证据 — 见 §4
+- [x] 5. 跑三门禁并记录输出 — 见 §5
+- [x] 6. 文档收口：`AGENTS.md` 记 `.myteam/` 布局与本轮结论；规格 `tasks.md` 勾选 — 见 §6
 
 ## Dispatch
 
@@ -77,3 +77,46 @@
   2. 已迁移过的工作区：改了 marker 与 `.myteam/project.json`、又把旧文件改成别的内容，重新打开后 `.myteam/project.json` 保持新内容。
 - Evidence: `node --test test/integration/project-migration.test.js` → pass 2 / fail 0。
 - Outcome: done
+
+## 4. 全局→项目引入角色的端到端证据
+
+- Saw: 之前只有单测与一次真机点击（引用了 `product`），没有把"全局页没有复制按钮 + 项目页引入成功后文件出现 + 项目角色数变化"
+  连成一条可复核的记录。
+- Did: 重新在 dev 沙盒走一遍：侧栏全局库 → 看角色卡；会话团队视图 → 定义页 → 「从全局库引入角色」→ 点「引入」。
+- Evidence（真机）：
+  - 全局库页：`hasCopy=false`（页面上不存在「复制到项目」字样），卡片只有编辑/下架；
+  - 项目定义页：列出"全局有、项目没有"的角色（工程师 / 需求负责人 / 审查者），点「引入」后返回
+    `已引入到项目：角色 product → <root>/.myteam/roles（v1；之后在项目里编辑它不影响全局原件）`；
+  - `default-workspace/.myteam/roles/product.json` 出现，项目角色数从 1 变成 3；`window.__errs` 为空。
+- Outcome: done（与 §8 旧台账的追加验证连起来，构成"全局 → 项目 → 团队"完整链路）
+
+## 5. 三门禁
+
+- Evidence:
+  - `npm test` → `tests 708 / pass 708 / fail 0`（比开工前多 5 条：file-table 3 条、项目迁移 2 条）；
+  - `node scripts/build-client.mjs --check` → `client.js is up to date`；
+  - `node check-project.mjs E:\Workplace\AI\dsh-myteam` → `12 pass, 0 warn, 0 fail`。
+- Outcome: done
+
+## 6. 文档收口
+
+- Did:
+  - `AGENTS.md` §3「项目级运行态」补两条本轮踩出来的硬事实：
+    1. **工具执行要绑在 `execute` 上，不是 `run`**——只包 `run` 时工具"能注册、能列出"，但一调用就报
+       `PROJECT_NOT_INITIALIZED`（`project-runtimes` 的 `requireCurrent` 抛出）；
+    2. **动作归属**：全局库没有「复制到项目」，进入某个项目的动作都从项目侧发起（定义页引入角色 /
+       团队页 `新建团队 ▾` / 团队卡「批量追加」），面板只生成指令、由队长执行。
+  - `docs/spec/changes/project-scope-and-actions/tasks.md` 11 条全部勾选（每条都有本台账对应条目）。
+- Evidence: `check-project` 的 `docs:links` 绿（12 pass），`npm test` 708 pass，`build-client --check` up to date。
+- Outcome: done
+
+## 收口
+
+- 门禁（本次收尾时实跑）：`npm test` 708 pass / 0 fail；`node scripts/build-client.mjs --check` → `client.js is up to date`；
+  `check-project` → `12 pass, 0 warn, 0 fail`。
+- 计划 6 项全勾；规格 11 项全勾。
+- 未验 / 遗留（跟着走）：
+  - Memory / Effect 回执仍在 profile 的 storageDomain，跨工作区共享（本次规格明确不做）；
+  - 旧 `storages/myteam_events` 的历史不迁移，新布局下不可见；
+  - `/myteam_global_copy` 是**人类命令**，模型侧没有命令通道，自动化只能"生成指令给人贴"；
+  - 沙盒工作区 `providers-aaaa/ncm-helper` 的 ACL 报 `windows-acl workspace grant failed (Win32 5)`，成员会话里跑不了 shell（与本次改动无关）。
