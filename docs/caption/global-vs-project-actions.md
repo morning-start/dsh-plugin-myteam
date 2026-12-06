@@ -149,3 +149,14 @@
 - 这次修复同时把上一轮"指令发出去也跑不通"的阻塞解掉了；面板 → 队长执行的链路恢复。
 - 回归风险：`run` 路径仍保留包装；命令（`wrapCommand`）不受影响。
 - Outcome: done（P1–P3 全部真机可达；703 pass / 12 pass）
+
+## 7. 重启后复核（沙盒进程被外部杀掉之后）
+
+- 现象：上一轮结束时沙盒进程被 Windows Job runner 杀掉（`exit code 1073807364`，不是我们的代码退出）。
+- 复核（重新起 `dsh --profile sb-dev --port 3101`）：
+  - 数据仍在：团队页 `1 个团队 / rev 1`，团队「追加验证队」在册、队长会话 `fb9f56`；
+  - 说明 `.myteam/events` 落盘有效、按工作区隔离的运行时重开后能重新折出同一份投影；
+  - 团队卡三个按钮都在：聘成员 / 批量追加 / 解散；「新建团队 ▾」在头部；
+  - 门禁：703 pass、`build-client --check` up to date、`check-project` 12 pass、工作树干净（`323de70`）。
+- 未做：`/myteam_global_copy` 生成的复制指令仍未实际执行（reviewer 还没进项目 roles/），
+  所以「追加向导里 `zoneSubset` 依赖项目角色」这一格只验到指令正确，没验到聘任成功。
