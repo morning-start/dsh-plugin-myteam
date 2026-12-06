@@ -42,7 +42,7 @@ export async function apply(ctx, config) {
   if (config?.clientOnly === true) return
 
   const [
-    { createProjectRuntimes, projectDirOf },
+    { createProjectRuntimes },
     { createMemberCommands },
     { createCaptainTools, createMemberTools },
     { createTaskCommands },
@@ -70,8 +70,7 @@ export async function apply(ctx, config) {
     { createDefinitionSaveCommand },
     { createGlobalCopyCommand, createGlobalArchiveCommand },
     { createAgentLogCommand, createMemberLogCommand },
-    { openFileMemoryStore },
-    { openFileEffectReceipts },
+    { createProjectStores },
   ] = await Promise.all([
     import('./src/adapters/project-runtimes.js'),
     import('./src/app/member-commands.js'),
@@ -101,8 +100,7 @@ export async function apply(ctx, config) {
     import('./src/app/global-definition-save-command.js'),
     import('./src/app/global-copy-command.js'),
     import('./src/app/member-log-command.js'),
-    import('./src/adapters/memory-store.js'),
-    import('./src/adapters/effect-receipts.js'),
+    import('./src/adapters/project-stores.js'),
   ])
 
   const ids = createIds()
@@ -242,87 +240,10 @@ export async function apply(ctx, config) {
 
 const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? String(warning), warning)
 
-  // 两个非事件存储域（Q6/Q7 定了表结构）：记忆与回执。
-  // 现在只**打开**——真机验证宿主接受这两个 spec；写入口等对应的工具接进来。
   // 记忆库与副作用回执都是**项目级**内容：跟着工作区落在 `<root>/.myteam/{memory,effects}`，
   // 不再用全进程共享的 storageDomain（那样两个工作区的记忆/回执会串）。
-  const memoryByRoot = new Map()
-  const openMemoryFor = (root) => {
-    if (typeof root !== 'string' || root === '') return null
-    if (!memoryByRoot.has(root)) memoryByRoot.set(root, null)
-    let store = memoryByRoot.get(root)
-    if (store === undefined || store === null) {
-      void openFileMemoryStore(join(projectDirOf(root), 'memory'), { onWarn: warn }).then((opened) => {
-        if (opened.ok) memoryByRoot.set(root, opened.value)
-        else warn({ code: opened.error.code, message: opened.error.message })
-      })
-    }
-    return memoryByRoot.get(root)
-  }
-  const openMemoryNow = async (root) => {
-    if (typeof root !== 'string' || root === '') return null
-    const existing = memoryByRoot.get(root)
-    if (existing) return existing
-    const opened = await openFileMemoryStore(join(projectDirOf(root), 'memory'), { onWarn: warn })
-    if (!opened.ok) {
-      warn({ code: opened.error.code, message: opened.error.message })
-      return null
-    }
-    memoryByRoot.set(root, opened.value)
-    return opened.value
-  }
-  const effectByRoot = new Map()
-  const openEffectsNow = async (root) => {
-    if (typeof root !== 'string' || root === '') return null
-    const existing = effectByRoot.get(root)
-    if (existing) return existing
-    const opened = await openFileEffectReceipts(join(projectDirOf(root), 'effects'))
-    if (!opened.ok) {
-      warn({ code: opened.error.code, message: opened.error.message })
-      return null
-    }
-    effectByRoot.set(root, opened.value)
-    return opened.value
-  }
-  /**
-   * 工具拿到的 `memory` / `effects` 是**按当前工作区**取的那一份：
-   * 工具执行时 `withSessionProject` 已经 `ensure(root)` 并把 root 放进 ALS，
-   * 这里现取现开（第一次打开会缓存），所以两个工作区的记忆与回执互不可见。
-   */
-  // 代理要**逐个转发真实的存储 API 名**（openBank / writeEntry / archiveBank / listBanks / listEntries），
-  // 名字写错不会报错，只会在调用那一刻变成 "xxx is not a function"（真机踩过）。
-  const forward = (getStore) => {
-    const methods = new Set()
-    const handler = {
-      get(_target, prop) {
-        if (typeof prop !== 'string') return undefined
-        methods.add(prop)
-        const store = getStore()
-        if (!store) throw new Error(`this project's store is not open yet (${prop})`)
-        const value = store[prop]
-        return typeof value === 'function' ? value.bind(store) : value
-      },
-      has(_target, prop) {
-        return typeof prop === 'string'
-      },
-    }
-    return new Proxy({}, handler)
-  }
-  const lazyMemory = forward(() => memoryStoreForCurrentRoot())
-  const lazyEffects = forward(() => effectsForCurrentRoot())
-  const currentRootForMemory = () => rt.currentRoot
-  const memoryStoreForCurrentRoot = () => memoryByRoot.get(currentRootForMemory()) ?? null
-  const effectsForCurrentRoot = () => effectByRoot.get(currentRootForMemory()) ?? null
-  const currentMemory = () => {
-    const store = memoryStoreForCurrentRoot()
-    if (!store) throw new Error('the memory store of this project is not open yet')
-    return store
-  }
-  const currentEffects = () => {
-    const store = effectsForCurrentRoot()
-    if (!store) throw new Error('the effect receipts of this project are not open yet')
-    return store
-  }
+  // 细节（按根缓存、懒打开、代理转发）在 `src/adapters/project-stores.js`。
+  const stores = createProjectStores({ currentRoot: () => rt.currentRoot, onWarn: warn })
 
   // 成员的父会话（队长）活着时，成员由 subagent 管理器创建——那才是**可投递**的。
   // 创建是同步发布的，`agent/created` 在 `startActivation` 返回之前就派发，
@@ -432,8 +353,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
       return fn()
     }
     // 打开项目时把记忆库与回执也准备好，工具里就不用再等异步打开
-    await openMemoryNow(root)
-    await openEffectsNow(root)
+    await stores.prepare(root)
     return rt.withRoot(root, fn)
   }
   const wrapTool = (tool) => {
@@ -505,7 +425,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     runtime: rt,
     member,
     knowledge,
-    memory: lazyMemory,
+    memory: stores.memory,
     ids,
     teams,
     agents,
@@ -514,7 +434,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   })) {
     ctx.effect(() => ctx.tools.register(wrapTool(tool)), `myteam/${tool.name}`)
   }
-  for (const tool of createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf, agents, ids, globalRoles: () => rt.rolesFor(globalRoot), memory: lazyMemory, effects: lazyEffects })) {
+  for (const tool of createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf, agents, ids, globalRoles: () => rt.rolesFor(globalRoot), memory: stores.memory, effects: stores.effects })) {
     ctx.effect(() => ctx.tools.register(wrapTool(tool)), `myteam/${tool.name}`)
   }
 
@@ -538,8 +458,8 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
           const { preset, isMyTeamSession, sessionId: _sessionId, ...inputs } = collected
           return handlePanelRequest(rt.projection, invocation.rawInput, {
             now: clock.now(),
-            memory: memoryStoreForCurrentRoot(),
-            effects: effectsForCurrentRoot(),
+            memory: stores.memoryForCurrent(),
+            effects: stores.effectsForCurrent(),
             session: { preset, isMyTeam: isMyTeamSession },
             ...inputs,
           })

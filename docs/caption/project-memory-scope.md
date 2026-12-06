@@ -148,3 +148,20 @@ profile 级域（全进程一份），与已经按工作区隔离的事件日志
   （它自己贴回来的第一条就是 `{" v:1}`，引号/空格已错位），不是实现问题。**不要**为了这个去改 `payloadHashOf`。
 - 附带确认：`effect-probe` 那条已收口为 `completed`，再用同 key 请求仍报冲突——因为 payload 哈希对不上，符合规则。
 - Outcome: done（Q7 真机全证；无代码改动）
+
+## 10. 守卫：`index.js` 的解构与 import 必须一一对应
+
+- Saw：§9 那次崩溃（`createProjectStores is not a function`）的根因是 29 个解构对 30 个 import。
+  `node --check` 只会说"语法没问题"，`npm test` 不加载 `index.js`，所以没有任何一道门能拦住它。
+- Did：新增 `test/integration/index-wiring.test.js`：读 `index.js`，用正则数出
+  `const [ … ]` 里的解构行数与 `Promise.all([ … ])` 里的 `import(...)` 行数，要求相等，
+  不等时把整张"第 N 项 ← 模块"的对照打出来（错位一眼可见）。
+- Evidence：
+  - 现状：`28 + 1`（`createProjectStores`）对 29 个 import → 绿；
+  - **验红**：临时删掉 `{ createProjectStores },` 一行 → 立刻红，报
+    `destructured 28 names but imported 29 modules` 并列出缺的那一项；恢复后重新绿。
+  - `npm test` 713 pass / `check-project` 12 pass / `build-client --check` up to date。
+- 明确没做的：**没有**再校验"名字与文件名对应"。试过一版，`createClock` 来自 `ids.js`、`handlePanelRequest`
+  来自 `panel.js`、`updateBlueprint` 来自 `blueprint.js`——命名本来就不统一，那半条会天天误报，删掉了。
+  数量对不上就是这次真实事故的形态，只守它。
+- Outcome: done
