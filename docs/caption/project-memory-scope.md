@@ -90,3 +90,21 @@ profile 级域（全进程一份），与已经按工作区隔离的事件日志
 - 下一步（留给下一轮或用户试用）：在 dev 沙盒的 `default-workspace`（那里有 `team-1-c66354a5` 且队长会话在）
   里开一个 bank，确认 `<root>/.myteam/memory/banks/` 出现文件；那条路径本轮没跑，因为要切工作区。
 - Outcome: unverified（真机落盘待验，测试层已证）
+
+## 6. 真机验通：记忆库落到工作区 `.myteam/memory/`（并修掉一个真 bug）
+
+- Saw：第一次真机尝试 `myteam_memory_open` 返回 `myteam_memory_open 失败：INTERNAL — deps.memory.openBank is not a function`。
+- 根因：上一轮我把 `lazyMemory` / `lazyEffects` 写成**手写的方法清单**（`open` / `write` / `archive` / `list` …），
+  而真实存储的 API 是 `openBank` / `writeEntry` / `archiveBank` / `listBanks` / `listEntries`。
+  名字对不上不会在装配时报错，只在调用那一刻变成 "not a function"——**这正是"替身能过、真机才炸"的那类 bug**。
+- Did：改成 `forward(getStore)` 的 **Proxy**：任何属性访问都在调用时转发给"当前工作区的存储"，
+  名字以真实 API 为准（不再维护一份手抄清单）；存储未打开时抛明确错误。
+- Evidence（真机，dev 沙盒，工作区 `C:\Users\Hanes\Documents\deepseek-harness\default-workspace`）：
+  - 新建 MyTeam 会话（预设 MyTeam 团队），队长建队 `team-1-8e404f19`；
+  - `myteam_memory_open bankId=mem-scope-probe scope=team writers=["captain"]` → **`记忆库已开：mem-scope-probe`**；
+  - 磁盘：`default-workspace/.myteam/memory/banks/mem-scope-probe.json`，内容 `{id, scope:"team", teamId:"team-1-8e404f19", writers:["captain"], createdAt}`；
+  - 面板「记忆」页：`1 个 bank / 团队 1 · 成员 0`，卡片 `团队 · team-1-8e404f19 / 可写：captain`；
+  - 另一个工作区 `E:\Workplace\providers-aaaa\ncm-helper\.myteam\` **只有 `.layout.json` 与 `project.json`**，
+    没有 `memory/` —— 两个工作区的记忆互不可见（这一条是本轮要证的）。
+- 门禁：`npm test` 710 pass、`build-client --check` up to date、`check-project` 12 pass。
+- Outcome: done（§5 的 unverified 已收口）

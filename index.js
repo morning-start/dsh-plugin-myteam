@@ -289,22 +289,27 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
    * 工具执行时 `withSessionProject` 已经 `ensure(root)` 并把 root 放进 ALS，
    * 这里现取现开（第一次打开会缓存），所以两个工作区的记忆与回执互不可见。
    */
-  const lazyMemory = {
-    open: (...args) => currentMemory().open(...args),
-    write: (...args) => currentMemory().write(...args),
-    archive: (...args) => currentMemory().archive(...args),
-    read: (...args) => currentMemory().read(...args),
-    list: (...args) => currentMemory().list(...args),
-    readEntry: (...args) => currentMemory().readEntry(...args),
-    writeEntry: (...args) => currentMemory().writeEntry(...args),
-    recent: (...args) => currentMemory().recent(...args),
+  // 代理要**逐个转发真实的存储 API 名**（openBank / writeEntry / archiveBank / listBanks / listEntries），
+  // 名字写错不会报错，只会在调用那一刻变成 "xxx is not a function"（真机踩过）。
+  const forward = (getStore) => {
+    const methods = new Set()
+    const handler = {
+      get(_target, prop) {
+        if (typeof prop !== 'string') return undefined
+        methods.add(prop)
+        const store = getStore()
+        if (!store) throw new Error(`this project's store is not open yet (${prop})`)
+        const value = store[prop]
+        return typeof value === 'function' ? value.bind(store) : value
+      },
+      has(_target, prop) {
+        return typeof prop === 'string'
+      },
+    }
+    return new Proxy({}, handler)
   }
-  const lazyEffects = {
-    get: (...args) => currentEffects().get(...args),
-    request: (...args) => currentEffects().request(...args),
-    transition: (...args) => currentEffects().transition(...args),
-    list: (...args) => currentEffects().list(...args),
-  }
+  const lazyMemory = forward(() => memoryStoreForCurrentRoot())
+  const lazyEffects = forward(() => effectsForCurrentRoot())
   const currentRootForMemory = () => rt.currentRoot
   const memoryStoreForCurrentRoot = () => memoryByRoot.get(currentRootForMemory()) ?? null
   const effectsForCurrentRoot = () => effectByRoot.get(currentRootForMemory()) ?? null
