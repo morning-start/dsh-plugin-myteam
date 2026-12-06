@@ -160,3 +160,18 @@
   - 门禁：703 pass、`build-client --check` up to date、`check-project` 12 pass、工作树干净（`323de70`）。
 - 未做：`/myteam_global_copy` 生成的复制指令仍未实际执行（reviewer 还没进项目 roles/），
   所以「追加向导里 `zoneSubset` 依赖项目角色」这一格只验到指令正确，没验到聘任成功。
+
+## 8. 最后一格：追加真机验通（成员聘任成功）
+
+- 做法：让队长在会话里执行追加指令（`myteam_appoint teamId=team-1-c66354a5 roleId=reviewer instanceName=追加审查者`）。
+- 结果（队长原文）：`成员已聘任：member-2-16505837（会话 session-1-1a8a7c4e）`。
+- 面板（团队页）复核：`1 个团队 / 1 名成员 / rev 2`，团队「追加验证队」显示 `1 名在册 · 1 名可接活`，
+  成员卡「追加审查者 / d1 / 在册 / 只读（写集为空）」，角色人设为审查者那条。
+- 结论：**批量追加链路真机通了**——面板生成指令 → 队长执行 → 成员出现在团队里、写集正确（只读角色不写 zoneSubset）。
+- 附带发现 1：`/myteam_global_copy` 这条**人类命令**要人在输入框里敲，模型没有命令通道；
+  所以"先复制再聘任"的自动化在工具侧做不全。但实测 `myteam_appoint` 对 **仅全局** 的角色可以直接聘任
+  （内置 `reviewer` 就是没复制到项目也聘上了），说明复制到项目不是聘任的前置条件。
+- 附带发现 2：这次会话的沙盒 `pwsh` 报
+  `windows-acl workspace grant failed (Win32 5): grantWrite(E:\Workplace\providers-aaaa\ncm-helper)`，
+  成员会话里跑不了命令（与本次改动无关，是沙盒工作区目录的 ACL 问题）。
+- Outcome: done —— P1–P3 的"生成 + 执行"两段都有真机证据。
