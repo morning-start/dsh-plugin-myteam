@@ -138,7 +138,10 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 
 运行时按根懒加载（`src/adapters/project-runtimes.js`）：工具 / 命令执行前用 `withRoot(root)` 绑到当前工作区，
 `runtime.projection` / `runtime.store` / 守卫都是那一份。**不要再回到"进程一个 EventStore"**——那会让两个工作区串数据。
-Memory / Effect 回执目前仍在 profile 的 storageDomain，属于待迁项（见 `docs/caption/project-scope-per-workspace.md`）。
+Memory / Effect 回执**也按工作区隔离**了：`<root>/.myteam/memory/{banks,entries}` 与 `<root>/.myteam/effects`，
+用 `file-table.js` 落盘；`index.js` 在 `withSessionProject` 打开项目时一并打开，工具拿到的是"当前工作区的
+那一份"代理（见 `docs/caption/project-memory-scope.md`）。**不要再回到 `ctx.storageDomain` 开记忆 / 回执域**——
+那是全进程一份，两个工作区会串。
 
 **工具执行要绑在 `execute` 上，不是 `run`**：`createCaptainTools` / `createMemberTools` 暴露的是
 `execute(args, exec)`，宿主调的就是它。`wrapTool` 必须同时包 `execute`（用 `exec.agent.id` 取根）与 `run`

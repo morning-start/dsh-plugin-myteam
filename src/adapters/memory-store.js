@@ -16,6 +16,8 @@
 import { fail, ok } from '../kernel/result.js'
 import { canWrite } from '../domain/memory.js'
 import { PERMISSIVE_SCHEMA } from './event-store.js'
+import { createFileTable } from './file-table.js'
+import { join } from 'node:path'
 
 export const MEMORY_DOMAIN = 'myteam_memory'
 export const MEMORY_BANKS = 'banks'
@@ -166,6 +168,24 @@ export function createMemoryStore(deps) {
   }
 
   return { readBank, openBank, setWriters, writeEntry, listEntries, listBanks, archiveBank }
+}
+
+/**
+ * 打开**项目目录**里的记忆库（一个工作区一份）：`<root>/.myteam/memory/{banks,entries}/`。
+ *
+ * 与 `openMemoryStore` 的区别只在落点——宿主 profile 的 storageDomain 是全进程共享的，
+ * 而记忆是项目级内容，必须跟着工作区走。
+ * @param {string} dir 记忆目录（`<root>/.myteam/memory`）
+ * @param {{ onWarn?: (warning: { code: string, message: string }) => void }} [options]
+ */
+export async function openFileMemoryStore(dir, options = {}) {
+  return ok(
+    createMemoryStore({
+      banks: createFileTable(join(dir, MEMORY_BANKS)),
+      entries: createFileTable(join(dir, MEMORY_ENTRIES)),
+      onWarn: options.onWarn,
+    }),
+  )
 }
 
 /**

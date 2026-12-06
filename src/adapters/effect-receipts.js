@@ -19,6 +19,7 @@
 import { fail, ok } from '../kernel/result.js'
 import { canTransition, decideRequest } from '../domain/effect.js'
 import { PERMISSIVE_SCHEMA } from './event-store.js'
+import { createFileTable } from './file-table.js'
 
 export const EFFECT_DOMAIN = 'myteam_effects'
 export const EFFECTS_TABLE = 'receipts'
@@ -124,6 +125,15 @@ export function createEffectReceipts(deps) {
   }
 
   return { get, request, transition, list }
+}
+
+/**
+ * 打开**项目目录**里的副作用回执（一个工作区一份）：`<root>/.myteam/effects/`。
+ * 回执同样是项目级内容，不能放在全进程共享的 profile 域里。
+ * @param {string} dir 回执目录（`<root>/.myteam/effects`）
+ */
+export async function openFileEffectReceipts(dir) {
+  return ok(createEffectReceipts({ table: createFileTable(dir) }))
 }
 
 /**

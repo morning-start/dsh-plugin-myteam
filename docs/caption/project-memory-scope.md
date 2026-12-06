@@ -1,0 +1,92 @@
+# Caption: 记忆与副作用回执按工作区隔离
+
+- Task: 把上一轮明确留下的遗留项收掉——MemoryBank / MemoryEntry 与 Effect 回执从"profile 里一份"
+  改成"每个工作区一份"，落在 `<root>/.myteam/{memory,effects}`。
+- Criteria: 两个工作区的记忆库与回执互不可见（各自 `listBanks()` 只看到自己的）；同一个 requestKey
+  在两个工作区互不冲突、在同一个工作区内仍保持"同 hash 重复 / 不同 hash 冲突"的既有语义；
+  `AGENTS.md` 的遗留说明同步；三门禁 exit 0。
+- Gate: `npm test` && `node scripts/build-client.mjs --check` && `node <dsh-plugin-creator>/scripts/check-project.mjs <绝对路径>`
+- Flow: 改代码（changing code）
+- Approved: 2026-12-06，用户「继续」；该项在上一份台账 §6「收口」里已列为第一优先遗留
+
+## 起点
+
+`index.js` 在 `apply` 时 `openMemoryStore(ctx.storageDomain)` / `openEffectReceipts(ctx.storageDomain)` 各开一个
+profile 级域（全进程一份），与已经按工作区隔离的事件日志不一致：两个工作区看到同一批记忆库与回执。
+
+## Plan
+
+- [x] 1. `memory-store.js` / `effect-receipts.js` 各加一个"按目录打开"的入口（复用 `file-table.js`）— 见 §1
+- [x] 2. `index.js` 按根懒加载这两份存储，并在 `withSessionProject` 里随项目一起打开 — 见 §2
+- [x] 3. 工具与面板拿到的是"当前工作区"那一份（不再闭包固定一份）— 见 §2
+- [x] 4. 新增跨工作区隔离测试（记忆库 / 回执各一条）— 见 §3
+- [x] 5. 三门禁 + 文档收口（AGENTS 遗留项）— 见 §4
+
+## Dispatch
+
+| item | owner | paths | 结果 |
+|---|---|---|---|
+| — | — | — | 单文件改动为主，不拆 |
+## 1. 按目录打开的两个入口
+
+- Saw: `openMemoryStore(storageDomain)` / `openEffectReceipts(storageDomain)` 只认宿主的 `storageDomain`，
+  没有"给我一个目录"的入口；而 `file-table.js` 已经能当 KV 表用。
+- Did:
+  - `memory-store.js` 加 `openFileMemoryStore(dir)`：`banks` / `entries` 两张表落在 `<dir>/banks`、`<dir>/entries`；
+  - `effect-receipts.js` 加 `openFileEffectReceipts(dir)`：回执表落在 `<dir>`；
+  - 两个都返回 `ok(...)`，保持与原有 `open*` 相同的形状，调用方不用改判断。
+- Evidence: `node --check` 两文件通过；原有 `test/integration/memory-store.test.js` / `effect-receipts.test.js` 全绿。
+- Outcome: done
+
+## 2. index.js 按根懒加载
+
+- Did:
+  - `apply` 里不再 `openMemoryStore(ctx.storageDomain)`；改成 `memoryByRoot` / `effectByRoot` 两张按根的表，
+    `openMemoryNow(root)` / `openEffectsNow(root)` 首次用到时打开并缓存；
+  - `withSessionProject(root, fn)` 在 `rt.ensure(root)` 之后顺带打开该项目的记忆与回执——工具执行时它们已经就绪；
+  - 工具拿到的是 `lazyMemory` / `lazyEffects` 代理：每次调用转发给 `rt.currentRoot` 对应的那一份，
+    所以同一个工具实例在两个工作区里读写的是各自的项目；
+  - 面板快照改用 `memoryStoreForCurrentRoot()` / `effectsForCurrentRoot()`。
+- 关键实现点：`rt.currentRoot` 是 `project-runtimes` 暴露的"当前 ALS 绑定的根"，代理没有绕开它。
+- Evidence: `node --check index.js` 通过；`npm test` 710 pass（新增 2 条，见 §3）。
+- Outcome: done
+
+## 3. 跨工作区隔离测试
+
+- Did: 新增 `test/integration/project-memory-scope.test.js` 两条：
+  1. 两个工作区各开一个记忆库：`listBanks()` 各自只看到自己的 bank，磁盘上 `banks/` 目录各自独立；
+  2. 两个工作区各开回执表：同一个 `requestKey` 在 B 是全新的（不同 payload hash 也不冲突）；
+     在 A 内同 key 同 hash 仍是重复、同 key 不同 hash 仍是 `EFFECT_CONFLICT`。
+- Evidence: `node --test test/integration/project-memory-scope.test.js` → 2 pass / 0 fail。
+- 过程中的两次修正（都是测试写错、不是实现错）：`store.open` 应为 `openBank`；`request` 必须带 `payloadHash`
+  （否则 `INVALID_PAYLOAD`，这是既有契约）。
+- Outcome: done
+
+## 4. 门禁与文档
+
+- Evidence（实跑）：
+  ```text
+  npm test                              → tests 710 / pass 710 / fail 0   (exit 0)
+  node scripts/build-client.mjs --check → client.js is up to date         (exit 0)
+  check-project                         → 12 pass, 0 warn, 0 fail        (exit 0)
+  ```
+- Did: `AGENTS.md` 的遗留说明从"Memory / Effect 回执仍在 profile"改成"已按工作区隔离，落在
+  `<root>/.myteam/{memory,effects}`"。
+- 未验：真机未重启沙盒验证（本轮只跑了测试层），`.myteam/memory` 与 `.myteam/effects` 在真机上是否如预期落盘
+  需要在下一轮或用户试用时确认。
+- Outcome: done（真机待验）
+
+## 5. 真机验证：改到一半，记下卡点
+
+- Saw（真机，重启 dev 沙盒后）：
+  - 面板「记忆」页正常渲染：`0 个 bank / 0 条`，没有 error 段——说明按根懒加载没有把 memory 打挂；
+  - 磁盘上 `<workspace>/.myteam/` 目前只有 `.layout.json` 与 `project.json`，**没有 `memory/` 或 `effects/`**；
+    `withSessionProject` 只在"工具 / 命令真的执行"时才打开项目，面板读快照走的是命令路径，所以项目目录还没被建出来。
+  - 试着让队长开一个记忆库（`myteam_memory_open bankId=mem-scope-probe teamId=team-1-c66354a5`）→
+    `NO_BINDING — this session is not a MyTeam principal`：当前会话不是队长（项目里 0 个团队时它是"未绑定"的）。
+- Decided: 真机这一层的"记忆/回执真的落到 `.myteam/`"**还没证到**——需要一个已绑定队长的会话，
+  而当前沙盒工作区（`providers-aaaa/ncm-helper`）没有团队。属于**未验**，不是失败。
+- 测试层已经证到的部分（§3）：两个根各开一份记忆库与回执表，各自看不见对方；同一 requestKey 在另一工作区不冲突。
+- 下一步（留给下一轮或用户试用）：在 dev 沙盒的 `default-workspace`（那里有 `team-1-c66354a5` 且队长会话在）
+  里开一个 bank，确认 `<root>/.myteam/memory/banks/` 出现文件；那条路径本轮没跑，因为要切工作区。
+- Outcome: unverified（真机落盘待验，测试层已证）
