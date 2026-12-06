@@ -120,3 +120,17 @@
   - 旧 `storages/myteam_events` 的历史不迁移，新布局下不可见；
   - `/myteam_global_copy` 是**人类命令**，模型侧没有命令通道，自动化只能"生成指令给人贴"；
   - 沙盒工作区 `providers-aaaa/ncm-helper` 的 ACL 报 `windows-acl workspace grant failed (Win32 5)`，成员会话里跑不了 shell（与本次改动无关）。
+
+## 7. 收口复核（goal round 1）
+
+- Saw: 计划 6 项全勾，工作树干净（`6c59a35`），无未提交改动。
+- Did: 重新跑三门禁，并取退出码（不是只看输出文字）。
+- Evidence:
+  ```text
+  npm test                              → tests 708 / pass 708 / fail 0   (exit 0)
+  node scripts/build-client.mjs --check → client.js is up to date         (exit 0)
+  check-project                         → 12 pass, 0 warn, 0 fail        (exit 0)
+  ```
+- Criteria 对照：规格 3 条 ADDED + 1 条 MODIFIED 的场景都在 §1 盘点表里有对应证据；三门禁 exit 0；
+  台账每条计划项都有条目（§1–§6）。
+- Outcome: done（目标达成，无遗留计划项；遗留事项已在 §6「收口」里列明）
