@@ -130,4 +130,21 @@ profile 级域（全进程一份），与已经按工作区隔离的事件日志
 - 零散验证：删除全局库里多出来的 `global/.myteam/roles/`（重复副本）后，`global/` 只剩 `blueprints` / `roles` / `workflows`，
   面板全局库仍正常（§6 的快照里 `r:engineer` / `r:product` / `r:reviewer` 都在）。
 - 旧 `storages/myteam_events`（58 条）：按用户决定 **A. 不迁移**，目录保留不再读。
-- Outcome: done（effect 落盘与收口已证；重复/冲突语义真机待查）
+- Outcome: done（effect 落盘与收口已证；重复/冲突语义见 §8，已查清）
+
+## 8. 查清 §7 的「同 payload 也报冲突」
+
+- Saw：§7 里第 3、4 步都返回 `EFFECT_CONFLICT`，看起来像"同 key 同 payload 也被判成冲突"。
+- Did（三步排查）：
+  1. 读规则层：`payloadHashOf` 用 `JSON.stringify(value, Object.keys(value).sort())`；
+     `decideRequest` 是 `existing.payloadHash === incoming.payloadHash → duplicate`，否则 conflict。逻辑没问题。
+  2. 本地直接算：`{v:1}` / `{v:1}` / `{ v: 1 }` 得同一个 hash（`sha256:afbf9d0f…`），`{"v":"1"}` 得另一个。
+     说明**只要模型真传 `{v:1}` 就必然判重复**。
+  3. 真机复测：新起一个 key `effect-dup-a`，连发三次——
+     - 第 1 次 `{"v":1}` → `已登记副作用：effect-dup-a`（new）
+     - 第 2 次 `{"v":1}` → `重复请求：effect-dup-a 已经登记过同一份 payload，返回第一次回执，不重放`（**duplicate，正确**）
+     - 第 3 次 `{"v":2}` → `EFFECT_CONFLICT`（**正确**）
+- 结论：Q7 的三条语义在真机上都对。§7 那次"同 payload 也冲突"是**模型把 payload 改写过**
+  （它自己贴回来的第一条就是 `{" v:1}`，引号/空格已错位），不是实现问题。**不要**为了这个去改 `payloadHashOf`。
+- 附带确认：`effect-probe` 那条已收口为 `completed`，再用同 key 请求仍报冲突——因为 payload 哈希对不上，符合规则。
+- Outcome: done（Q7 真机全证；无代码改动）
