@@ -108,3 +108,26 @@ profile 级域（全进程一份），与已经按工作区隔离的事件日志
     没有 `memory/` —— 两个工作区的记忆互不可见（这一条是本轮要证的）。
 - 门禁：`npm test` 710 pass、`build-client --check` up to date、`check-project` 12 pass。
 - Outcome: done（§5 的 unverified 已收口）
+
+## 7. Effect 回执真机验通（含重复 / 冲突语义）
+
+- 前提：`lazyEffects` 与 `lazyMemory` 同一条 Proxy 转发（§6 的修复），但此前没跑过 effect 工具。
+- Did（真机，`default-workspace`，队长会话）：
+  1. `myteam_effect_request requestKey=effect-probe payload={"v":1}`；
+  2. `myteam_effect_settle … accepted` → `completed result={"ok":true}`；
+  3. 同 key 同 payload 再 request；4. 同 key 不同 payload 再 request。
+- Evidence：
+  - 请求：`已登记副作用：effect-probe（做外呼，完成后用 myteam_effect_settle 收口）`；
+  - 收口：`副作用已收口：effect-probe → accepted` / `→ completed`；
+  - 磁盘：`<workspace>/.myteam/effects/effect-probe.json`，`status:"completed"`、`result:{"ok":true}`、
+    `payloadHash:"sha256:41b28152…"`、`updatedAt` 晚于 `createdAt`；
+  - 面板「设置 → 副作用回执」：`effect-probe · completed`；
+  - 另**一个工作区** `ncm-helper/.myteam/` 只有 `.layout.json` 与 `project.json`，没有 `effects/`——隔离成立。
+- 一个与本次改动无关但要说清的偏差：第 3、4 步都返回 `EFFECT_CONFLICT`（"already used with a different payload"），
+  而契约里"同 key 同 payload = 重复、返第一份回执不重放"。可能原因：模型两次传的 payload 序列化不同
+  （第一次贴进对话时出现了 `{" v:1}` 的引号错位），也可能 `payloadHashOf` 对同值算出了不同 hash——**本轮没有区分出来**。
+  纯规则层已有单测钉住"同 hash 重复"，所以这里记成**真机语义待查**，不当作已证。
+- 零散验证：删除全局库里多出来的 `global/.myteam/roles/`（重复副本）后，`global/` 只剩 `blueprints` / `roles` / `workflows`，
+  面板全局库仍正常（§6 的快照里 `r:engineer` / `r:product` / `r:reviewer` 都在）。
+- 旧 `storages/myteam_events`（58 条）：按用户决定 **A. 不迁移**，目录保留不再读。
+- Outcome: done（effect 落盘与收口已证；重复/冲突语义真机待查）
