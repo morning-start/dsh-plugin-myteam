@@ -19,7 +19,7 @@ npm test            713 pass / 0 fail（末尾 build-client --check: up to date�
 
 | 规则 | 首跑 | 现在 | 做了什么 |
 |---|---|---|---|
-| `privacy:home-paths` | **fail ×13** | pass | 三份台账里的 `C:\Users\<账号>` 换成 `<home>`；`home/storages` 这类 **DSH_HOME 子目录**被规则当成用户家目录，文档里的 `/home/...` 统一改成 Windows 反斜杠 |
+| `privacy:home-paths` | **fail ×13** | pass | 三份台账里的 `C:\Users\<账号>` 换成 `<home>`；`home/storages` 这类 **DSH_HOME 子目录**被规则当成用户家目录（规则匹配的是「斜杠 + home + 斜杠 + 段名」），文档里那种写法统一改成 Windows 反斜杠 |
 | `privacy:machine-paths` | warn ×11 | pass | `E:\Workplace\...` 换成 `<repo>` / `<workspace>` / `<other-checkout>` |
 | `session:message-identity` | warn ×1 | pass | `test/integration/member-log-command.test.js` 的 fixture 压成一行并补 `id` |
 | `patch-scope` | warn | warn（保留） | `myteam-client` 是**profile 级**的客户端入口行；preset 里的插件行不会把客户端带上去（实测过，面板整个消失）。这条 warn 描述的是设计取舍，见 AGENTS §8 |
