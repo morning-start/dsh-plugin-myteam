@@ -41,6 +41,8 @@
         ".github/workflows/release.yml",
         "design/",
         "tmp/",
+        ".dsh-plugin/",
+        ".dsh-sandbox.json",
         "test/"
       ]
     },

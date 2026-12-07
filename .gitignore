@@ -2,6 +2,8 @@
 node_modules/
 
 # Local scratch
+.dsh-plugin/
+.dsh-sandbox.json
 tmp/
 .debug/
 *.log
