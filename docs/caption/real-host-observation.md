@@ -72,7 +72,7 @@
   `192.168.0.104:3425` 的 TCP 是 **False**；`/v1/models` 直接「无法连接到远程服务器」。
   上一次的 `Connection error (TRANSPORT)` 就是这条死掉的局域网地址，不是插件、也不是重试次数不够。
 - Decided: 根因在沙盒的模型配置，不在仓库。把沙盒指回**本机**网关 `http://127.0.0.1:3425/v1`
-  （desktop profile 用的同一个）。只改 `tmp/sandboxes/dev/home/profiles/sb-dev/cordis.patch.yml` 一行，
+  （desktop profile 用的同一个）。只改 `tmp\sandboxes\dev\home\profiles\sb-dev\cordis.patch.yml` 一行，
   不碰仓库代码。
 - Did: 改 `baseURL` → 结束旧进程 → 用同一个 `DSH_HOME` 重启 3101 → Edge headless + CDP 打开会话。
 - Evidence: 本机网关 `POST /v1/chat/completions`（故意用假 key）返回 200 —— 它是本机路由，不校验 key；

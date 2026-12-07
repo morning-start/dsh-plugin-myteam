@@ -84,7 +84,7 @@ export async function createRuntime(deps) {
      *
      * 根由**调用方按会话**给出（`workingDirectory.get(session)`）。第一版在 `apply` 时用
      * `workingDirectory.defaultDirectory` 绑死了一个根，而那在真机里是
-     * `C:\Users\Hanes\.dsh\profiles\desktop`——部署级兜底，不是任何人的工作区。
+     * `<home>\.dsh\profiles\desktop`——部署级兜底，不是任何人的工作区。
      *
      * @param {string} root
      * @returns {Promise<{ ok: true, value: { zones: Record<string, readonly string[]> } } | { ok: false, error: object }>}

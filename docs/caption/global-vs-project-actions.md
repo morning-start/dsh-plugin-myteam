@@ -72,7 +72,7 @@
   - 生成复用 `buildBlueprintInstructions`（把选配结果合成一个临时 roster），所以写集撞车 / 角色缺失的校验与蓝图一致。
 - Evidence：
   - 单测（+1）：勾选 engineer、reviewer，reviewer 数量改 2 → 输出含两条 copy、create、3 条 appoint；全量 701 pass。
-  - 真机（工作区 `E:\Workplace\providers-aaaa\ncm-helper`，项目 0 角色）：
+  - 真机（工作区 `<workspace>`，项目 0 角色）：
     选 engineer + reviewer（均「仅全局」）→ 生成输出：
     两条 `/myteam_global_copy`、`myteam_create_team`、engineer/app+tests、reviewer；`window.__errs` 为空。
 - 没做的：P3「追加到已有团队」；向导仍是生成指令；批量复制指令由人执行，面板不替人跑（与「actor 是 captain/human」口径一致）。
@@ -172,6 +172,6 @@
   所以"先复制再聘任"的自动化在工具侧做不全。但实测 `myteam_appoint` 对 **仅全局** 的角色可以直接聘任
   （内置 `reviewer` 就是没复制到项目也聘上了），说明复制到项目不是聘任的前置条件。
 - 附带发现 2：这次会话的沙盒 `pwsh` 报
-  `windows-acl workspace grant failed (Win32 5): grantWrite(E:\Workplace\providers-aaaa\ncm-helper)`，
+  `windows-acl workspace grant failed (Win32 5): grantWrite(<workspace>)`，
   成员会话里跑不了命令（与本次改动无关，是沙盒工作区目录的 ACL 问题）。
 - Outcome: done —— P1–P3 的"生成 + 执行"两段都有真机证据。

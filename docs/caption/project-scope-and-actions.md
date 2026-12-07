@@ -95,7 +95,7 @@
 - Evidence:
   - `npm test` → `tests 708 / pass 708 / fail 0`（比开工前多 5 条：file-table 3 条、项目迁移 2 条）；
   - `node scripts/build-client.mjs --check` → `client.js is up to date`；
-  - `node check-project.mjs E:\Workplace\AI\dsh-myteam` → `12 pass, 0 warn, 0 fail`。
+  - `node check-project.mjs <repo>` → `12 pass, 0 warn, 0 fail`。
 - Outcome: done
 
 ## 6. 文档收口

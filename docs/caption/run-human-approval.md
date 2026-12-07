@@ -909,7 +909,7 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
   **没验到**：沙盒里现有会话的 `agentPreset` 全是 `standard`（面板里的演示数据其实来自这些会话），
   没有 myteam 预设的会话可点，所以"正例（myteam 能看）"与"自动初始化真的落了文件"这两条**未在真机确认**。
 - 真机确认的两条：
-  1. 左侧栏「MyTeam」→ 全局面板（角色 1 / 蓝图 0 / 工作流 1，路径是 `…/home/myteam/global`）；
+  1. 左侧栏「MyTeam」→ 全局面板（角色 1 / 蓝图 0 / 工作流 1，路径是 `…\home\myteam\global`）；
   2. `standard` 会话 → 「团队视图」页签 → 「团队视图不可用（预设：standard）…不读当前项目，也不会自动初始化项目」。
 - 顺带发现并修掉：`useSession` 是**带 selector 的 hook**（`useSession(selector)`），直接调用会 `selector is not a function` 并让整个槽位崩；
   面板绑会话 id 的顺序改成：页签给的 `sessionId` → 模块缓存 → `useSessions` 里的第一项。
@@ -936,10 +936,10 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - **真机踩到并修掉一个 fatal**：`definitions.read()` 在文件不存在时**抛 ENOENT**（不是返回 null）。
   第一次接线后沙盒启动直接 `dsh: fatal load failure: ENOENT … noval-studio\project.json`。
   修法：显式吃 ENOENT 当"不存在"，其它读失败如实报；并补了一条钉住这个行为的单测。
-- 真机证据（正例）：沙盒启动后 `E:\Workplace\App\noval-studio\project.json` **被自动创建**：
+- 真机证据（正例）：沙盒启动后 `<workspace>\project.json` **被自动创建**：
   `{ "projectId": "noval-studio", "zones": { "zones": {}, "revision": 1 }, "schemaVersion": 1 }`——
   说明存在一个 MyTeam 预设的会话，且会话级 hook 真的跑了、真的写了。
-  （副作用说明：它写的是真实工作区 `E:\Workplace\App\noval-studio`，这正是这个功能要做的。）
+  （副作用说明：它写的是真实工作区 `<workspace>`，这正是这个功能要做的。）
 - 反例（真机）：`standard` 预设的会话里没有 `/myteam_panel`，页签现在显示
   「团队视图不可用（预设：非 MyTeam（命令未注册））」，不再弹"命令未解析"的原始错误。
   截图 `docs/caption/team-view-denied-standard-2026-12-04.png`。
@@ -950,7 +950,7 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 - 上一轮说"项目视图正例没验到"，这一轮补上了，而且是**同一条会话同时证明两件事**：
   1. 侧栏把 `noval-studio` 工作区展开后有两个会话：`了解本项目基本情况`、`查看项目并提出方案`；
      前者会话头是 **MyTeam 团队**（`header.agentPreset = myteam`）；
-  2. `E:\Workplace\App\noval-studio\project.json` 的 **CreationTime = 2026-12-04 23:00:55**，
+  2. `<workspace>\project.json` 的 **CreationTime = 2026-12-04 23:00:55**，
      正是沙盒启动的时间——**自动初始化真的在会话级写了文件**（这个工作区之前没有 project.json）；
   3. 点「团队视图」页签 → 项目面板正常加载：`2 个团队 / 5 名成员 / 11 个任务 / 2 个 Run / 1 条知识`，`rev 68`。
   截图 `docs/caption/team-view-positive-2026-12-04.png`。
@@ -1137,7 +1137,7 @@ myteam_run_update → Run 已更新：run-1-de34bb7e（taskMap 里放了已完�
 
 ### 3.61 清沙盒 + 真机重跑（2026-12-05）
 
-- 沙盒处理：删掉 `tmp/sandboxes/dev/home/{sessions,storages,myteam}`（会话 / 事件域 / 全局库），
+- 沙盒处理：删掉 `tmp\sandboxes\dev\home\{sessions,storages,myteam}`（会话 / 事件域 / 全局库），
   保留 profile；重启后工作区列表为空，选「默认工作区」（沙盒内的 `default-workspace`）。
 - **发现**：一旦把 `@deepseek-ai/dsh-tool-subagent` 放进 preset，**整个 MyTeam 预设会静默消失**
   （新会话只剩标准/PTC/极简/创造）。换成 `@deepseek-ai/dsh-subagent` 也一样。移除后预设立刻恢复。

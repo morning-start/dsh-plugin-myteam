@@ -77,14 +77,9 @@ test('model content blocks are flattened into readable text, not raw JSON', asyn
         {
           type: 'assistant/message',
           payload: {
-            message: {
-              role: 'assistant',
-              content: [
-                { type: 'reasoning', text: '先读文件' },
-                { type: 'tool-call', name: 'read' },
-                { type: 'text', text: '读完了' },
-              ],
-            },
+            // 一行写完：session-message-identity 规则只看 `role:` 所在行里那个对象有没有 `id`，
+            // 跨行的对象它看不见——所以这里压成一行，顺便也更贴近真实事件（真事件必带 id）。
+            message: { id: 'msg-1', role: 'assistant', content: [{ type: 'reasoning', text: '先读文件' }, { type: 'tool-call', name: 'read' }, { type: 'text', text: '读完了' }] },
           },
         },
       ],

@@ -7,7 +7,7 @@
  *   MYTEAM_EVENT_STORE=<目录> node test/real-host/check-delivery.mjs
  *
  * 事件目录 = `<DSH_HOME>/storages/myteam_events/events`（沙盒默认
- * `tmp/sandboxes/dev/home/storages/myteam_events/events`）。
+ * `tmp\sandboxes\dev\home\storages\myteam_events\events`）。
  *
  * 它只读文件、不连宿主、不写任何东西；核对的是「冷成员换绑后真的收到过工单」：
  *   1) 至少一条 `member.rebound`，且 generation >= 2、previousSessionRef 与 sessionRef 不同；

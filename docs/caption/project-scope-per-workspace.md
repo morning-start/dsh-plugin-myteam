@@ -31,7 +31,7 @@
 
 - 新增 `test/integration/project-runtimes.test.js`（2 条）：两个根各自写事件后，A 有团队 / B 为空；
   事件文件分别在各自的 `.myteam/events/`；守卫按会话工作区取投影（A 会话越界被拒，B 会话放行）。
-- 真机（`dev` 沙盒，工作区 `C:\Users\Hanes\Documents\deepseek-harness\default-workspace`）：
+- 真机（`dev` 沙盒，工作区 `<home>\Documents\deepseek-harness\default-workspace`）：
   - 面板从 `6 名成员 / 4 个任务 / rev 58` 变为 `0 个团队 / 0 名成员 / 0 个任务 / rev 0`；
   - 工作区里出现 `.myteam/{project.json, roles/, .layout.json}`，`project.json` 是从旧根复制来的（zones 完整）；
   - 旧的 `storages/myteam_events` 仍在，但已经**不再被读取**——这证明切换真的生效，不是面板过滤。

@@ -12,12 +12,18 @@
 
 纯 ESM，**零依赖、无构建步骤**。不需要安装任何东西就能跑测试。
 
-### 两条门禁（判据是两个都 exit 0，不是"我改的那个文件没报错"）
+### 三条门禁（判据是三条都 exit 0，不是"我改的那个文件没报错"）
 
 | 门禁 | 怎么跑 |
 |---|---|
 | 单元测试 | `npm test`（即 `node --test "test/**/*.test.js"`） |
 | 项目规则（12 条：分层、断链、locale、清单…） | DSH 里：`dsh_project_check({ path: "." })`；命令行：`node <dsh-plugin-creator>/scripts/check-project.mjs <本目录>`（偶尔会报「需要绝对 workdir」，那就改传绝对路径） |
+| 包体审计（20 条：清单形状、隐私、注入、会话消息…） | DSH 里：`dsh_plugin_check({ path: "." })` |
+
+第三条是插件包层面的体检，和上面两条看的不是一回事：它扫**会被发布出去的东西**——
+`privacy:home-paths`（作者账户路径）、`privacy:credentials`、`manifest-shape`、
+`undeclared-inject`、`session:message-identity`（会话消息缺 id，fatal 级）、`patch-scope` 等。
+判据同样是 **0 fail**；warn 要能说清为什么留着。
 
 只跑一条规则：`node <dsh-plugin-creator>/scripts/check-project.mjs <本目录的绝对路径> --only arch:layers`。
 
@@ -31,7 +37,7 @@ npm run test:client-build # 只检查产物是否过期（不写文件）
 node --test test/unit/role.test.js
 npm run test:unit          # 只有纯规则（domain / kernel / 纯 app 规则）
 npm run test:integration   # 适配器 + runtime + 用例 + 工具（含 test/fakes 替身）
-npm run test:real-host -- tmp/sandboxes/dev/home/storages/myteam_events/events
+npm run test:real-host -- tmp\sandboxes\dev\home\storages\myteam_events\events
 node --test --watch "test/**/*.test.js"
 ```
 
@@ -176,7 +182,7 @@ Memory / Effect 回执**也按工作区隔离**了：`<root>/.myteam/memory/{ban
 
 ## 6. 提交前
 
-两条门禁都必须是 exit 0：`npm test` 与 `dsh_project_check({ path: "." })`（跑法见 §1）。
+三条门禁都必须是 exit 0：`npm test`、`dsh_project_check({ path: "." })`、`dsh_plugin_check({ path: "." })`（跑法见 §1）。
 
 外加两条这个仓库的习惯：
 
@@ -460,7 +466,7 @@ fixture 只在 `tmp/sandboxes/dev`，不进仓库。
 **会话级自动初始化**（2026-12-04）：`app/project-bootstrap.js` + `agent/created`（只对根 agent）；
 myteam 会话一开就建 `project.json`（zones 空），不是 myteam 的会话不读也不写。
 **真机 fatal**：`definitions.read()` 文件不存在会抛 ENOENT（不是 null），第一次接线直接让沙盒启动失败；已修 + 单测钉住。
-正例证据：启动时 `E:\Workplace\App\noval-studio\project.json` 被自动创建；标准会话页签显示"团队视图不可用（命令未注册）"。
+正例证据：启动时 `<workspace>\project.json` 被自动创建；标准会话页签显示"团队视图不可用（命令未注册）"。
 
 **MyTeam 会话正例已验**（2026-12-04）：`了解本项目基本情况`（header.agentPreset = myteam）→「团队视图」加载出
 `2 团队/5 成员/11 任务/rev 68`；同一会话的 `noval-studio/project.json` CreationTime = 启动时刻，证明会话级自动初始化真写了文件。

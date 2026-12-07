@@ -8,7 +8,7 @@
 ## 1. 起沙盒
 
 ```powershell
-$env:DSH_HOME='E:\Workplace\AI\dsh-myteam\tmp\sandboxes\dev\home'
+$env:DSH_HOME='<repo>\tmp\sandboxes\dev\home'
 dsh --profile sb-dev --port 3101 --no-open
 ```
 
@@ -32,7 +32,7 @@ dsh --profile sb-dev --port 3101 --no-open
 6. 核对事件存储：
 
 ```powershell
-node test/real-host/check-delivery.mjs tmp/sandboxes/dev/home/storages/myteam_events/events
+node test/real-host/check-delivery.mjs tmp\sandboxes\dev\home\storages\myteam_events\events
 ```
 
 退出码 0 才算这项通过；输出里的 `gen`、报告条数、`member.cloned` 条数就是证据。

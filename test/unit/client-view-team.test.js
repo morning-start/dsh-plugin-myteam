@@ -196,7 +196,7 @@ test('the blueprint wizard expands the roster into appoint instructions', () => 
   const hooks = makeHooks()
   const snapshot = makeSnapshot({
     global: {
-      root: 'C:/home/myteam/global',
+      root: 'C:/repo/myteam/global',
       roles: [
         { id: 'product', name: '需求负责人', writeZones: ['product'], allow: ['read'] },
         { id: 'reviewer', name: '审查者', writeZones: [], allow: ['read'] },
@@ -228,7 +228,7 @@ test('the roles tab copies global roles and appoints each selected count', () =>
   const snapshot = makeSnapshot({
     roles: [],
     global: {
-      root: 'C:/home/myteam/global',
+      root: 'C:/repo/myteam/global',
       roles: [
         { id: 'product', name: '需求负责人', writeZones: ['product'], allow: ['read'] },
         { id: 'reviewer', name: '审查者', writeZones: [], allow: ['read'] },
@@ -266,7 +266,7 @@ test('the append wizard targets an existing team and emits appointments only', (
   const hooks = makeHooks()
   const snapshot = makeSnapshot({
     global: {
-      root: 'C:/home/myteam/global',
+      root: 'C:/repo/myteam/global',
       roles: [{ id: 'reviewer', name: '审查者', writeZones: [], allow: ['read'] }],
       blueprints: [],
       workflows: [],

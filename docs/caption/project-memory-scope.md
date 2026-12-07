@@ -99,12 +99,12 @@ profile 级域（全进程一份），与已经按工作区隔离的事件日志
   名字对不上不会在装配时报错，只在调用那一刻变成 "not a function"——**这正是"替身能过、真机才炸"的那类 bug**。
 - Did：改成 `forward(getStore)` 的 **Proxy**：任何属性访问都在调用时转发给"当前工作区的存储"，
   名字以真实 API 为准（不再维护一份手抄清单）；存储未打开时抛明确错误。
-- Evidence（真机，dev 沙盒，工作区 `C:\Users\Hanes\Documents\deepseek-harness\default-workspace`）：
+- Evidence（真机，dev 沙盒，工作区 `<home>\Documents\deepseek-harness\default-workspace`）：
   - 新建 MyTeam 会话（预设 MyTeam 团队），队长建队 `team-1-8e404f19`；
   - `myteam_memory_open bankId=mem-scope-probe scope=team writers=["captain"]` → **`记忆库已开：mem-scope-probe`**；
   - 磁盘：`default-workspace/.myteam/memory/banks/mem-scope-probe.json`，内容 `{id, scope:"team", teamId:"team-1-8e404f19", writers:["captain"], createdAt}`；
   - 面板「记忆」页：`1 个 bank / 团队 1 · 成员 0`，卡片 `团队 · team-1-8e404f19 / 可写：captain`；
-  - 另一个工作区 `E:\Workplace\providers-aaaa\ncm-helper\.myteam\` **只有 `.layout.json` 与 `project.json`**，
+  - 另一个工作区 `<workspace>\.myteam\` **只有 `.layout.json` 与 `project.json`**，
     没有 `memory/` —— 两个工作区的记忆互不可见（这一条是本轮要证的）。
 - 门禁：`npm test` 710 pass、`build-client --check` up to date、`check-project` 12 pass。
 - Outcome: done（§5 的 unverified 已收口）

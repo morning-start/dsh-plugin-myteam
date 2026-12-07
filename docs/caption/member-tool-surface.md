@@ -44,7 +44,7 @@
 
   ```
   PROJECT_NOT_INITIALIZED — project.json could not be read at the project root:
-  ENOENT: open 'C:\Users\Hanes\.dsh\profiles\desktop\project.json'
+  ENOENT: open '<home>\.dsh\profiles\desktop\project.json'
   ```
 
 - **根因**：我在批 8 用 `workingDirectory.defaultDirectory` 当项目根。可它的定义是

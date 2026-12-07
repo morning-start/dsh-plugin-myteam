@@ -38,7 +38,7 @@
 - Did:
   - `test/real-host/check-delivery.mjs`：扫 `<DSH_HOME>/storages/myteam_events/events`；要求每条 `member.rebound` 的 `generation >= 2`、新旧会话不同、且同一成员在新会话里有晚于换绑的 `command.reported`；顺带打印 `member.cloned` 条数。
   - `test/real-host/README.md`：起沙盒、冷成员派活五步、要留的证据、其它真机项（写 / 读守卫、面板绑定、子代理记录）、不要做的事。
-- Evidence（真实沙盒，不是假数据）：`node test/real-host/check-delivery.mjs tmp/sandboxes/dev/home/storages/myteam_events/events`
+- Evidence（真实沙盒，不是假数据）：`node test/real-host/check-delivery.mjs tmp\sandboxes\dev\home\storages\myteam_events\events`
   → `PASS member-5-987875e6 session-4-c3953ea4 → session-1-f0c5c102 gen 2：新会话有 2 条报告（kind=submit/progress）`；
   `member.rebound=1 command.reported=2 member.cloned=1`；退出码 0。
 - Outcome: done
