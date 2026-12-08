@@ -226,6 +226,11 @@ Memory / Effect 回执**也按工作区隔离**了：`<root>/.myteam/memory/{ban
 
 ## 8. 现在到哪了
 
+**可复用资源已收口（2026-12-08 设计）**：角色、蓝图（队形）、工作流（编排）三种定义都进全局库、
+都可复制到项目、都带 `contentHash/version/history`。编排接线在 [契约 07](docs/contracts/07-可复用资源与编排.md)：
+`task.created` 带 `templateKey/templateRoleId/runId`、`myteam_workflow_apply` 实例化、`create_team({blueprintId})` 建队、
+`myteam_plan` 只读派活建议。**先改契约再动代码**（§5 的顺序不变）。
+
 已完成：**批 1**（存储原语 / 全序 / DAG / 事件存储）、**批 2**（角色：CRUD + hash + 引用计数）、
 **投影 fold**（34 类事件 → 八类实体，含 `run` / `knowledge`）、**批 3**（建队 + 聘任 + 写集校验）、**F6b**（分身 K1–K4）、
 **批 4**（任务 + 依赖 + 防环 + 看板视图）、**批 5**（分配 + 命令队列 + drain + 裁决 + 完成）、
