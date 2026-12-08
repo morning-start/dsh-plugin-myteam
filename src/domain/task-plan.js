@@ -80,10 +80,34 @@ export function requireTask(projection, id, role) {
 }
 
 /**
+ * 契约 07 §四：任务从哪来。三个字段都可选、**只记引用不解析**——
+ * 手建任务不受影响；角色 / Run 是否存在留给聘任与派活时判。
+ * @param {Record<string, unknown>} spec
+ */
+function planningFields(spec) {
+  /** @type {Record<string, unknown>} */
+  const out = {}
+  const optional = [
+    ['templateKey', 'templateKey'],
+    ['templateRoleId', 'templateRoleId'],
+    ['runId', 'runId'],
+  ]
+  for (const [source, target] of optional) {
+    const value = spec[source]
+    if (value === undefined || value === null) continue
+    if (!isNonEmptyString(value)) {
+      return fail('INVALID_PAYLOAD', `task.created ${target} must be a non-empty string when given`)
+    }
+    out[target] = /** @type {string} */ (value).trim()
+  }
+  return ok(out)
+}
+
+/**
  * F8 建任务。返回 `task.created` 的 payload。
  *
  * @param {import('./projection/core.js').Projection} projection
- * @param {{ taskId: string, title: string, acceptance: readonly string[], priority?: number, zone?: string | null, deps?: readonly string[], zoneMap: { zones: Record<string, readonly string[]> } }} spec
+ * @param {{ taskId: string, title: string, acceptance: readonly string[], priority?: number, zone?: string | null, deps?: readonly string[], templateKey?: string, templateRoleId?: string, runId?: string, zoneMap: { zones: Record<string, readonly string[]> } }} spec
  * @returns {{ ok: true, value: object } | { ok: false, error: { code: string, message: string, retryable: boolean } }}
  */
 export function planTaskCreation(projection, spec) {
@@ -128,12 +152,16 @@ export function planTaskCreation(projection, spec) {
   const verdict = validateDependencies(candidate)
   if (!verdict.ok) return verdict
 
+  const extra = planningFields(spec)
+  if (!extra.ok) return extra
+
   return ok({
     title: spec.title.trim(),
     acceptance: acceptance.map((item) => item.trim()),
     priority,
     zone: spec.zone ?? null,
     deps,
+    .../** @type {any} */ (extra).value,
   })
 }
 

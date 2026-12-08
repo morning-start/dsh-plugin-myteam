@@ -140,7 +140,29 @@ function foldInto(draft, event) {
     state: ENTITY_STATE.OK,
     data: applied.value,
   })
+  indexRunTask(draft, event, applied.value)
   return true
+}
+
+/**
+ * 契约 07 §四 的**倒排索引**：`runId → taskId[]`（只收 `task.created` 带 `runId` 的）。
+ *
+ * 它是派生数据，不是权威：Run 的 `taskMap` 才是快照。重建（`foldEvents`）与增量（`applyEvent`）
+ * 都走这里，所以两者结果一致这件事自动成立（P3）。
+ * 索引挂在 `draft.meta.byRun` 上，`snapshot()` 不序列化它——它不参与"投影相等"的比较。
+ *
+ * @param {import('./core.js').Projection} draft
+ * @param {import('../../kernel/types.js').EventRecord} event
+ * @param {any} data 折出来的任务数据
+ */
+function indexRunTask(draft, event, data) {
+  if (event.type !== 'task.created') return
+  if (event.entity?.kind !== 'task' || typeof data?.runId !== 'string') return
+  if (!draft.meta) draft.meta = {}
+  if (!draft.meta.byRun) draft.meta.byRun = new Map()
+  const list = draft.meta.byRun.get(data.runId) ?? []
+  if (!list.includes(event.entity.id)) list.push(event.entity.id)
+  draft.meta.byRun.set(data.runId, list)
 }
 
 /**
@@ -154,6 +176,16 @@ function foldInto(draft, event) {
  */
 export function applyEvent(projection, event) {
   const draft = { entities: new Map(projection.entities) }
+  if (projection.meta) {
+    // `meta` 是派生索引（契约 07 §四 的 byRun）。浅拷会让增量与重建共用同一个 Map，
+    // 于是"增量 fold"会偷偷改掉入参——重建与增量的对账测试会假绿。
+    /** @type {Record<string, any>} */
+    const meta = { ...projection.meta }
+    if (projection.meta.byRun instanceof Map) {
+      meta.byRun = new Map([...projection.meta.byRun].map(([runId, ids]) => [runId, [...ids]]))
+    }
+    draft.meta = meta
+  }
   const folded = foldInto(draft, event)
   if (folded !== true) return folded
   return ok(draft)

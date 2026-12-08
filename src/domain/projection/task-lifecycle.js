@@ -12,6 +12,9 @@ import { bad, transition } from './context.js'
 /** @param {unknown} priority */
 const isPriority = (priority) => [0, 1, 2].includes(/** @type {number} */ (priority))
 
+/** 契约 07 §四：三个可选来源字段，只收字符串；老事件没有它们，所以缺省不写。 */
+const ORIGIN_FIELDS = Object.freeze(['templateKey', 'templateRoleId', 'runId'])
+
 export const taskLifecycleReducers = {
   'task.created'(data, payload, event) {
     if (data) return bad('task.created on a task that already exists')
@@ -22,6 +25,14 @@ export const taskLifecycleReducers = {
     }
     const priority = payload?.priority ?? 1
     if (!isPriority(priority)) return bad(`priority must be 0, 1 or 2, got ${String(priority)}`)
+    /** @type {Record<string, string>} */
+    const origin = {}
+    for (const field of ORIGIN_FIELDS) {
+      const value = payload?.[field]
+      if (value === undefined) continue
+      if (typeof value !== 'string' || value.trim() === '') return bad(`task.created ${field} must be a non-empty string`)
+      origin[field] = value
+    }
     return ok({
       id: event.entity.id,
       title: payload.title.trim(),
@@ -30,6 +41,7 @@ export const taskLifecycleReducers = {
       priority,
       zone: payload.zone ?? null,
       deps: [...new Set(payload.deps ?? [])],
+      ...origin,
       assignee: null,
       attempts: [],
       verdicts: [],
