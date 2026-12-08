@@ -88,18 +88,9 @@ export function createOrchestrationTools(ctx) {
       },
       output: {
         schema: { type: 'object', properties: { ok: { type: 'boolean' } } },
-        render: (_args, value) => {
-          const v = /** @type {any} */ (value)
-          if (!v?.ok) return [{ type: 'text', text: `排班建议失败：${v?.code ?? 'UNKNOWN'} — ${v?.message ?? ''}` }]
-          if (v.tasks.length === 0) return [{ type: 'text', text: '没有待派的任务。' }]
-          const lines = v.tasks.map((task) => {
-            const head = `${task.taskId}｜${task.title}${task.roleId ? `（需 ${task.roleId}）` : ''}`
-            if (!task.ready) return `${head} — 未就绪：${task.blocked}`
-            const top = task.candidates.slice(0, 3).map((item) => `${item.memberId}（${item.reason}）`)
-            return `${head} — 建议 ${task.suggested ?? '（无合适人选，需指定）'}；候选：${top.join('、') || '（没有成员）'}`
-          })
-          return [{ type: 'text', text: `并发上限 ${v.concurrency}：\n${lines.join('\n')}` }]
-        },
+        // 走 `message`：`build()` 统一用 `v.message ?? '完成。'` 渲染，自定义 render 会被它盖掉
+        // （真机踩过：plan 返回了完整数据，模型只看到"完成。"）。
+        render: (_args, value) => [{ type: 'text', text: /** @type {any} */ (value)?.message ?? '完成。' }],
       },
       async run(args, actor) {
         const teamId = args.teamId ?? actor.teamId
@@ -112,8 +103,25 @@ export function createOrchestrationTools(ctx) {
           concurrency: args.concurrency,
         })
         if (!ranked.ok) return { ok: false, code: ranked.error.code, message: ranked.error.message }
-        return { ok: true, ...ranked.value }
+        return { ok: true, ...ranked.value, message: planText(ranked.value) }
       },
     }),
   ]
+}
+
+/**
+ * 排班建议的文本形态。**必须走工具返回值的 `message`**：`build()` 的 render 只认它。
+ * @param {any} value `rankCandidates` 的值
+ */
+export function planText(value) {
+  if (!Array.isArray(value?.tasks) || value.tasks.length === 0) {
+    return '没有待派的任务（没有 planned 任务，或它们都不属于这个 Run）。'
+  }
+  const lines = value.tasks.map((/** @type {any} */ task) => {
+    const head = `${task.taskId}｜${task.title}${task.roleId ? `（需 ${task.roleId}）` : ''}`
+    if (!task.ready) return `${head} — 未就绪：${task.blocked}`
+    const top = task.candidates.slice(0, 3).map((/** @type {any} */ item) => `${item.memberId}（${item.reason}）`)
+    return `${head} — 建议 ${task.suggested ?? '（无合适人选，需指定）'}；候选：${top.join('、') || '（没有成员）'}`
+  })
+  return `并发上限 ${value.concurrency}：\n${lines.join('\n')}`
 }

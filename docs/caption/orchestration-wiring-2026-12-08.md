@@ -61,11 +61,45 @@
 
 **一处实现选择**：一条任务都没建成时**不建 Run**——空 Run 永远 `RUN_NOT_READY`，只会留下一个没人能推进的死壳。
 
-## 4. 没验到的
+## 4. 真机验证（2026-12-08 晚，沙盒 `dev`，模型 magpie/group/free）
 
-- 真宿主里的完整一轮（建队 → 实例化 → 派活 → 成员回执 → 裁决 → 完成）：沙盒 `dev` 没有模型凭据，
-  **只能在单测 / integration 层证明**，真机留给有模型的那一轮。`index.js` 的装配因此**没有被宿主跑过**：
-  如果 `createOrchestrationCommands` 解构错位，症状会是 apply 阶段抛错、沙盒起不来——真机第一步先看这个。
+用户配好模型后，用 `session/create`（preset `myteam`，cwd = 沙盒工作区）开了一个会话，
+一条 prompt 让队长按顺序调四个工具。**真机结果**（事件 seq 18/23/28/33 与 turn 2 的 seq 48）：
+
+| 步骤 | 工具返回 |
+|---|---|
+| 1 | `myteam_init` → `项目已存在：workspace（没有覆盖）` |
+| 2 | `myteam_create_team` → `队伍已建：team-1-0a25eaef` |
+| 3 | `myteam_workflow_apply {workflowId:"basic-delivery"}` → `Run run-2-7c265b35（planned，工作流 basic-delivery v1，源自全局库）已铺 3 个任务：task-3-8348000b T1｜需求与验收（需 product）/ task-4-ad728963 T2｜实现与自测（需 engineer）/ task-5-f22a8293 T3｜独立审查（需 reviewer）` + `门禁 command 目前只是标签` |
+| 4 | `myteam_plan {runId:"run-2-7c265b35"}` → `并发上限 1：task-3… 建议（无合适人选，需指定）；候选：（没有成员）`；`task-4… 未就绪：等待 task-3`；`task-5… 未就绪：等待 task-4` |
+
+**真机抓到的 bug（单测没覆盖）**：第 4 步第一次返回的是 `完成。`——`build()` 的 render 只认
+`v.message ?? '完成。'`，而 `myteam_plan` 当时只返回数据、没有 `message`，自定义 `render` 被盖掉。
+模型看到"完成。"就等于看不见排班。修法：把排班文本抽成 `planText(value)`，`run` 返回里带上 `message`，
+并加 `test/unit/plan-text.test.js`（两条）钉住"有任务时列出 id 与建议、空计划明说没有待派"。
+重启沙盒后同一调用返回上表第 4 行——**修好了**。
+
+## 5. 没验到的
+
+- **派活与回执**：`myteam_task_assign` 起成员、成员回 progress/submit/evidence、drain、裁决、complete——
+  这一轮没跑（需要聘任成员 + 会话投递在宿主里成功）。实例化与排班建议这半条链已经是真机证据。
 - 面板 Run 排班表（契约 07 只到工具层；面板仍用现有「运行 / 任务」页展示实例化结果）。
 - `myteam_task_assign` 的 `force` 参数**没有做**：契约 07 §七 写的是"绕过角色 / 并发要用 force"，
   但当前 `assign` 本来就不按角色拒绝（只按写集拦），`force` 没有可绕过的对象；等"按角色拒绝"真的做出来再加。
+
+## 6. 沙盒"全局测试模型"不可用（引擎与 DSH 版本错配）
+
+`dsh_sandbox { action:'model', name:'dev' }` 报 `sandbox "dev" has no settings.yaml`，而模型**确实配好了**
+（`session/modelCatalog` → `default: {provider:"magpie", model:"group/free"}`，`routableProviders:["magpie"]`）。
+
+根因：DSH 0.2.2-rc.5 把设置文档从 `<home>/settings.yaml` **搬到了 `profiles/<profile>/cordis.patch.yml`**
+（用户设置模型后，凭据写进 `.credentials.yaml` 的 `MAGPIE_API_KEY`，配置块写进 profile patch）。
+`dsh-plugin-creator` 0.7.2 的 `captureTestModel` 仍只读 `<home>/settings.yaml`。
+
+实验确认 DSH **不再读** `<home>/settings.yaml`：往里写 `session-log-deepseek.enabled: false` 后
+`--dump-config` 里那一行没有 `config`（探针已删）。所以**不能**为了让工具通过而造一份 settings.yaml——
+那会让"全局测试模型"复制出一份运行时并不使用的配置，等于假成功。
+
+替代：`dev` 沙盒长期复用（模型已在里面，`start` 时工具会提示"有模型"）；要第二个带模型的沙盒时，
+复制 `profiles/sb-dev` 目录或在新沙盒里再配一次。这条要反馈给 creator：`model` 动作需要兼容
+profile 层的配置文档。
