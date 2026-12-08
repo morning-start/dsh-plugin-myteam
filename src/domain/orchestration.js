@@ -250,7 +250,9 @@ export function rankCandidates(projection, scope) {
         return 0
       })
       .map(({ sortKey, ...rest }) => rest)
-    const suggested = candidates.find((item) => item.role !== false && item.zone && !item.busy)?.memberId ?? null
+    const suggested = ready
+      ? candidates.find((item) => item.role !== false && item.zone && !item.busy)?.memberId ?? null
+      : null
     return {
       taskId: record.id,
       templateKey: task.templateKey ?? null,
