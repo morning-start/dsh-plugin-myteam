@@ -54,8 +54,8 @@ export function requireActiveTeam(projection, teamId) {
  * 一支没有队长的队在模型里根本不存在。
  *
  * @param {import('./projection/core.js').Projection} projection
- * @param {{ teamId: string, name: string, goal: string, captainSession: unknown, fromTeamDef?: string | null, at: number }} spec
- * @returns {{ ok: true, value: { name: string, goal: string, captainSession: unknown, fromTeamDef: string | null } }
+ * @param {{ teamId: string, name: string, goal: string, captainSession: unknown, fromTeamDef?: string | null, blueprintId?: string, blueprintHash?: string | null, workflowId?: string, at: number }} spec
+ * @returns {{ ok: true, value: { name: string, goal: string, captainSession: unknown, fromTeamDef: string | null, blueprintId?: string, blueprintHash?: string | null, workflowId?: string } }
  *   | { ok: false, error: { code: string, message: string, retryable: boolean } }}
  */
 export function planTeamCreation(projection, spec) {
@@ -77,11 +77,25 @@ export function planTeamCreation(projection, spec) {
     return fail('ALREADY_EXISTS', `team "${spec.teamId}" already exists; pick another id or create nothing`)
   }
 
+  // 契约 07 §六：从蓝图建队时记下来源（只记引用；改蓝图不影响这支已建的队）
+  /** @type {Record<string, unknown>} */
+  const origin = {}
+  for (const key of ['blueprintId', 'workflowId']) {
+    const value = spec[key === 'blueprintId' ? 'blueprintId' : 'workflowId']
+    if (value === undefined || value === null) continue
+    if (typeof value !== 'string' || value.trim() === '') {
+      return fail('INVALID_PAYLOAD', `team.created ${key} must be a non-empty string when given`)
+    }
+    origin[key] = value.trim()
+  }
+  if (origin.blueprintId !== undefined) origin.blueprintHash = spec.blueprintHash ?? null
+
   return ok({
     name: spec.name.trim(),
     goal: spec.goal.trim(),
     captainSession: spec.captainSession,
     fromTeamDef: spec.fromTeamDef ?? null,
+    ...origin,
   })
 }
 
@@ -93,7 +107,7 @@ export function planTeamCreation(projection, spec) {
  * 撞车放最后，因为它是唯一一条**依赖别人**的错误。
  *
  * @param {import('./projection/core.js').Projection} projection
- * @param {{ teamId: string, memberId: string, role: import('./role.js').RoleDefinition, zoneSubset?: readonly string[], instanceName?: string, zoneMap: { zones: Record<string, readonly string[]> }, sessionRef?: unknown }} spec
+ * @param {{ teamId: string, memberId: string, role: import('./role.js').RoleDefinition, zoneSubset?: readonly string[], instanceName?: string, zoneMap: { zones: Record<string, readonly string[]> }, sessionRef?: unknown, blueprintId?: string }} spec
  * @returns {{ ok: true, value: object } | { ok: false, error: { code: string, message: string, retryable: boolean } }}
  */
 export function planAppointment(projection, spec) {
@@ -176,6 +190,15 @@ export function planAppointment(projection, spec) {
     }
   }
 
+  /** @type {Record<string, unknown>} */
+  const origin = {}
+  if (spec.blueprintId !== undefined && spec.blueprintId !== null) {
+    if (typeof spec.blueprintId !== 'string' || spec.blueprintId.trim() === '') {
+      return fail('INVALID_PAYLOAD', 'member.appointed blueprintId must be a non-empty string when given')
+    }
+    origin.blueprintId = spec.blueprintId.trim()
+  }
+
   return ok({
     teamId: spec.teamId,
     roleId: role.id,
@@ -188,6 +211,8 @@ export function planAppointment(projection, spec) {
     },
     readSet,
     sessionRef: spec.sessionRef ?? null,
+    // 契约 07 §六：这一任是从哪份蓝图来的（手聘没有这个字段）
+    ...origin,
   })
 }
 

@@ -44,6 +44,8 @@ function createMember(data, payload, event, parentId) {
     // 读边界也是聘任时落的快照；老事件没带就按"不限制"处理（兼容）
     readSet: payload.readSet ?? { patterns: [], wildcard: true },
     sessionRef: payload.sessionRef ?? null,
+    // 契约 07 §六：从蓝图聘任时记下来源（只记引用；手聘没有）
+    ...(typeof payload.blueprintId === 'string' && payload.blueprintId !== '' ? { blueprintId: payload.blueprintId } : {}),
     status: 'active',
     createdAt: event.at,
     updatedAt: event.at,

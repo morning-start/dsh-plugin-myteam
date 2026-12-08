@@ -432,7 +432,7 @@ test('every captain tool states its required parameters, so the model cannot cal
     const tools = createCaptainTools({ runtime: s.rt, teams: s.teams, tasks: s.tasks, seqOf: async () => 0, rootOf: async () => s.root })
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      ['myteam_init', 'myteam_create_team', 'myteam_appoint', 'myteam_pause', 'myteam_resume', 'myteam_release', 'myteam_archive', 'myteam_task_create', 'myteam_task_revoke', 'myteam_task_cancel', 'myteam_task_archive', 'myteam_task_dep', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_effect_request', 'myteam_effect_settle', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede'],
+      ['myteam_init', 'myteam_create_team', 'myteam_appoint', 'myteam_pause', 'myteam_resume', 'myteam_release', 'myteam_archive', 'myteam_task_create', 'myteam_task_revoke', 'myteam_task_cancel', 'myteam_task_archive', 'myteam_task_dep', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_effect_request', 'myteam_effect_settle', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede', 'myteam_workflow_apply', 'myteam_plan'],
     )
     for (const tool of tools) {
       assert.equal(tool.parameters.type, 'object')

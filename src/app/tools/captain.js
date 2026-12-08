@@ -9,6 +9,7 @@ import { failure, text } from './shared.js'
 import { createEffectTools } from './effect.js'
 import { createKnowledgeTools } from './knowledge.js'
 import { createMemoryTools } from './memory.js'
+import { createOrchestrationTools } from './orchestration.js'
 import { createRunTools } from './run.js'
 import { createTaskTools } from './task.js'
 import { createTeamTools } from './team.js'
@@ -83,7 +84,7 @@ export function createCaptainTools(deps) {
 
   const teamIdParam = { type: 'string', description: 'the team id; omit to let the plugin mint one' }
   const ctx = { build, deps, teamIdParam, prepare }
-  // 装配顺序 = 原单文件里的顺序，行为（含工具顺序）保持不变：团队 → 任务 → 副作用 → 记忆 → 运行 → 知识
+  // 装配顺序 = 原单文件里的顺序，行为（含工具顺序）保持不变：团队 → 任务 → 副作用 → 记忆 → 运行 → 知识 → 编排
   return [
     ...createTeamTools(ctx),
     ...createTaskTools(ctx),
@@ -91,5 +92,6 @@ export function createCaptainTools(deps) {
     ...createMemoryTools(ctx),
     ...createRunTools(ctx),
     ...createKnowledgeTools(ctx),
+    ...createOrchestrationTools(ctx),
   ]
 }

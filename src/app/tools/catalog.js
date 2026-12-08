@@ -1,5 +1,5 @@
 /**
- * 工具目录：**36 个工具的唯一清单**。
+ * 工具目录：**38 个工具的唯一清单**（契约 07 加了编排 2 个）。
  *
  * 名字与归属只写在这里；注册面、成员 deny 清单、测试都从它派生。
  * 加一个工具必须同时改这里，否则 `test/integration/tool-catalog.test.js` 会点名是谁没登记。
@@ -61,6 +61,10 @@ export const TOOL_CATALOG = Object.freeze([
   // 副作用（2）
   { name: 'myteam_effect_request', domain: 'effect', role: 'captain' },
   { name: 'myteam_effect_settle', domain: 'effect', role: 'captain' },
+
+  // 编排（2，契约 07）：实例化工作流、派活建议（只读）
+  { name: 'myteam_workflow_apply', domain: 'orchestration', role: 'captain' },
+  { name: 'myteam_plan', domain: 'orchestration', role: 'captain' },
 ])
 
 /** @param {'captain' | 'member'} role */

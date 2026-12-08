@@ -17,12 +17,27 @@ export const teamReducers = {
     if (payload?.captainSession === undefined || payload.captainSession === null) {
       return bad('team.created must name the captain session (the only built-in structure is captain -> members)')
     }
+    /** 契约 07 §六：从蓝图建队时记下来源。老事件没有这些字段，缺省不写。 */
+    /** @type {Record<string, unknown>} */
+    const origin = {}
+    for (const field of ['blueprintId', 'blueprintHash', 'workflowId']) {
+      const value = payload[field]
+      if (value === undefined) continue
+      if (field === 'blueprintHash' && value === null) {
+        origin[field] = null
+        continue
+      }
+      if (typeof value !== 'string' || value.trim() === '') return bad(`team.created ${field} must be a non-empty string`)
+      origin[field] = value
+    }
+
     return ok({
       id: event.entity.id,
       name: payload.name.trim(),
       goal: payload.goal.trim(),
       status: 'active',
       fromTeamDef: payload.fromTeamDef ?? null,
+      ...origin,
       captain: {
         // 字段叫 sessionId 就**存字符串**。第一版存的是整个 `{host,id}` 对象，
         // 于是任何 `team.captain.sessionId === sessionId` 的比较永远为假，

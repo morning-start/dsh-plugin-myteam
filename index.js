@@ -71,6 +71,7 @@ export async function apply(ctx, config) {
     { createGlobalCopyCommand, createGlobalArchiveCommand },
     { createAgentLogCommand, createMemberLogCommand },
     { createProjectStores },
+    { createOrchestrationCommands },
   ] = await Promise.all([
     import('./src/adapters/project-runtimes.js'),
     import('./src/app/member-commands.js'),
@@ -101,6 +102,7 @@ export async function apply(ctx, config) {
     import('./src/app/global-copy-command.js'),
     import('./src/app/member-log-command.js'),
     import('./src/adapters/project-stores.js'),
+    import('./src/app/orchestration-commands.js'),
   ])
 
   const ids = createIds()
@@ -295,6 +297,18 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   const member = createMemberCommands({ store: rt.store, ids, clock })
   const runs = createRunCommands({ store: rt.store, ids, clock })
   const knowledge = createKnowledgeCommands({ store: rt.store, ids, clock })
+  // 契约 07：把可复用定义变成"这一次具体的队与任务"。定义读的是**当前工作区**的那一份
+  // （`runtime.definitionsFor` 按根懒加载），所以这里只传解析入口，不传某个固定的仓库。
+  const orchestration = createOrchestrationCommands({
+    runtime: rt,
+    teams,
+    tasks,
+    runs,
+    ids,
+    agents,
+    globalBlueprints,
+    globalWorkflows,
+  })
 
   /**
    * 会话当前的 seq。空闲成员的会话会被宿主卸载，第一次读会抛错——先用 `agents.ensureLoaded`
@@ -434,7 +448,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   })) {
     ctx.effect(() => ctx.tools.register(wrapTool(tool)), `myteam/${tool.name}`)
   }
-  for (const tool of createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf, agents, ids, globalRoles: () => rt.rolesFor(globalRoot), memory: stores.memory, effects: stores.effects })) {
+  for (const tool of createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf, agents, ids, globalRoles: () => rt.rolesFor(globalRoot), memory: stores.memory, effects: stores.effects, orchestration, globalBlueprints, globalWorkflows })) {
     ctx.effect(() => ctx.tools.register(wrapTool(tool)), `myteam/${tool.name}`)
   }
 

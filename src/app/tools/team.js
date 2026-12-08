@@ -70,7 +70,9 @@ export function createTeamTools(ctx) {
 
     build({
       name: 'myteam_create_team',
-      description: 'Create a team. You become its captain, and the team starts with no members.',
+      description:
+        'Create a team. You become its captain. With blueprintId the roster is appointed in one call ' +
+        '(one member.appointed each); without it the team starts with no members.',
       // 见 prepare 的 bootstrap：建队不需要先有身份
       options: { bootstrap: true },
       parameters: {
@@ -79,10 +81,59 @@ export function createTeamTools(ctx) {
           teamId: teamIdParam,
           name: { type: 'string', description: 'a short human name for the team' },
           goal: { type: 'string', description: 'what this team is for, in one sentence' },
+          blueprintId: {
+            type: 'string',
+            description:
+              'appoint the blueprint roster (project first, then the global library); its workflowId must resolve, ' +
+              'but nothing is instantiated until myteam_workflow_apply',
+          },
         },
         required: ['name', 'goal'],
       },
       async run(args, actor, sessionId) {
+        const root = args.blueprintId ? await deps.rootOf(sessionId) : null
+        if (args.blueprintId && !root) {
+          return { ok: false, code: 'PROJECT_NOT_INITIALIZED', message: 'a blueprint appointment needs the project root, so it cannot be located' }
+        }
+        if (args.blueprintId) {
+          const zones = await deps.runtime.zoneMap(/** @type {string} */ (root))
+          if (!zones.ok) return { ok: false, code: zones.error.code, message: zones.error.message }
+          const planned = await deps.orchestration.createTeamFromBlueprint(deps.runtime.projection, actor, {
+            teamId: args.teamId,
+            name: args.name,
+            goal: args.goal,
+            captainSession: actor.session,
+            blueprintId: args.blueprintId,
+            zoneMap: zones.value,
+            // 每个成员一个真会话：聘任不带上它，成员就接不了活（与 myteam_appoint 同一条纪律）
+            sessionForMember: async ({ roleId }) => {
+              const roles = deps.runtime.rolesFor(/** @type {string} */ (root))
+              const loadedRole = await loadRole(deps, root, roleId)
+              if (loadedRole && !loadedRole.ok) return { code: loadedRole.error.code, message: loadedRole.error.message }
+              const role = roleForSpawn(loadedRole)
+              if (!deps.agents || !deps.ids) return null
+              return deps.agents.spawn({ sessionId: deps.ids.next('session'), parentSessionId: sessionId, role })
+            },
+          }, /** @type {string} */ (root))
+          if (!planned.ok) return { ok: false, code: planned.error.code, message: planned.error.message }
+          const value = planned.value
+          const lines = value.members.map((member) => `${member.memberId}（${member.instanceName}，写集 ${member.writeSet.join('/') || '只读'}）`)
+          const failed = value.failed.length > 0
+            ? `；未聘 ${value.failed.length} 个：${value.failed.map((item) => `${item.roleId}#${item.index} ${item.code}`).join(', ')}`
+            : ''
+          return {
+            ok: true,
+            teamId: value.teamId,
+            blueprintId: value.blueprintId,
+            workflowId: value.workflowId,
+            members: value.members,
+            failed: value.failed,
+            message:
+              `队伍已建：${value.teamId}（按蓝图 ${value.blueprintId}，源自${value.from === 'global' ? '全局库' : '项目'}）；` +
+              `已聘 ${value.members.length} 人：${lines.join('、')}${failed}`,
+          }
+        }
+
         const result = await deps.teams.createTeam(deps.runtime.projection, actor, {
           teamId: args.teamId,
           name: args.name,

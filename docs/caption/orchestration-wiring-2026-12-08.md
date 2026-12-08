@@ -45,10 +45,27 @@
 
 ## 3. 做了什么（按契约的实现顺序）
 
-（本节在实现过程中逐条补齐：改了什么文件、哪条测试钉住、亲眼看它红过没有。）
+| 层 | 改了什么 | 钉住它的测试 |
+|---|---|---|
+| 契约 | 新增 [07](../contracts/07-可复用资源与编排.md)；01 的 `team.created / task.created` payload；05 改成"三种资源"；06 §四 的"不新增实例化工具"标作废；01 §1.4 资源表；02 F24–F27；`AGENTS.md` §8 指针 | — |
+| domain | `orchestration.js`：`expandWorkflow`（`count` 展开、依赖按"全部上游实例"、`slots`）、`runMatchesWorkflow`、`rankCandidates` | `test/unit/orchestration.test.js` 11 条 |
+| domain | `task.created` 收 `templateKey / templateRoleId / runId`；投影 `meta.byRun` 派生索引；`applyEvent` 深拷 `meta`（浅拷会让增量 fold 改到入参，与重建对账假绿） | 同上（含"重建 vs 增量一致"一条） |
+| app | `orchestration-commands.js`：`applyWorkflow` / `createTeamFromBlueprint` / `readDefinition`（项目 → 全局） | `test/integration/orchestration-commands.test.js` 8 条 |
+| app | `appointment.planTeamCreation` 收 `blueprintId / blueprintHash / workflowId`；`planAppointment` 收 `blueprintId`；两个 reducer 只收字符串、缺省不写（老事件不变） | 同上 |
+| tools | 第 37、38 个队长工具：`myteam_workflow_apply`、`myteam_plan`；`myteam_create_team` 加 `blueprintId` | catalog / 注册面测试（两边同时改到 32 个队长工具） |
+| 接线 | `index.js` 装配 `createOrchestrationCommands`，工具拿到 `orchestration / globalBlueprints / globalWorkflows` | `npm test`（index 不进测试，靠真机——见 §4） |
+
+**亲眼看它红过的两条**：`orchestration.test.js` 里"依赖没就绪的任务不该给建议"与"失败过的人排后面"
+第一次是红的（前者暴露了 `suggested` 没看 `ready`，后者暴露了假事件的形状——失败要经过
+`task.submitted → task.verdict` 才折得出，平铺的 `task.created → task.assigned → task.verdict` 会被折成坏实体）。
+
+**一处实现选择**：一条任务都没建成时**不建 Run**——空 Run 永远 `RUN_NOT_READY`，只会留下一个没人能推进的死壳。
 
 ## 4. 没验到的
 
 - 真宿主里的完整一轮（建队 → 实例化 → 派活 → 成员回执 → 裁决 → 完成）：沙盒 `dev` 没有模型凭据，
-  **只能在单测 / integration 层证明**，真机留给有模型的那一轮。
+  **只能在单测 / integration 层证明**，真机留给有模型的那一轮。`index.js` 的装配因此**没有被宿主跑过**：
+  如果 `createOrchestrationCommands` 解构错位，症状会是 apply 阶段抛错、沙盒起不来——真机第一步先看这个。
 - 面板 Run 排班表（契约 07 只到工具层；面板仍用现有「运行 / 任务」页展示实例化结果）。
+- `myteam_task_assign` 的 `force` 参数**没有做**：契约 07 §七 写的是"绕过角色 / 并发要用 force"，
+  但当前 `assign` 本来就不按角色拒绝（只按写集拦），`force` 没有可绕过的对象；等"按角色拒绝"真的做出来再加。

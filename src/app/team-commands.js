@@ -56,7 +56,7 @@ export function createTeamCommands(deps) {
      * F5 建队。队长的会话在建立时就绑上了（唯一内建结构：队长 → 成员）。
      * @param {import('../domain/projection/core.js').Projection} projection
      * @param {any} actor
-     * @param {{ teamId?: string, name: string, goal: string, captainSession: unknown, fromTeamDef?: string | null }} input
+     * @param {{ teamId?: string, name: string, goal: string, captainSession: unknown, fromTeamDef?: string | null, blueprintId?: string, blueprintHash?: string | null, workflowId?: string }} input
      */
     async createTeam(projection, actor, input) {
       const authorized = requireCaptain(actor)
@@ -86,7 +86,7 @@ export function createTeamCommands(deps) {
      * F6 聘任（本体）。写集在聘任时**固化**（M5），之后项目改 zone 映射也不回溯。
      * @param {import('../domain/projection/core.js').Projection} projection
      * @param {any} actor
-     * @param {{ teamId: string, roleId: string, role?: any, zoneSubset?: readonly string[], instanceName?: string, zoneMap: { zones: Record<string, readonly string[]> }, memberId?: string }} input
+     * @param {{ teamId: string, roleId: string, role?: any, zoneSubset?: readonly string[], instanceName?: string, zoneMap: { zones: Record<string, readonly string[]> }, memberId?: string, blueprintId?: string }} input
      */
     async appointMember(projection, actor, input) {
       const authorized = requireCaptain(actor)
@@ -117,6 +117,7 @@ export function createTeamCommands(deps) {
         instanceName: input.instanceName,
         zoneMap: input.zoneMap,
         sessionRef: input.sessionRef ?? null, // 有真会话就带上；没有就是 null（批 7 的 Agents 补上）
+        blueprintId: input.blueprintId, // 契约 07 §六：从蓝图聘任时记下来源
       })
       if (!planned.ok) return planned
 
