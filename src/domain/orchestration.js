@@ -26,6 +26,7 @@
 
 import { fail, ok } from '../kernel/result.js'
 import { ENTITY_STATE, listOf } from './projection/core.js'
+import { viewColumn } from './task-machine.js'
 import { workflowHashOf } from './workflow.js'
 
 /** 多实例的显示分隔符：`T1#2`。只出现在计划与显示里；任务 id 由 id 生成器另发。 */
@@ -227,7 +228,9 @@ export function rankCandidates(projection, scope) {
         const reasons = []
         if (role === true) reasons.push('角色匹配')
         if (role === false) reasons.push(`角色不符（需要 ${task.templateRoleId}）`)
-        reasons.push(zone ? `写集覆盖 ${task.zone ?? '（未指定 zone）'}` : `写集不含 ${task.zone}`)
+        // 任务没写 zone 时"写集覆盖 …"后面会空一格，读起来像半句话；这里说清是"不限"
+        if (task.zone === null || task.zone === undefined) reasons.push('任务未指定 zone，写集不限')
+        else reasons.push(zone ? `写集覆盖 ${task.zone}` : `写集不含 ${task.zone}`)
         reasons.push(paused ? '已暂停' : `在跑 ${active}/${concurrency}`)
         if (failed > 0) reasons.push(`同角色失败过 ${failed} 次`)
         return {
@@ -268,4 +271,141 @@ export function rankCandidates(projection, scope) {
   })
 
   return ok({ teamId: scope.teamId, runId: scope.runId ?? null, concurrency, tasks: rows })
+}
+
+/**
+ * 依赖层级：一个任务的层 = 上游任务的最大层 + 1；没有**本 Run 内**上游的任务在第 0 层。
+ *
+ * 同一层可以并行——这是编排图唯一想表达的东西。指向 Run 之外的任务（手建的上游）不计层，
+ * 但仍然会算进"等谁"：`waitingFor` 说的是就绪与否，层级只决定画在哪一列。
+ *
+ * @param {Map<string, string[]>} depsById 只含本 Run 的任务
+ */
+function layersOf(depsById) {
+  /** @type {Map<string, number>} */
+  const depth = new Map()
+  /** @param {string} id @param {Set<string>} visiting */
+  const depthOf = (id, visiting) => {
+    const known = depth.get(id)
+    if (known !== undefined) return known
+    // 环是别处（DAG 校验）的事；这里撞到就按 0 算，宁可画错一列也不死循环
+    if (visiting.has(id)) return 0
+    visiting.add(id)
+    let max = -1
+    for (const dep of depsById.get(id) ?? []) {
+      if (!depsById.has(dep)) continue
+      max = Math.max(max, depthOf(dep, visiting))
+    }
+    visiting.delete(id)
+    const value = max + 1
+    depth.set(id, value)
+    return value
+  }
+  for (const id of depsById.keys()) depthOf(id, new Set())
+  return depth
+}
+
+/**
+ * 一次 Run 的**编排视图**（契约 07 §七 · 面板）—— 纯派生，不写任何事件。
+ *
+ * 队长要"布局整个编排"，但手上只有 `myteam_plan` 的一段文本。面板把它画出来：
+ * 按依赖层级分层（同层可并行），每个任务带状态、在谁手上、以及"建议派给谁、为什么"。
+ *
+ * **建议复用 `rankCandidates`，不另写一套排序**：两处说的"合适"必须是同一件事，
+ * 否则面板推荐的队长不采纳、队长采纳的面板不推荐。团队读不出来时（例如已解散）只丢建议、
+ * 保留编排——编排是任务侧的事实，团队是派活的前提，不是画图的前提。
+ *
+ * @param {import('./projection/core.js').Projection} projection
+ * @param {string} runId
+ * @param {{ concurrency?: number, withCandidates?: boolean }} [options]
+ */
+export function planRun(projection, runId, options = {}) {
+  const record = projection.entities.get(`run__${runId}`)
+  if (!record || record.state !== ENTITY_STATE.OK) return fail('NOT_FOUND', `run "${runId}" does not exist or cannot be read`)
+  const run = record.data
+
+  const allTasks = listOf(projection, 'task').filter((item) => item.state === ENTITY_STATE.OK)
+  const mapped = new Set((run.taskMap ?? []).flatMap((entry) => entry.taskIds ?? []))
+  // 老任务可能没有 runId 字段：taskMap 里点过名也算本 Run 的
+  const mine = allTasks.filter((item) => item.data.runId === runId || mapped.has(item.id))
+  const statusOf = new Map(allTasks.map((item) => [item.id, item.data.status]))
+  const mineIds = new Set(mine.map((item) => item.id))
+
+  const concurrency =
+    Number.isInteger(options.concurrency) && Number(options.concurrency) >= 1 ? Number(options.concurrency) : DEFAULT_CONCURRENCY
+
+  /** @type {Map<string, any>} */
+  const suggestionRows = new Map()
+  let suggestionError = null
+  // 不传 runId：老任务可能没有 runId 字段，按 Run 过滤会漏掉它们；取回来再按本 Run 挑
+  const ranked = rankCandidates(projection, { teamId: run.teamId, concurrency })
+  if (ranked.ok) {
+    for (const row of ranked.value.tasks) if (mineIds.has(row.taskId)) suggestionRows.set(row.taskId, row)
+  } else {
+    suggestionError = `${ranked.error.code} — ${ranked.error.message}`
+  }
+
+  /** @type {Map<string, string[]>} */
+  const depsById = new Map(mine.map((item) => [item.id, [...(item.data.deps ?? [])]]))
+  const depth = layersOf(depsById)
+
+  const tasks = mine.map((item) => {
+    const data = item.data
+    const waitingFor = (data.deps ?? []).filter((/** @type {string} */ dep) => statusOf.get(dep) !== 'done')
+    const ready = waitingFor.length === 0
+    const row = suggestionRows.get(item.id) ?? null
+    const suggestedId = row?.suggested ?? null
+    const best = row?.candidates?.[0] ?? null
+    return {
+      id: item.id,
+      title: data.title,
+      templateKey: data.templateKey ?? null,
+      zone: data.zone ?? null,
+      roleId: data.templateRoleId ?? null,
+      status: data.status,
+      view: viewColumn(data, ready),
+      ready,
+      waitingFor,
+      assignee: data.assignee?.memberId ?? null,
+      layer: depth.get(item.id) ?? 0,
+      suggestion: suggestedId
+        ? {
+            memberId: suggestedId,
+            reason: row?.candidates?.find((/** @type {any} */ candidate) => candidate.memberId === suggestedId)?.reason ?? null,
+          }
+        : null,
+      // "就绪但没建议"是一个要说清的状态：没人、暂停、满并发，理由取排第一的候选人的
+      noSuggestion: ready && row && !suggestedId ? (best?.reason ?? '没有在册成员') : null,
+      candidates: options.withCandidates === true ? (row?.candidates ?? []).map(({ memberId, reason }) => ({ memberId, reason })) : undefined,
+    }
+  })
+
+  const layerCount = tasks.reduce((max, task) => Math.max(max, task.layer + 1), 0)
+  const layers = Array.from({ length: layerCount }, (_, index) => ({
+    index,
+    tasks: tasks.filter((task) => task.layer === index).sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)),
+  }))
+
+  const count = (/** @type {string} */ status) => tasks.filter((task) => task.status === status).length
+  return ok({
+    runId,
+    teamId: run.teamId ?? null,
+    workflowId: run.workflowId ?? null,
+    status: run.status,
+    concurrency,
+    layers,
+    tasks,
+    suggestionError,
+    totals: {
+      total: tasks.length,
+      done: count('done'),
+      running: count('running'),
+      gate: count('gate'),
+      planned: count('planned'),
+      cancelled: count('cancelled'),
+      ready: tasks.filter((task) => task.status === 'planned' && task.ready).length,
+      blocked: tasks.filter((task) => task.status === 'planned' && !task.ready).length,
+      unassigned: tasks.filter((task) => task.status === 'planned' && !task.assignee).length,
+    },
+  })
 }

@@ -18,6 +18,7 @@
 
 import { buildBoard } from '../domain/board.js'
 import { commandView } from '../domain/drain.js'
+import { planRun } from '../domain/orchestration.js'
 import { ENTITY_STATE, listOf } from '../domain/projection/core.js'
 
 /**
@@ -337,6 +338,12 @@ export function buildPanelSnapshot(projection, options = {}) {
       configRev: record.data.configRev,
       createdAt: record.data.createdAt,
       updatedAt: record.data.updatedAt,
+      // 编排视图：队长"布局整个编排"要看的同一份东西（分层 + 状态 + 在谁手上 + 建议派给谁）。
+      // 读不出来时给 error 而不是空 lanes——空图会让人以为这个 Run 没有任务。
+      plan: (() => {
+        const planned = planRun(projection, record.id)
+        return planned.ok ? planned.value : { runId: record.id, layers: [], tasks: [], error: `${planned.error.code} — ${planned.error.message}` }
+      })(),
     }))
 
   const knowledge = rows('knowledge')

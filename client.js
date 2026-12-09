@@ -1027,9 +1027,11 @@ function renderApproval({
   // ---- client/views/run-detail.js ----
 
 /**
- * Run 详情：状态头、人类专属的「批准并开跑」两步确认、定义快照与任务映射。
+ * Run 详情：状态头、人类专属的「批准并开跑」两步确认、定义快照，以及**编排**。
  *
- * 批准只对 `planned` 出现——`run.started` 是人专属事件，按钮走会话命令而不是工具。
+ * 编排是给队长看的那一屏：按依赖层级分组（同层可以并行），每张卡写状态、在谁手上，
+ * 以及"建议派给谁、为什么"。建议来自 `rankCandidates`（`planRun` 复用同一份排序），
+ * 所以面板推荐的和 `myteam_plan` 说的是同一件事——两条口径分叉时人会先信面板。
  */
 
 
@@ -1038,7 +1040,16 @@ function renderRunDetail({ h, run, snapshot, onBack, approval }) {
     [h('dt', { key: `${label}-k` }, label), h('dd', { key: `${label}-v` }, value)]
   const map = run.taskMap ?? []
   const taskById = new Map((snapshot.board?.tasks ?? []).map((task) => [task.id ?? task.taskId, task]))
+  const members = new Map((snapshot.members ?? []).map((member) => [member.id, member]))
+  /** 成员在面板上写作「短号（角色）」，模型给的 id 太长，人只认角色名。 */
+  const memberLabel = (id) => {
+    const member = members.get(id)
+    return member ? `${shortId(id)}（${member.instanceName || member.roleId || '成员'}）` : shortId(id)
+  }
   const planned = run.status === 'planned'
+  const plan = run.plan ?? null
+  const totals = plan?.totals ?? null
+  const layers = plan?.layers ?? []
   return h(
     'div',
     null,
@@ -1098,35 +1109,101 @@ function renderRunDetail({ h, run, snapshot, onBack, approval }) {
     h(
       'div',
       { className: 'mt-layer' },
-      h('b', null, '任务映射'),
-      h('span', null, `${map.length} 个模板键`),
+      h('b', null, '编排'),
+      h(
+        'span',
+        null,
+        totals
+          ? `已完成 ${totals.done}/${totals.total} · 待派 ${totals.ready} · 等依赖 ${totals.blocked} · 在跑 ${totals.running} · 待裁决 ${totals.gate}`
+          : `${map.length} 个模板键`,
+      ),
       h('i'),
     ),
-    map.length === 0
-      ? h('div', { className: 'mt-empty' }, '还没有任务映射。')
-      : h(
-          'div',
-          { className: 'mt-runs' },
-          map.map((entry) =>
+    plan?.error ? h('div', { className: 'mt-action-err' }, `编排读不出来：${plan.error}`) : null,
+    plan?.suggestionError
+      ? h('div', { className: 'mt-action-err' }, `派活建议读不出来：${plan.suggestionError}`)
+      : null,
+    plan && layers.length > 0
+      ? layers.map((layer) =>
+          h(
+            'div',
+            { key: `layer-${layer.index}` },
             h(
               'div',
-              { key: entry.templateKey, className: 'mt-card' },
-              h('div', { className: 'mt-mono' }, entry.templateKey),
+              { className: 'mt-layer' },
+              h('b', null, `第 ${layer.index + 1} 层`),
+              h('span', null, `${layer.tasks.length} 个${layer.tasks.length > 1 ? ' · 同一层可以并行' : ''}`),
+              h('i'),
+            ),
+            h('div', { className: 'mt-cards' }, layer.tasks.map((task) => cardOf(task))),
+          ),
+        )
+      : map.length === 0
+        ? h('div', { className: 'mt-empty' }, '还没有任务映射。让队长用 myteam_workflow_apply 实例化。')
+        : // 老快照没有 plan 时退回平铺的模板映射：宁可少画一层，也不编一个层级
+          h(
+            'div',
+            { className: 'mt-runs' },
+            map.map((entry) =>
               h(
                 'div',
-                { className: 'mt-kws' },
-                (entry.taskIds ?? []).map((id) =>
-                  h(
-                    'span',
-                    { key: id, className: 'mt-kw mt-mono' },
-                    `${id} · ${STATUS_ZH[taskById.get(id)?.status] ?? taskById.get(id)?.status ?? '未找到'}`,
+                { key: entry.templateKey, className: 'mt-card' },
+                h('div', { className: 'mt-mono' }, entry.templateKey),
+                h(
+                  'div',
+                  { className: 'mt-kws' },
+                  (entry.taskIds ?? []).map((id) =>
+                    h(
+                      'span',
+                      { key: id, className: 'mt-kw mt-mono' },
+                      `${id} · ${STATUS_ZH[taskById.get(id)?.status] ?? taskById.get(id)?.status ?? '未找到'}`,
+                    ),
                   ),
                 ),
               ),
             ),
           ),
-        ),
   )
+
+  /** 一张任务卡：标题 / 状态、模板键与 zone、在谁手上、以及建议（只对 planned 有意义）。 */
+  function cardOf(task) {
+    return h(
+      'div',
+      { key: task.id, className: 'mt-card', style: { cursor: 'default' } },
+      h(
+        'div',
+        { className: 'mt-mcard-h' },
+        h('span', { className: 'mt-nm', style: { fontSize: 13 } }, task.title || task.id),
+        h('span', { className: 'mt-grow' }),
+        h('span', { className: 'mt-tag' }, STATUS_ZH[task.status] ?? task.status),
+      ),
+      h(
+        'div',
+        { className: 'mt-kws' },
+        task.templateKey ? h('span', { key: 'k', className: 'mt-kw mt-mono' }, task.templateKey) : null,
+        task.zone ? h('span', { key: 'z', className: 'mt-kw mt-mono' }, task.zone) : null,
+        task.roleId ? h('span', { key: 'r', className: 'mt-kw' }, task.roleId) : null,
+        task.assignee ? h('span', { key: 'a', className: 'mt-kw' }, `在 ${memberLabel(task.assignee)}`) : null,
+        ...(task.waitingFor ?? []).slice(0, 3).map((dep) => h('span', { key: `d-${dep}`, className: 'mt-kw mt-mono' }, `等 ${dep}`)),
+      ),
+      task.status === 'planned'
+        ? h(
+            'div',
+            { className: 'mt-muted-sm', style: { marginTop: 6 } },
+            task.suggestion
+              ? `建议派给 ${memberLabel(task.suggestion.memberId)}${task.suggestion.reason ? ` — ${task.suggestion.reason}` : ''}`
+              : task.noSuggestion
+                ? `暂时没有合适的人：${task.noSuggestion}`
+                : task.ready
+                  ? '就绪，等人派'
+                  : // 上游 ≤3 个时 chips 已经把 id 说全了，不重复一句"等 N 个"
+                    (task.waitingFor ?? []).length > 3
+                    ? `等 ${(task.waitingFor ?? []).length} 个上游完成`
+                    : null,
+          )
+        : null,
+    )
+  }
 }
 
   // ---- client/views/tasks.js ----
@@ -1924,8 +2001,11 @@ function renderRuns({ h, snapshot, onOpen, ui }) {
             { className: 'mt-runs', style: { marginTop: 12 } },
             runs.map((run) => {
               const mappedIds = [...new Set((run.taskMap ?? []).flatMap((entry) => entry.taskIds ?? []))]
-              const done = mappedIds.filter((id) => taskById.get(id)?.status === 'done').length
-              const pct = mappedIds.length > 0 ? Math.round((done / mappedIds.length) * 100) : 0
+              // 有编排就近用它的口径（和详情页同一份），没有才退回按 taskMap 数
+              const totals = run.plan?.totals ?? null
+              const done = totals ? totals.done : mappedIds.filter((id) => taskById.get(id)?.status === 'done').length
+              const total = totals ? totals.total : mappedIds.length
+              const pct = total > 0 ? Math.round((done / total) * 100) : 0
               return h(
                 'button',
                 {
@@ -1953,7 +2033,8 @@ function renderRuns({ h, snapshot, onOpen, ui }) {
                 h(
                   'div',
                   { className: 'mt-run-meta' },
-                  h('span', null, `${done} / ${mappedIds.length} 完成`),
+                  h('span', null, `${done} / ${total} 完成`),
+                  totals && totals.ready > 0 ? h('span', null, `${totals.ready} 个待派`) : null,
                   h('span', null, `定义 rev ${run.workflowRevision ?? '—'}`),
                   h('span', null, `完成条件 rev ${run.completionRevision ?? '—'}`),
                   h('span', null, `configRev ${run.configRev ?? '—'}`),

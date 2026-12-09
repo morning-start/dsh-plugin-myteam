@@ -1,4 +1,4 @@
-import test from 'node:test'
+﻿import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { renderRunDetail } from '../../client/views/run-detail.js'
@@ -96,4 +96,120 @@ test('an empty task map says so instead of drawing an empty grid', () => {
     }),
   )
   assert.match(text, /还没有任务映射。/)
+})
+
+// ---------------------------------------------------------------- 编排（planRun 的表现层）
+
+const planned = {
+  runId: 'run-1-de34bb7e',
+  teamId: 'team-1-1a2b3c4d',
+  workflowId: 'basic-squad',
+  status: 'planned',
+  concurrency: 1,
+  suggestionError: null,
+  layers: [
+    {
+      index: 0,
+      tasks: [
+        {
+          id: 'task-1-aaaaaaaa',
+          title: '定契约',
+          templateKey: 'T1',
+          zone: 'docs',
+          roleId: 'product',
+          status: 'planned',
+          view: 'ready',
+          ready: true,
+          waitingFor: [],
+          assignee: null,
+          layer: 0,
+          suggestion: { memberId: 'member-5-987875e6', reason: '角色匹配、写集覆盖 docs' },
+          noSuggestion: null,
+        },
+        {
+          id: 'task-2-bbbbbbbb',
+          title: '实现',
+          templateKey: 'T2#1',
+          zone: 'app',
+          roleId: 'engineer',
+          status: 'planned',
+          view: 'ready',
+          ready: true,
+          waitingFor: [],
+          assignee: null,
+          layer: 0,
+          suggestion: null,
+          noSuggestion: '已暂停',
+        },
+      ],
+    },
+    {
+      index: 1,
+      tasks: [
+        {
+          id: 'task-3-cccccccc',
+          title: '审查',
+          templateKey: 'T3',
+          zone: null,
+          roleId: 'reviewer',
+          status: 'planned',
+          view: 'blocked',
+          ready: false,
+          waitingFor: ['task-2-bbbbbbbb'],
+          assignee: null,
+          layer: 1,
+          suggestion: null,
+          noSuggestion: null,
+        },
+        {
+          id: 'task-4-dddddddd',
+          title: '在跑的那个',
+          templateKey: 'T1',
+          zone: 'docs',
+          roleId: 'product',
+          status: 'running',
+          view: 'running',
+          ready: true,
+          waitingFor: [],
+          assignee: 'member-5-987875e6',
+          layer: 1,
+          suggestion: null,
+          noSuggestion: null,
+        },
+      ],
+    },
+  ],
+  totals: { total: 4, done: 0, running: 1, gate: 0, planned: 3, cancelled: 0, ready: 2, blocked: 1, unassigned: 3 },
+}
+
+test('with a plan the run detail draws layers, the assignee and the suggestion', () => {
+  const text = textOf(
+    renderRunDetail({ h, run: { ...plannedRun, plan: planned }, snapshot: makeSnapshot(), onBack: noop, approval: { confirming: false, busy: false } }),
+  )
+  assert.match(text, /已完成 0\/4 · 待派 2 · 等依赖 1 · 在跑 1 · 待裁决 0/)
+  assert.match(text, /第 1 层/)
+  assert.match(text, /第 2 层/)
+  assert.match(text, /同一层可以并行/)
+  assert.match(text, /建议派给 7875e6/, text)
+  assert.match(text, /角色匹配、写集覆盖 docs/)
+  // "就绪但没人"要说清原因，不能只画一张空卡
+  assert.match(text, /暂时没有合适的人：已暂停/)
+  // 等依赖写的是具体上游，不是"blocked"
+  assert.match(text, /等 task-2-bbbbbbbb/)
+  assert.match(text, /在 7875e6（需求负责人）/)
+  // 平铺的模板映射在有编排时不该再画一遍
+  assert.equal(text.includes('1 个模板键'), false)
+})
+
+test('a plan that could not be built is reported, not drawn as an empty board', () => {
+  const text = textOf(
+    renderRunDetail({
+      h,
+      run: { ...plannedRun, plan: { runId: 'run-1', layers: [], tasks: [], error: 'NOT_FOUND — run "run-1" does not exist' } },
+      snapshot: makeSnapshot(),
+      onBack: noop,
+      approval: { confirming: false, busy: false },
+    }),
+  )
+  assert.match(text, /编排读不出来：NOT_FOUND/)
 })

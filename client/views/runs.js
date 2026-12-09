@@ -34,8 +34,11 @@ export function renderRuns({ h, snapshot, onOpen, ui }) {
             { className: 'mt-runs', style: { marginTop: 12 } },
             runs.map((run) => {
               const mappedIds = [...new Set((run.taskMap ?? []).flatMap((entry) => entry.taskIds ?? []))]
-              const done = mappedIds.filter((id) => taskById.get(id)?.status === 'done').length
-              const pct = mappedIds.length > 0 ? Math.round((done / mappedIds.length) * 100) : 0
+              // 有编排就近用它的口径（和详情页同一份），没有才退回按 taskMap 数
+              const totals = run.plan?.totals ?? null
+              const done = totals ? totals.done : mappedIds.filter((id) => taskById.get(id)?.status === 'done').length
+              const total = totals ? totals.total : mappedIds.length
+              const pct = total > 0 ? Math.round((done / total) * 100) : 0
               return h(
                 'button',
                 {
@@ -63,7 +66,8 @@ export function renderRuns({ h, snapshot, onOpen, ui }) {
                 h(
                   'div',
                   { className: 'mt-run-meta' },
-                  h('span', null, `${done} / ${mappedIds.length} 完成`),
+                  h('span', null, `${done} / ${total} 完成`),
+                  totals && totals.ready > 0 ? h('span', null, `${totals.ready} 个待派`) : null,
                   h('span', null, `定义 rev ${run.workflowRevision ?? '—'}`),
                   h('span', null, `完成条件 rev ${run.completionRevision ?? '—'}`),
                   h('span', null, `configRev ${run.configRev ?? '—'}`),
