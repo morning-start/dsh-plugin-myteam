@@ -164,10 +164,21 @@ export function createTaskTools(ctx) {
     build({
       name: 'myteam_task_assign',
       description:
-        'Assign a planned task to a member. The task starts running with an attempt; the member must be told its attempt id.',
+        'Assign a planned task to a member. The task starts running with an attempt; the member must be told its attempt id. ' +
+        'The work order carries the task title, its acceptance criteria and your brief, because the member only sees it: ' +
+        'a task without those is a task nobody can do.',
       parameters: {
         type: 'object',
-        properties: { taskId: { type: 'string' }, memberId: { type: 'string' } },
+        properties: {
+          taskId: { type: 'string' },
+          memberId: { type: 'string' },
+          brief: {
+            type: 'string',
+            description:
+              'what this particular run of the task is about: the requirement, the input, the constraint. ' +
+              'Templates describe a category of work; only you know this instance',
+          },
+        },
         required: ['taskId', 'memberId'],
       },
       async run(args, actor, sessionId) {
@@ -191,37 +202,54 @@ export function createTaskTools(ctx) {
         // 派活前先确认它还活着；死了就现场 spawn 一个同角色会话，写 member.rebound 换绑过去，
         // **再** assign——attempt 的 sessionId 因此落在新会话上，drain 的结束窗口才读得到。
         let reboundNote = null
+        /**
+         * 换绑：spawn 一个同角色会话，写 `member.rebound`，把成员指过去。
+         * 抽成函数是因为它有两个触发点——派活前探活发现会话没了，以及投递失败后的重试
+         * （真机：沙盒重启后 `isLive` 看到会话"还在"，`sendMessage` 却说 unavailable）。
+         * @returns {Promise<{ ok: true, sessionId: string, note: string } | { ok: false, code: string, message: string }>}
+         */
+        const rebindMember = async () => {
+          if (!deps.agents || !deps.ids) {
+            return { ok: false, code: 'DELIVERY_FAILED', message: 'this runtime cannot spawn a member session' }
+          }
+          const loadedRole = await loadRole(deps, root, member.data.roleId)
+          if (loadedRole && !loadedRole.ok) {
+            return { ok: false, code: loadedRole.error.code, message: loadedRole.error.message }
+          }
+          const spawned = await deps.agents.spawn({
+            sessionId: deps.ids.next('session'),
+            parentSessionId: sessionId,
+            role: roleForSpawn(loadedRole),
+          })
+          if (!spawned.ok) {
+            return {
+              ok: false,
+              code: 'DELIVERY_FAILED',
+              message:
+                `member "${args.memberId}" session cannot be reached and the spawn provider ` +
+                `cannot restart it: ${spawned.error.message}`,
+            }
+          }
+          const rebound = await deps.teams.rebindSession(deps.runtime.projection, actor, {
+            teamId: member.data.teamId,
+            memberId: args.memberId,
+            sessionRef: spawned.value.session,
+          })
+          if (!rebound.ok) return { ok: false, code: rebound.error.code, message: rebound.error.message }
+          await deps.runtime.refresh()
+          return {
+            ok: true,
+            sessionId: spawned.value.session.id,
+            note: `成员会话已换绑：${spawned.value.session.id}（generation ${rebound.value.sessionRef.generation}）`,
+          }
+        }
         if (deps.agents && deps.ids && typeof deps.agents.isLive === 'function') {
           const alive = await deps.agents.isLive({ host: 'dsh', id: memberSessionId })
           if (alive.ok && alive.value.live === false) {
-            const loadedRole = await loadRole(deps, root, member.data.roleId)
-            if (loadedRole && !loadedRole.ok) {
-              return { ok: false, code: loadedRole.error.code, message: loadedRole.error.message }
-            }
-            const role = roleForSpawn(loadedRole)
-            const spawned = await deps.agents.spawn({
-              sessionId: deps.ids.next('session'),
-              parentSessionId: sessionId,
-              role,
-            })
-            if (!spawned.ok) {
-              return {
-                ok: false,
-                code: 'DELIVERY_FAILED',
-                message:
-                  `member "${args.memberId}" session "${memberSessionId}" is not live, and the spawn provider ` +
-                  `cannot cold-resume it; restarting the member failed too: ${spawned.error.message}`,
-              }
-            }
-            const rebound = await deps.teams.rebindSession(deps.runtime.projection, actor, {
-              teamId: member.data.teamId,
-              memberId: args.memberId,
-              sessionRef: spawned.value.session,
-            })
-            if (!rebound.ok) return { ok: false, code: rebound.error.code, message: rebound.error.message }
-            await deps.runtime.refresh()
-            memberSessionId = spawned.value.session.id
-            reboundNote = `成员会话已换绑：${memberSessionId}（generation ${rebound.value.sessionRef.generation}）`
+            const rebound = await rebindMember()
+            if (!rebound.ok) return { ok: false, code: rebound.code, message: rebound.message }
+            memberSessionId = rebound.sessionId
+            reboundNote = rebound.note
           }
         }
 
@@ -283,31 +311,98 @@ export function createTaskTools(ctx) {
           }
         }
 
-        const workOrder = [
-          `你是这次任务的成员，任务 ${args.taskId}（attempt ${result.value.attemptId}）现在归你。`,
-          `改动范围：${zone ?? '（未指定 zone）'}`,
-          '进度、问题、以及最终提交都用 myteam_report（kind=progress / question / submit）。',
-          '做完之前用 myteam_evidence 记一条证据，没有证据的任务不能被完成。',
-          ...(memoryLines.length > 0 ? ['', '团队经验（hindsight，开工前先看）：', ...memoryLines] : []),
-        ].join('\n')
+        // 工作单必须**自包含**：成员只看得见这一条消息，它拿不到投影、也不知道模板。
+        // 真机踩过：工作单只有 taskId + zone，成员（product）回了一条 question——
+        // 「工单未包含具体的产品需求描述…请提供任务内容，以便我定义问题、用户、范围及验收标准」。
+        // 任务自己的 title / acceptance 就在这里，不传等于让成员猜。
+        const taskRecord = deps.runtime.projection.entities.get(`task__${args.taskId}`)
+        const taskData = taskRecord?.state === 'ok' ? taskRecord.data : null
+        const acceptance = Array.isArray(taskData?.acceptance) ? taskData.acceptance : []
+        const origin =
+          typeof taskData?.templateKey === 'string'
+            ? `（来自工作流模板 ${taskData.templateKey}${typeof taskData.runId === 'string' ? `，Run ${taskData.runId}` : ''}）`
+            : ''
+        const brief = typeof args.brief === 'string' ? args.brief.trim() : ''
+        /**
+         * 工作单文本。参数化 attemptId：投递失败重试会开一个新 attempt，文本里的 id 必须跟着换，
+         * 否则成员用旧 attemptId 回报会被判 `ATTEMPT_STALE`。
+         * @param {string} attemptId
+         */
+        const workOrderFor = (attemptId) =>
+          [
+            `你是这次任务的成员，任务 ${args.taskId}（attempt ${attemptId}）现在归你。`,
+            `任务：${taskData?.title ?? '（标题读不到）'}${origin}`,
+            ...(acceptance.length > 0 ? ['验收标准（逐条满足，完成时会被核对）：', ...acceptance.map((item, index) => `${index + 1}. ${item}`)] : []),
+            ...(brief !== '' ? ['', '这次要做的具体内容（队长交代）：', brief] : []),
+            '',
+            `改动范围：${zone ?? '（未指定 zone）'}`,
+            '进度、问题、以及最终提交都用 myteam_report（kind=progress / question / submit）。',
+            '做完之前用 myteam_evidence 记一条证据，没有证据的任务不能被完成。',
+            ...(memoryLines.length > 0 ? ['', '团队经验（hindsight，开工前先看）：', ...memoryLines] : []),
+          ].join('\n')
 
-        let delivery = { delivered: false, message: 'Agents.deliver is not wired, so the member was not told' }
-        if (deps.agents && typeof deps.agents.deliver === 'function') {
-          const sent = await deps.agents.deliver({ from: sessionId, to: memberSessionId, text: workOrder })
-          delivery = sent.ok ? { delivered: true, messageId: sent.value.messageId } : { delivered: false, message: sent.error.message }
+        /** 往成员的会话投一条消息。 */
+        const sendTo = async (to, text) => {
+          if (!deps.agents || typeof deps.agents.deliver !== 'function') {
+            return { delivered: false, message: 'Agents.deliver is not wired, so the member was not told' }
+          }
+          const sent = await deps.agents.deliver({ from: sessionId, to, text })
+          return sent.ok
+            ? { delivered: true, messageId: sent.value.messageId }
+            : { delivered: false, message: sent.error.message }
         }
+
+        let delivery = await sendTo(memberSessionId, workOrderFor(result.value.attemptId))
 
         // 送不到就**当场撤销那一次尝试**，不让任务卡在 running：
         // `task.assigned` 已经落盘了，但没人收到工作单，这个 attempt 永远不会交卷。
         // 之前的做法是 ok:true + 一句"没送到"——结果 cancel / release 全被 MEMBER_BUSY 挡住，
         // 人只能手动 revoke。补偿是第二条事件，但它属于**失败回滚**，不是第二个业务动作。
+        let attemptId = result.value.attemptId
+        if (!delivery.delivered && reboundNote === null && /unavailable|not resumable|NOT_RESUMABLE/i.test(delivery.message)) {
+          // 真机（2026-12-09）：沙盒重启后 `isLive` 看到会话还在，`sendMessage` 却报
+          // `subagent "…" is unavailable`。这时换绑一次、用**新 attempt** 重派，
+          // 比让队长手动 revoke + 再派少绕一圈；换绑不了再走下面的回滚。
+          await deps.runtime.refresh()
+          const rolledFirst = await deps.tasks.revokeTask(deps.runtime.projection, actor, {
+            taskId: args.taskId,
+            attemptId,
+            toSeq: fromSeq,
+            reason: 'work order could not be delivered to the member session',
+          })
+          if (rolledFirst.ok) await deps.runtime.refresh()
+          const rebound = rolledFirst.ok ? await rebindMember() : { ok: false, code: 'DELIVERY_FAILED', message: 'revoke failed' }
+          if (rebound.ok) {
+            memberSessionId = rebound.sessionId
+            reboundNote = rebound.note
+            let retrySeq
+            try {
+              retrySeq = await deps.seqOf(memberSessionId)
+            } catch (cause) {
+              return failure('INTERNAL', `the rebound session "${memberSessionId}" cannot be read: ${cause instanceof Error ? cause.message : String(cause)}`)
+            }
+            const again = await deps.tasks.assignTask(deps.runtime.projection, actor, {
+              taskId: args.taskId,
+              memberId: args.memberId,
+              fromSeq: retrySeq,
+              zoneMap: zones.value,
+            })
+            if (again.ok) {
+              await deps.runtime.refresh()
+              attemptId = again.value.attemptId
+              fromSeq = retrySeq
+              delivery = await sendTo(memberSessionId, workOrderFor(attemptId))
+            }
+          }
+        }
+
         if (!delivery.delivered) {
           // `assignTask` 刚写过一条事件；工具手里的 projection 可能还是旧的那份，
           // 先 refresh 再撤销，否则 revoke 会看到"没有活跃 attempt"。
           await deps.runtime.refresh()
           const rolled = await deps.tasks.revokeTask(deps.runtime.projection, actor, {
             taskId: args.taskId,
-            attemptId: result.value.attemptId,
+            attemptId,
             toSeq: fromSeq,
             reason: 'work order could not be delivered to the member session',
           })
@@ -323,11 +418,12 @@ export function createTaskTools(ctx) {
 
         return {
           ok: true,
-          attemptId: result.value.attemptId,
+          attemptId,
           delivered: true,
           rebound: reboundNote !== null,
+          retried: attemptId !== result.value.attemptId,
           message:
-            `已派给 ${args.memberId}，attempt ${result.value.attemptId}；工作单已送达成员会话` +
+            `已派给 ${args.memberId}，attempt ${attemptId}；工作单已送达成员会话` +
             (reboundNote ? `；${reboundNote}` : ''),
         }
       },

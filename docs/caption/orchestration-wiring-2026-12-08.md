@@ -79,10 +79,44 @@
 并加 `test/unit/plan-text.test.js`（两条）钉住"有任务时列出 id 与建议、空计划明说没有待派"。
 重启沙盒后同一调用返回上表第 4 行——**修好了**。
 
+## 4.1 第二轮真机：派活 → 成员交付 → 裁决 → 完成（2026-12-09）
+
+第一轮只验到"铺任务 + 排班建议"。这一轮把**整条闭环**跑完了（同一沙盒、同一会话）：
+
+| 步骤 | 真机返回 |
+|---|---|
+| 聘任三内置角色 | `member-2-1f65f6a4`(product) / `member-4-9b691ecb`(engineer) / `member-6-bec0326b`(reviewer)，各带一个会话 |
+| `myteam_plan` | `task-3…建议 member-2-1f65f6a4；候选：member-2（角色匹配、写集覆盖、在跑 0/1）、member-4（角色不符…）、member-6（角色不符…）`——**角色不符只排后面、不剔除**，设计意图在真机上成立 |
+| `myteam_task_assign`（第 1 次） | 送达成功，但触发了 rebind（冷成员）：`session-7-05cbc582（generation 2）` |
+| 成员（第 1 次） | 回了一条 `question`：「工单未包含具体的产品需求描述…以便我定义问题、用户、范围及验收标准」 |
+| `myteam_task_revoke` + 重派（第 2 次） | **`DELIVERY_FAILED`**：`subagent "session-7-05cbc582" is unavailable`（沙盒重启后 `isLive` 说还在、`sendMessage` 说不在） |
+| 修完重试逻辑后 `myteam_task_assign`（第 3 次） | **一次调用成功**：`attempt task-3-8348000b#3；工作单已送达成员会话；成员会话已换绑：session-1-fc187419（generation 3）` |
+| 成员（第 3 次，拿到带 brief 的工作单） | `progress` → `glob docs/product/**/*`（空）→ **`write docs/product/requirements.md`**（3316 字节）→ `myteam_evidence`（`evidence-3-290f1d8e`）→ `submit` |
+| `myteam_drain` | `已处理 3 条：command-8-49fc9c5b=applied, command-2-d25fdd4b=applied, command-4-c217a465=submitted` |
+| `myteam_review` | `已裁决：pass` |
+| `myteam_complete` | `任务已完成；经验已记入 bank-5-39f8d549` |
+
+**对账**（磁盘）：`<workspace>/docs/product/requirements.md` 存在，3316 字节，写入时间 19:22:26；
+`entry-6-a2e9a3a9` 的 `source = task-3-8348000b`，正文就是这次 `lesson`。落盘与工具返回一致。
+
+### 这一轮抓到并修掉的两个真问题
+
+**① 工作单不自包含**（改了 `src/app/tools/task.js`）。第一轮的工作单只有 `taskId + zone`，
+成员（product）只能回 question 问"要做什么"。现在工作单带：任务标题、**逐条编号的验收标准**、
+模板来源（`来自工作流模板 T1，Run run-…`）与队长可选的 `brief`。
+契约 [07 §7.3](../contracts/07-可复用资源与编排.md) 把这条写成要求；
+`test/integration/captain-tools.test.js` 两条测试钉住（删掉标题行后**亲眼看过它红**）。
+
+**② 投递失败没有重试**（同一个文件）。`isLive` 只问"会话在不在宿主里"，沙盒重启后它会说"在"，
+而 `sendMessage` 报 `unavailable`。现在：投递失败且错误像 `unavailable / NOT_RESUMABLE` 时，
+**自动 revoke → 换绑（spawn 新会话 + `member.rebound`）→ 用新 attempt 重派 → 再投递**；
+换绑不了才回滚。工作单文本改成 `workOrderFor(attemptId)`——重试后 attemptId 变了，
+成员拿旧 id 回执会被判 `ATTEMPT_STALE`（这个细节是测试 `ACCEPTANCE: an "unavailable" delivery retries once…` 钉住的）。
+
 ## 5. 没验到的
 
-- **派活与回执**：`myteam_task_assign` 起成员、成员回 progress/submit/evidence、drain、裁决、complete——
-  这一轮没跑（需要聘任成员 + 会话投递在宿主里成功）。实例化与排班建议这半条链已经是真机证据。
+- **多实例 / 多成员并发**：`count > 1` 的展开只有单测；真机只跑了 `count = 1` 的 `basic-delivery`。
+- **T2/T3 的后续推进**：T1 done 之后 T2 就绪、派给 engineer、再到 reviewer——这一轮停在了 T1 完成。
 - 面板 Run 排班表（契约 07 只到工具层；面板仍用现有「运行 / 任务」页展示实例化结果）。
 - `myteam_task_assign` 的 `force` 参数**没有做**：契约 07 §七 写的是"绕过角色 / 并发要用 force"，
   但当前 `assign` 本来就不按角色拒绝（只按写集拦），`force` 没有可绕过的对象；等"按角色拒绝"真的做出来再加。

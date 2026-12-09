@@ -71,11 +71,17 @@ async function setup() {
   const agents = {
     // 真宿主里 spawn provider 不能冷续（台账 §3.62）；这里用开关模拟"会话活没活"
     live: true,
+    // 模拟"isLive 说还活着、sendMessage 却说 unavailable"（沙盒重启后的真实症状）
+    failDeliverOnce: false,
     async isLive() {
       return { ok: true, value: { id: 'any', live: this.live } }
     },
     async deliver(spec) {
       delivered.push(spec)
+      if (agents.failDeliverOnce) {
+        agents.failDeliverOnce = false
+        return { ok: false, error: { message: `subagent "${spec.to}" is unavailable` } }
+      }
       return { ok: true, value: { delivered: true, messageId: 'msg-1' } }
     },
     async spawn(spec) {
@@ -478,6 +484,54 @@ test('a member writes memory through myteam_memory_note, so the captain deny lis
   }
 })
 
+test('ACCEPTANCE: the work order carries the task itself - title, acceptance, template origin and the captain brief', async () => {
+  // 真机踩过：工作单只有 taskId + zone，成员回了 question「工单未包含具体的产品需求描述」。
+  // 成员拿不到投影，工作单是它唯一的上下文，所以这三样必须在里面。
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    await s.captainTools.myteam_task_create.execute(
+      { taskId: 't1', title: '改首页', acceptance: ['能跑', '有测试'], zone: 'frontend' },
+      captainExec,
+    )
+
+    const assign = await s.captainTools.myteam_task_assign.execute(
+      { taskId: 't1', memberId: 'm1', brief: '把首页的标题改成「今日」' },
+      captainExec,
+    )
+    assert.equal(assign.ok, true, JSON.stringify(assign))
+
+    const sent = s.delivered[s.delivered.length - 1]
+    assert.match(sent.text, /任务：改首页/, 'the title is in the work order')
+    assert.match(sent.text, /验收标准/, 'the acceptance list is in the work order')
+    assert.match(sent.text, /1\. 能跑/)
+    assert.match(sent.text, /2\. 有测试/)
+    assert.match(sent.text, /这次要做的具体内容/, 'the brief is in the work order')
+    assert.match(sent.text, /把首页的标题改成/)
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('a task created without a brief still yields a work order that states title and acceptance', async () => {
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'] }, captainExec)
+    const assign = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(assign.ok, true, JSON.stringify(assign))
+    const sent = s.delivered[s.delivered.length - 1]
+    assert.match(sent.text, /任务：改首页/)
+    assert.match(sent.text, /1\. 能跑/)
+    // 没给 brief 就不该出现"队长交代"的空段落
+    assert.ok(!/这次要做的具体内容/.test(sent.text))
+  } finally {
+    s.cleanup()
+  }
+})
+
 test('the work order carries the team hindsight entries, newest first', async () => {
   const s = await setup()
   try {
@@ -729,6 +783,44 @@ test('revoke closes the live attempt, so the task can be cancelled or reassigned
 
     const cancelled = await s.captainTools.myteam_task_cancel.execute({ taskId: 't1' }, captainExec)
     assert.equal(cancelled.ok, true, JSON.stringify(cancelled))
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('ACCEPTANCE: an "unavailable" delivery retries once through a rebound session instead of making the captain redo it', async () => {
+  // 真机（2026-12-09）：沙盒重启后 isLive 看到会话还在，sendMessage 却说 subagent unavailable。
+  // 这时只回滚会让队长手动 revoke + 再派；换绑一次重派能一轮走通。
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
+    const appointed = await s.captainTools.myteam_appoint.execute(
+      { teamId: team.teamId, roleId: 'code-front', memberId: 'm1' },
+      captainExec,
+    )
+    await s.captainTools.myteam_task_create.execute({ taskId: 't1', title: '改首页', acceptance: ['能跑'], zone: 'frontend' }, captainExec)
+
+    // isLive 会说"还活着"（live 默认 true），只有投递这一步失败
+    s.agents.failDeliverOnce = true
+
+    const assigned = await s.captainTools.myteam_task_assign.execute({ taskId: 't1', memberId: 'm1' }, captainExec)
+    assert.equal(assigned.ok, true, JSON.stringify(assigned))
+    assert.equal(assigned.retried, true, 'the captain should not have to dispatch twice')
+    assert.equal(assigned.rebound, true)
+    assert.equal(assigned.attemptId, 't1#2', 'the retry runs on a fresh attempt')
+
+    assert.equal(s.delivered.length, 2, 'one failed send, one successful send')
+    assert.notEqual(s.delivered[1].to, s.delivered[0].to, 'the second send goes to the rebound session')
+    assert.match(s.delivered[1].text, /t1#2/, 'the work order names the attempt it actually owns')
+
+    await s.rt.refresh()
+    const task = s.rt.projection.entities.get('task__t1').data
+    assert.equal(task.status, 'running')
+    assert.equal(task.assignee.memberId, 'm1')
+    assert.equal(task.attempts.at(-1).id, 't1#2')
+    const member = s.rt.projection.entities.get('member__m1').data
+    assert.equal(member.sessionRef.id, s.delivered[1].to, 'the member points at the rebound session')
+    assert.ok(member.sessionRef.generation >= 2)
   } finally {
     s.cleanup()
   }
