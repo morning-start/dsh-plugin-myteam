@@ -90,11 +90,18 @@ export function planTeamCreation(projection, spec) {
   }
   if (origin.blueprintId !== undefined) origin.blueprintHash = spec.blueprintHash ?? null
 
+  // 并发闸门（契约 07 §7.2 R3）：默认 1；从蓝图建队时由 orchestration 传入 defaults.concurrency。
+  const concurrency = spec.concurrency ?? 1
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8) {
+    return fail('INVALID_PAYLOAD', 'team concurrency must be an integer 1-8')
+  }
+
   return ok({
     name: spec.name.trim(),
     goal: spec.goal.trim(),
     captainSession: spec.captainSession,
     fromTeamDef: spec.fromTeamDef ?? null,
+    concurrency,
     ...origin,
   })
 }

@@ -141,6 +141,8 @@ export function createOrchestrationCommands(deps) {
       name: input.name,
       goal: input.goal,
       captainSession: input.captainSession,
+      // 并发闸门：从蓝图 defaults.concurrency 固化到这支队（契约 07 §7.2 R3）
+      concurrency: blueprint.defaults?.concurrency ?? 1,
       blueprintId: blueprint.id,
       blueprintHash: blueprint.meta?.contentHash ?? null,
       workflowId: blueprint.workflowId,

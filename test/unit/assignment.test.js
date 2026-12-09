@@ -211,3 +211,103 @@ test('after the assignment the board shows the task as running', () => {
   assert.deepEqual(board.columns.running, ['t1'])
   assert.deepEqual(board.columns.ready, [])
 })
+
+// ---------------------------------------------------------------- 并发闸门（契约 07 §7.2 R3）
+
+/** 一支 team concurrency=1 的队 + m1 已经接了一个在跑任务 */
+const oneConcurrent = (extra = []) =>
+  projectOf([
+    teamCreated('core', 100, '核心队', { concurrency: 1 }),
+    memberAppointed({ id: 'm1', at: 110, sessionRef: SESSION, writeSet: { patterns: ['src/web/**'] } }),
+    task('t-a', [], null, 120),
+    makeEvent({
+      type: 'task.assigned',
+      kind: 'task',
+      id: 't-a',
+      revision: 2,
+      at: 121,
+      payload: { memberId: 'm1', attemptId: 't-a#1', sessionRef: SESSION, fromSeq: 0 },
+    }),
+    ...extra,
+  ])
+
+test('assigning a second task to a member already at the team concurrency is refused (R3)', () => {
+  // 默认 concurrency 1；m1 已在跑 t-a
+  const projection = oneConcurrent([task('t-b')])
+  const result = planAssignment(projection, spec({ taskId: 't-b' }))
+  assert.equal(result.ok, false)
+  assert.equal(/** @type {any} */ (result).error.code, 'CONCURRENCY_EXCEEDED')
+  assert.match(/** @type {any} */ (result).error.message, /1\/1/)
+  assert.equal(/** @type {any} */ (result).error.retryable, true, 'it becomes assignable once t-a converges')
+})
+
+test('the concurrency gate counts running AND gate tasks, not done ones', () => {
+  // 手上有一个 done 任务不占位：还能再派
+  const doneThenAssign = projectOf([
+    teamCreated('core', 100, '核心队', { concurrency: 1 }),
+    memberAppointed({ id: 'm1', at: 110, sessionRef: SESSION, writeSet: { patterns: ['src/web/**'] } }),
+    task('t-a', [], null, 120),
+    makeEvent({ type: 'task.assigned', kind: 'task', id: 't-a', revision: 2, at: 121, payload: { memberId: 'm1', attemptId: 't-a#1', fromSeq: 0 } }),
+    makeEvent({ type: 'evidence.recorded', kind: 'evidence', id: 'e-a', revision: 1, at: 122, actor: { kind: 'member', teamId: 'core', memberId: 'm1', session: { host: 'dsh', id: 's1' } }, payload: { taskId: 't-a', attemptId: 't-a#1', kind: 'note', summary: '做了' } }),
+    makeEvent({ type: 'task.submitted', kind: 'task', id: 't-a', revision: 3, at: 123, payload: { attemptId: 't-a#1', toSeq: 1 } }),
+    makeEvent({ type: 'task.verdict', kind: 'task', id: 't-a', revision: 4, at: 124, payload: { attemptId: 't-a#1', outcome: 'pass' } }),
+    makeEvent({ type: 'task.completed', kind: 'task', id: 't-a', revision: 5, at: 125, payload: { attemptId: 't-a#1' } }),
+    task('t-b', [], null, 126),
+  ])
+  assert.equal(planAssignment(doneThenAssign, spec({ taskId: 't-b' })).ok, true, 'done does not occupy a slot')
+
+  // 一个 gate 的任务占位：并发 2 才放行第二个
+  const gateOccupies = projectOf([
+    teamCreated('core', 100, '核心队', { concurrency: 2 }),
+    memberAppointed({ id: 'm1', at: 110, sessionRef: SESSION, writeSet: { patterns: ['src/web/**'] } }),
+    task('t-a', [], null, 120),
+    makeEvent({ type: 'task.assigned', kind: 'task', id: 't-a', revision: 2, at: 121, payload: { memberId: 'm1', attemptId: 't-a#1', fromSeq: 0 } }),
+    makeEvent({ type: 'task.submitted', kind: 'task', id: 't-a', revision: 3, at: 122, payload: { attemptId: 't-a#1', toSeq: 1 } }),
+    task('t-b', [], null, 123),
+    task('t-c', [], null, 124),
+  ])
+  // concurrency 2：t-b 还能派（占 1 个 running），t-c 被拒（2 个在跑/gate）
+  const second = planAssignment(gateOccupies, spec({ taskId: 't-b' }))
+  assert.equal(second.ok, true)
+  const afterSecond = projectOf([
+    teamCreated('core', 100, '核心队', { concurrency: 2 }),
+    memberAppointed({ id: 'm1', at: 110, sessionRef: SESSION, writeSet: { patterns: ['src/web/**'] } }),
+    task('t-a', [], null, 120),
+    makeEvent({ type: 'task.assigned', kind: 'task', id: 't-a', revision: 2, at: 121, payload: { memberId: 'm1', attemptId: 't-a#1', fromSeq: 0 } }),
+    makeEvent({ type: 'task.submitted', kind: 'task', id: 't-a', revision: 3, at: 122, payload: { attemptId: 't-a#1', toSeq: 1 } }),
+    task('t-b', [], null, 123),
+    makeEvent({ type: 'task.assigned', kind: 'task', id: 't-b', revision: 2, at: 124, payload: { memberId: 'm1', attemptId: 't-b#1', fromSeq: 0 } }),
+    task('t-c', [], null, 125),
+  ])
+  const third = planAssignment(afterSecond, spec({ taskId: 't-c' }))
+  assert.equal(third.ok, false)
+  assert.equal(/** @type {any} */ (third).error.code, 'CONCURRENCY_EXCEEDED')
+})
+
+test('force:true deliberately overloads the member past the concurrency', () => {
+  const projection = oneConcurrent([task('t-b')])
+  const result = planAssignment(projection, spec({ taskId: 't-b', force: true }))
+  assert.equal(result.ok, true, 'force bypasses the gate')
+})
+
+test('a higher team concurrency lets the same member take more tasks', () => {
+  const projection = projectOf([
+    teamCreated('core', 100, '核心队', { concurrency: 3 }),
+    memberAppointed({ id: 'm1', at: 110, sessionRef: SESSION, writeSet: { patterns: ['src/web/**'] } }),
+    task('t-a', [], null, 120),
+    makeEvent({ type: 'task.assigned', kind: 'task', id: 't-a', revision: 2, at: 121, payload: { memberId: 'm1', attemptId: 't-a#1', fromSeq: 0 } }),
+    task('t-b', [], null, 122),
+    task('t-c', [], null, 123),
+  ])
+  assert.equal(planAssignment(projection, spec({ taskId: 't-b' })).ok, true)
+  const after = projectOf([
+    teamCreated('core', 100, '核心队', { concurrency: 3 }),
+    memberAppointed({ id: 'm1', at: 110, sessionRef: SESSION, writeSet: { patterns: ['src/web/**'] } }),
+    task('t-a', [], null, 120),
+    makeEvent({ type: 'task.assigned', kind: 'task', id: 't-a', revision: 2, at: 121, payload: { memberId: 'm1', attemptId: 't-a#1', fromSeq: 0 } }),
+    task('t-b', [], null, 122),
+    makeEvent({ type: 'task.assigned', kind: 'task', id: 't-b', revision: 2, at: 124, payload: { memberId: 'm1', attemptId: 't-b#1', fromSeq: 0 } }),
+    task('t-c', [], null, 125),
+  ])
+  assert.equal(planAssignment(after, spec({ taskId: 't-c' })).ok, true)
+})

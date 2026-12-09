@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 分配（F10）的规则 —— 纯函数。
  *
  * 一条分配要同时过五关，而这五关来自五个不同的地方：
@@ -8,6 +8,7 @@
  * | 状态 | 只有 `planned` 能派 | T2（`task-machine.TRANSITIONS`） |
  * | 依赖 | 依赖全 `done` | T6 —— **`cancelled` 不算 done** |
  * | 成员 | 存在、可读、`active` | M4 |
+ * | 并发 | 在跑/gate 任务数 < 团队 `concurrency`（可 `force` 绕过） | 契约 07 §7.2 R3 |
  * | 边界 | 任务 zone ⊆ 成员写集 | C18 |
  * | 会话 | 有会话才能开工 | G3（没有会话的 Attempt 事后审不了） |
  *
@@ -35,7 +36,7 @@ import { ENTITY_STATE, listOf } from './projection/core.js'
  * 分配前的全部判定，成功时返回 `task.assigned` 的 payload。
  *
  * @param {import('./projection/core.js').Projection} projection
- * @param {{ taskId: string, memberId: string, sessionRef?: unknown, fromSeq?: number, zoneMap: { zones: Record<string, readonly string[]> } }} spec
+ * @param {{ taskId: string, memberId: string, sessionRef?: unknown, fromSeq?: number, zoneMap: { zones: Record<string, readonly string[]> }, concurrency?: number, force?: boolean }} spec
  * @returns {{ ok: true, value: object } | { ok: false, error: { code: string, message: string, retryable: boolean } }}
  */
 export function planAssignment(projection, spec) {
@@ -90,6 +91,36 @@ export function planAssignment(projection, spec) {
   const member = memberRecord.data
   if (member.status !== 'active') {
     return fail('MEMBER_NOT_ACTIVE', `member "${spec.memberId}" is ${member.status}; cannot take new work`)
+  }
+
+  // 并发闸门（契约 07 §7.2 R3）：成员手上在跑/待裁决的任务数 < 团队 concurrency（默认 1）。
+  // 这是**真闸门**，不是建议——一个人同时压太多活，每一件都做不深。队长确实要超载时用 force 显式绕过，
+  // 返回里写明绕过了哪一条（模型把它当一次有意的超载记录，而不是无意的重复派活）。
+  // 上限从这支队的 concurrency 读（建队时从蓝图固化）；调用方显式传了 `spec.concurrency` 则听调用方的。
+  const teamRecord = projection.entities.get(`team__${member.teamId}`)
+  const teamConcurrency = teamRecord?.state === ENTITY_STATE.OK ? /** @type {any} */ (teamRecord).data?.concurrency : null
+  const concurrency =
+    Number.isInteger(spec.concurrency) && /** @type {number} */ (spec.concurrency) >= 1
+      ? /** @type {number} */ (spec.concurrency)
+      : Number.isInteger(teamConcurrency) && /** @type {number} */ (teamConcurrency) >= 1
+        ? /** @type {number} */ (teamConcurrency)
+        : 1
+  let active = 0
+  for (const record of listOf(projection, 'task')) {
+    if (record.state !== ENTITY_STATE.OK) continue
+    const data = record.data
+    if (data.assignee?.memberId !== spec.memberId) continue
+    // 在跑 / 待裁决才算占位；done / cancelled / archived 不占
+    if (data.status === 'running' || data.status === 'gate') active += 1
+  }
+  if (active >= concurrency && spec.force !== true) {
+    return fail(
+      'CONCURRENCY_EXCEEDED',
+      `member "${spec.memberId}" already has ${active}/${concurrency} task(s) running or waiting for review; ` +
+        `assigning another would exceed the team's concurrency. Pick a different member, or pass force:true to ` +
+        'overload this one on purpose',
+      true,
+    )
   }
 
   // C18：任务 zone ⊆ 成员写集。任务没写 zone 就表示"不限定区域"，直接过。

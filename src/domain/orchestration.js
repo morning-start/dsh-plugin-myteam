@@ -171,8 +171,14 @@ export function rankCandidates(projection, scope) {
   if (!team || team.state !== ENTITY_STATE.OK) {
     return fail('NOT_FOUND', `team "${scope.teamId}" does not exist or cannot be read`)
   }
+  // 并发上限：显式传了就听调用方的；没传就从这支队的 concurrency 读（建队时从蓝图固化，默认 1）。
+  // 派活闸门（planAssignment）与排班建议（这里）因此读同一个数，不会"面板说能派、assign 却拒"。
   const concurrency =
-    Number.isInteger(scope.concurrency) && Number(scope.concurrency) >= 1 ? Number(scope.concurrency) : DEFAULT_CONCURRENCY
+    Number.isInteger(scope.concurrency) && Number(scope.concurrency) >= 1
+      ? Number(scope.concurrency)
+      : Number.isInteger(team.data?.concurrency) && /** @type {number} */ (team.data.concurrency) >= 1
+        ? /** @type {number} */ (team.data.concurrency)
+        : DEFAULT_CONCURRENCY
 
   const allTasks = listOf(projection, 'task').filter((record) => record.state === ENTITY_STATE.OK)
   const statusById = new Map(allTasks.map((record) => [record.id, record.data.status]))
@@ -331,8 +337,14 @@ export function planRun(projection, runId, options = {}) {
   const statusOf = new Map(allTasks.map((item) => [item.id, item.data.status]))
   const mineIds = new Set(mine.map((item) => item.id))
 
+  const teamRecord = projection.entities.get(`team__${run.teamId}`)
+  const teamConcurrency = teamRecord?.state === ENTITY_STATE.OK ? /** @type {any} */ (teamRecord).data?.concurrency : null
   const concurrency =
-    Number.isInteger(options.concurrency) && Number(options.concurrency) >= 1 ? Number(options.concurrency) : DEFAULT_CONCURRENCY
+    Number.isInteger(options.concurrency) && Number(options.concurrency) >= 1
+      ? Number(options.concurrency)
+      : Number.isInteger(teamConcurrency) && teamConcurrency >= 1
+        ? /** @type {number} */ (teamConcurrency)
+        : DEFAULT_CONCURRENCY
 
   /** @type {Map<string, any>} */
   const suggestionRows = new Map()

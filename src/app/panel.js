@@ -268,6 +268,7 @@ export function buildPanelSnapshot(projection, options = {}) {
       name: record.data.name,
       goal: record.data.goal,
       status: record.data.status,
+      concurrency: record.data.concurrency ?? 1,
       captain: {
         sessionId: record.data.captain?.sessionId ?? null,
         generation: record.data.captain?.generation ?? null,

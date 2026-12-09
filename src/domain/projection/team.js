@@ -31,12 +31,19 @@ export const teamReducers = {
       origin[field] = value
     }
 
+    // 并发闸门（契约 07 §7.2 R3）：建队时从蓝图 `defaults.concurrency` 固化；老事件没有就默认 1。
+    const concurrency = payload?.concurrency ?? 1
+    if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 8) {
+      return bad('team.created concurrency must be an integer 1-8')
+    }
+
     return ok({
       id: event.entity.id,
       name: payload.name.trim(),
       goal: payload.goal.trim(),
       status: 'active',
       fromTeamDef: payload.fromTeamDef ?? null,
+      concurrency,
       ...origin,
       captain: {
         // 字段叫 sessionId 就**存字符串**。第一版存的是整个 `{host,id}` 对象，

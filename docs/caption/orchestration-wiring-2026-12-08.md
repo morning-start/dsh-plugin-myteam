@@ -290,17 +290,50 @@ nor in the global library`，而文件确实在 `<workspace>/.myteam/workflows/`
 顶部统计仍是「4 个团队」——它数的是投影里的团队实体，解散的也在里面（团队页也照样列出并标「已解散」）。
 计数与列表一致，所以不算错；如果以后要"只数在册"，两处要一起改。
 
+## 4.7 第八轮：并发上限变成真闸门（2026-12-09）
+
+真机核对排班表时发现一个措辞与实现不一致的地方：**并发上限只是建议，不是约束**。
+`myteam_plan` / 面板会显示「在跑 1/1」，但 `myteam_task_assign` 只按写集拦，第二个任务照样派得出去——
+一个成员被悄悄压上两条任务，而编排视图还标着「满了」。这与"让 lead 合适地安排每个队员"是冲突的。
+
+用户拍板：**在 assign 加并发闸门 + force 参数**（契约 07 §7.2 R3 从建议变真闸门）。
+
+### 做了什么
+
+1. `team.created` 带上 `concurrency`（从蓝图 `defaults.concurrency` 固化，默认 1，1–8 合法）。
+   team 投影、`planTeamCreation`、蓝图建队都接上；面板团队卡显示 `concurrency`。
+   老事件没有这字段，默认 1——向后兼容，不重放。
+2. `planAssignment` 加并发闸门：成员在跑/gate 任务数 ≥ concurrency 时拒绝（`CONCURRENCY_EXCEEDED`，
+   写进错误码 02），`force:true` 显式绕过。**force 终于有了可绕过的对象**——契约 §7.2 当年写"等按角色拒绝做出来再加 force"，
+   但"按并发拒绝"现在就值得有 escape hatch。
+3. `myteam_task_assign` 加 `force` 参数，从团队读 concurrency；返回里写明「force：绕过了并发上限，这次是有意超载」。
+4. `rankCandidates` / `planRun` 不显式传时从团队 concurrency 读——**排班建议与派活闸门读同一个数**，
+   不会"面板说能派、assign 却拒"。`myteam_create_team` 也接受 `concurrency` 参数。
+
+### 判据（三条都过）
+
+- `npm test` **763 pass**（新增 unit 4 条 + integration 1 条，都在测"第二个任务被拒 + force 放行 + 被拒不写事件"）。
+- **新增守卫看过它红**：把闸门那行改成 `if (false && …)`，4 条并发测试立刻全红，再改回来全绿。
+- `dsh_project_check` 12 pass；`dsh_plugin_check` 0 fail。
+- 沙盒重启后面板团队卡真实显示 `concurrency=1`（`team-1-0a25eaef` 等四支都是 1）。
+
+### 为什么这样定（记下来）
+
+| 决定 | 理由 |
+|---|---|
+| R3 是闸门，R1/R2/R5 仍是建议 | 并发占位是"别同时压太多活"，可被 `force` 有意覆盖；角色匹配是"更合适"、写集越界是真边界（`force` 救不了，那是安全） |
+| 并发从**团队**读，不是从 assign 参数读 | 蓝图 `defaults.concurrency` 在建队时固化到这支队；plan 与 assign 都读它，避免"每派一次都要重传"和"传错口径" |
+| 老团队默认 1 | 老事件没有 `concurrency`，reducer 缺省给 1；不为了新字段重放历史 |
+
 ## 5. 没验到的
 
-- **多成员并发**：同一角色同时跑两个任务（并发上限拦住第二个）只有单测；真机里 `count = 2` 的两个实例
-  是同一个人在跑（一个完成、另一个还 planned）。
-- `myteam_task_assign` 的 `force` 参数**没有做**：契约 07 §七 写的是"绕过角色 / 并发要用 force"，
-  但当前 `assign` 本来就不按角色拒绝（只按写集拦），`force` 没有可绕过的对象；等"按角色拒绝"真的做出来再加。
+- `myteam_task_assign` 的 `force` 参数**在真机上没验到"超载派活成功"那一半**——沙盒成员会话投递仍不稳定，
+  但 gate 在 `planAssignment` 里、发生在投递之前，unit + integration 已证明"第三个任务被拒、force 放行、被拒不写事件"。
 - **写文件守卫的拒绝理由**（§4.4 末段）：把 absolute / escapes / empty 混成一句，成员只能靠重试；
   改它要动热路径并再验一轮，留给下一批。
 
 > 已补验：多实例展开与"依赖全部实例"（§4.4）、写集冲突与按蓝图建队（§4.5）、
-> 面板编排视图与空队收尾（§4.6）。
+> 面板编排视图与空队收尾（§4.6）、并发上限变真闸门（§4.7）。
 
 ## 6. 沙盒"全局测试模型"不可用（引擎与 DSH 版本错配）
 

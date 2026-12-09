@@ -131,7 +131,7 @@ export function createTaskCommands(deps) {
      * 这一层不替它猜。
      * @param {import('../domain/projection/core.js').Projection} projection
      * @param {any} actor
-     * @param {{ taskId: string, memberId: string, fromSeq: number, sessionRef?: unknown, zoneMap: { zones: Record<string, readonly string[]> } }} input
+     * @param {{ taskId: string, memberId: string, fromSeq: number, sessionRef?: unknown, zoneMap: { zones: Record<string, readonly string[]> }, concurrency?: number, force?: boolean }} input
      */
     async assignTask(projection, actor, input) {
       const authorized = requireCaptain(actor)

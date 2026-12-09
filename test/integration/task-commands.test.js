@@ -205,6 +205,41 @@ test('assignTask refuses an out-of-scope task and writes nothing (C18)', async (
   assert.equal(projection.entities.get('task__t1').data.status, 'planned')
 })
 
+test('assignTask refuses a second task to a member already at the team concurrency (R3), and force bypasses it', async () => {
+  const { store, clock, commands } = setup()
+  // team concurrency 2：先派两个在跑任务，第三个被拒，force 放行
+  await store.append(makeEvent({ type: 'team.created', kind: 'team', id: 'core', revision: 1, at: clock.now(), payload: { name: '核心队', goal: 'x', concurrency: 2, captainSession: { host: 'dsh', id: 's' } } }))
+  await store.append(
+    makeEvent({
+      type: 'member.appointed',
+      kind: 'member',
+      id: 'm1',
+      revision: 1,
+      at: clock.now(),
+      payload: { teamId: 'core', roleId: 'code-front', roleHash: 'sha256:a', instanceName: '前端-1', writeSet: { patterns: ['src/web/**'], hash: 'h' }, sessionRef: { sessionId: 's-m1', generation: 1 } },
+    }),
+  )
+  for (const id of ['t1', 't2']) {
+    await store.append(makeEvent({ type: 'task.created', kind: 'task', id, revision: 1, at: clock.now(), payload: { title: `任务 ${id}`, acceptance: ['x'], priority: 1, zone: 'frontend' } }))
+  }
+  await store.append(makeEvent({ type: 'task.created', kind: 'task', id: 't3', revision: 1, at: clock.now(), payload: { title: '任务 t3', acceptance: ['x'], priority: 1, zone: 'frontend' } }))
+
+  const first = await commands.assignTask(await projectionOf(store), captain, { taskId: 't1', memberId: 'm1', fromSeq: 0, zoneMap })
+  assert.equal(first.ok, true)
+  const second = await commands.assignTask(await projectionOf(store), captain, { taskId: 't2', memberId: 'm1', fromSeq: 1, zoneMap })
+  assert.equal(second.ok, true, 'second within concurrency 2 is allowed')
+
+  const before = store.size
+  const third = await commands.assignTask(await projectionOf(store), captain, { taskId: 't3', memberId: 'm1', fromSeq: 2, zoneMap })
+  assert.equal(third.ok, false)
+  assert.equal(/** @type {any} */ (third).error.code, 'CONCURRENCY_EXCEEDED')
+  assert.equal(store.size, before, 'a refused assignment must not reach storage')
+
+  const forced = await commands.assignTask(await projectionOf(store), captain, { taskId: 't3', memberId: 'm1', fromSeq: 2, zoneMap, force: true })
+  assert.equal(forced.ok, true, 'force:true deliberately overloads the member')
+  assert.equal(store.size, before + 1, 'the forced assignment writes exactly one event')
+})
+
 test('only the captain assigns work', async () => {
   const { store, commands } = setup()
   const result = await commands.assignTask(await projectionOf(store), memberActor('m1'), { taskId: 't1', memberId: 'm1', fromSeq: 0, zoneMap })

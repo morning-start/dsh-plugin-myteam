@@ -166,7 +166,8 @@ export function createTaskTools(ctx) {
       description:
         'Assign a planned task to a member. The task starts running with an attempt; the member must be told its attempt id. ' +
         'The work order carries the task title, its acceptance criteria and your brief, because the member only sees it: ' +
-        'a task without those is a task nobody can do.',
+        'a task without those is a task nobody can do. ' +
+        'Assigning past the team concurrency is refused (CONCURRENCY_EXCEEDED) unless force:true, which deliberately overloads the member.',
       parameters: {
         type: 'object',
         properties: {
@@ -177,6 +178,12 @@ export function createTaskTools(ctx) {
             description:
               'what this particular run of the task is about: the requirement, the input, the constraint. ' +
               'Templates describe a category of work; only you know this instance',
+          },
+          force: {
+            type: 'boolean',
+            description:
+              'deliberately assign past the team concurrency (the member already runs the max). ' +
+              'Use only when one member truly must do two things at once; the return states that the limit was overridden',
           },
         },
         required: ['taskId', 'memberId'],
@@ -274,6 +281,9 @@ export function createTaskTools(ctx) {
           memberId: args.memberId,
           fromSeq,
           zoneMap: zones.value,
+          // 并发闸门（契约 07 §7.2 R3）：读这支队的 concurrency（建队时从蓝图固化，默认 1）
+          concurrency: deps.runtime.projection.entities.get(`team__${member.data.teamId}`)?.data?.concurrency ?? 1,
+          force: args.force === true,
         })
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
 
@@ -386,6 +396,8 @@ export function createTaskTools(ctx) {
               memberId: args.memberId,
               fromSeq: retrySeq,
               zoneMap: zones.value,
+              concurrency: deps.runtime.projection.entities.get(`team__${member.data.teamId}`)?.data?.concurrency ?? 1,
+              force: args.force === true,
             })
             if (again.ok) {
               await deps.runtime.refresh()
@@ -424,6 +436,7 @@ export function createTaskTools(ctx) {
           retried: attemptId !== result.value.attemptId,
           message:
             `已派给 ${args.memberId}，attempt ${attemptId}；工作单已送达成员会话` +
+            (args.force === true ? '（force：绕过了并发上限，这次是有意超载）' : '') +
             (reboundNote ? `；${reboundNote}` : ''),
         }
       },

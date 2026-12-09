@@ -56,7 +56,7 @@ export function createTeamCommands(deps) {
      * F5 建队。队长的会话在建立时就绑上了（唯一内建结构：队长 → 成员）。
      * @param {import('../domain/projection/core.js').Projection} projection
      * @param {any} actor
-     * @param {{ teamId?: string, name: string, goal: string, captainSession: unknown, fromTeamDef?: string | null, blueprintId?: string, blueprintHash?: string | null, workflowId?: string }} input
+     * @param {{ teamId?: string, name: string, goal: string, captainSession: unknown, concurrency?: number, fromTeamDef?: string | null, blueprintId?: string, blueprintHash?: string | null, workflowId?: string }} input
      */
     async createTeam(projection, actor, input) {
       const authorized = requireCaptain(actor)

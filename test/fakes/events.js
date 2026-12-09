@@ -46,14 +46,19 @@ export function makeEvent({ type, kind, id, revision, payload = null, actor = ca
 }
 
 /** 建队的标准事件。 */
-export function teamCreated(id = 'core', at = 100, name = '核心队') {
+export function teamCreated(id = 'core', at = 100, name = '核心队', options = {}) {
   return makeEvent({
     type: 'team.created',
     kind: 'team',
     id,
     revision: 1,
     at,
-    payload: { name, goal: '把东西做出来', captainSession: { host: 'dsh', id: 's-cap' } },
+    payload: {
+      name,
+      goal: '把东西做出来',
+      captainSession: { host: 'dsh', id: 's-cap' },
+      ...(options.concurrency === undefined ? {} : { concurrency: options.concurrency }),
+    },
   })
 }
 

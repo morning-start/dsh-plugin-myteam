@@ -81,6 +81,11 @@ export function createTeamTools(ctx) {
           teamId: teamIdParam,
           name: { type: 'string', description: 'a short human name for the team' },
           goal: { type: 'string', description: 'what this team is for, in one sentence' },
+          concurrency: {
+            type: 'integer',
+            description: 'how many tasks one member may run at once; the assign gate refuses past this unless force (default 1). ' +
+              'From a blueprint this is taken from its defaults.concurrency',
+          },
           blueprintId: {
             type: 'string',
             description:
@@ -139,6 +144,7 @@ export function createTeamTools(ctx) {
           teamId: args.teamId,
           name: args.name,
           goal: args.goal,
+          concurrency: args.concurrency,
           // 队长就是按这个会话认出来的，不需要调用方声明
           captainSession: actor.session,
         })
