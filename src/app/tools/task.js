@@ -484,7 +484,10 @@ export function createTaskTools(ctx) {
 
     build({
       name: 'myteam_review',
-      description: 'Judge a submitted attempt. A pass leaves the task at the gate; a fail returns it to the pool.',
+      description:
+        'Judge a submitted attempt. A pass leaves the task at the gate; a fail returns it to the pool. ' +
+        'decision is separate: it is the reviewer\'s verdict on the work being reviewed (pass/fail), ' +
+        'so a review task can pass while its report says the deliverable failed.',
       parameters: {
         type: 'object',
         properties: {
@@ -492,13 +495,23 @@ export function createTaskTools(ctx) {
           attemptId: { type: 'string' },
           outcome: { type: 'string', enum: ['pass', 'fail', 'blocked'] },
           note: { type: 'string', description: 'why; a fail without a reason leaves the member guessing' },
+          decision: {
+            type: 'string',
+            enum: ['pass', 'fail'],
+            description:
+              'the conclusion this review reached about the deliverable (not about the review task itself); ' +
+              'a run cannot complete while any task\'s latest decision is fail',
+          },
         },
         required: ['taskId', 'attemptId', 'outcome', 'note'],
       },
       async run(args, actor, sessionId) {
         const result = await deps.tasks.review(deps.runtime.projection, actor, args)
         if (!result.ok) return { ok: false, code: result.error.code, message: result.error.message }
-        return { ok: true, message: `已裁决：${args.outcome}` }
+        return {
+          ok: true,
+          message: `已裁决：${args.outcome}${args.decision ? `（审查结论 ${args.decision}）` : ''}`,
+        }
       },
     }),
 

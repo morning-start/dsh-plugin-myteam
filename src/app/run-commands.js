@@ -148,10 +148,22 @@ export function createRunCommands(deps) {
       const existing = requireRun(projection, input.runId)
       if (!existing.ok) return existing
 
-      const completion = completionOf(existing.value.data, (taskId) => {
-        const record = projection.entities.get(`task__${taskId}`)
-        return record?.state === ENTITY_STATE.OK ? record.data?.status ?? null : null
-      })
+      const completion = completionOf(
+        existing.value.data,
+        (taskId) => {
+          const record = projection.entities.get(`task__${taskId}`)
+          return record?.state === ENTITY_STATE.OK ? record.data?.status ?? null : null
+        },
+        // 最新一次裁决里的审查结论（契约 07 §八-1）：任务 done 不代表审查报告没问题
+        (taskId) => {
+          const record = projection.entities.get(`task__${taskId}`)
+          if (!record || record.state !== ENTITY_STATE.OK) return null
+          const verdicts = record.data?.verdicts ?? []
+          const latest = verdicts[verdicts.length - 1]
+          if (!latest || latest.decision === undefined) return null
+          return { decision: latest.decision, note: latest.note }
+        },
+      )
       if (!completion.ok) return completion
 
       const event = createEvent({

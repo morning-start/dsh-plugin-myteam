@@ -6,6 +6,7 @@ import { createTaskCommands } from '../../src/app/task-commands.js'
 import { createTeamCommands } from '../../src/app/team-commands.js'
 import { createRunCommands } from '../../src/app/run-commands.js'
 import { foldEvents } from '../../src/domain/projection/index.js'
+import { BLUEPRINTS_DIR, WORKFLOWS_DIR } from '../../src/kernel/paths.js'
 import { workflowHashOf } from '../../src/domain/workflow.js'
 import { blueprintHashOf } from '../../src/domain/blueprint.js'
 import { captainActor } from '../fakes/events.js'
@@ -45,7 +46,7 @@ function blueprint(overrides = {}) {
       { roleId: 'reviewer', count: 1 },
     ],
     workflowId: 'basic-delivery',
-    defaults: { concurrency: 2 },
+    defaults: { concurrency: 2, boardColumns: ['planned', 'running', 'gate', 'done', 'cancelled'], laneBy: 'member', gates: ['command', 'review'] },
     meta: meta(),
     ...overrides,
   }
@@ -86,13 +87,22 @@ function clockAndIds() {
 }
 
 /**
- * @param {{ workflows?: Record<string, any>, blueprints?: Record<string, any>, roles?: Record<string, any> }} defs
+ * @param {{ workflows?: Record<string, any>, blueprints?: Record<string, any>, roles?: Record<string, any>,
+ *           projectWorkflows?: Record<string, any>, projectBlueprints?: Record<string, any> }} defs
+ *   `workflows` / `blueprints` 是**全局库**；`projectWorkflows` / `projectBlueprints` 是项目定义。
+ *   默认项目为空 —— 与老测试一致（那时所有读取都落在全局库）。
  */
 function harness(defs = {}) {
   const { events, store } = memoryStore()
   const { clock, ids } = clockAndIds()
   const folded = foldEvents(events)
   assert.equal(folded.ok, true)
+  // 真实的 `runtime.definitionsFor(root)` 返回的是 **DefinitionStore**（根 = `<root>/.myteam`），
+  // 按 `workflows/<id>.json` 这种相对路径读；这里照那个形状来，否则测试会替真实代码兜底。
+  const projectStore = definitionStoreOf({
+    [WORKFLOWS_DIR]: defs.projectWorkflows ?? {},
+    [BLUEPRINTS_DIR]: defs.projectBlueprints ?? {},
+  })
   const rt = {
     projection: folded.value,
     async refresh() {
@@ -100,10 +110,7 @@ function harness(defs = {}) {
       this.projection = again.value
       return { ok: true }
     },
-    definitionsFor: () => ({
-      workflow: projectRepo(defs.workflows),
-      blueprint: projectRepo(defs.blueprints),
-    }),
+    definitionsFor: () => projectStore,
     zoneMap: async () => ({ ok: true, value: zoneMap }),
     rolesFor: () => projectRepo(defs.roles),
   }
@@ -128,6 +135,32 @@ function projectRepo(table = {}) {
     async read(id) {
       if (!table || !(id in table)) return { ok: false, error: { code: 'NOT_FOUND', message: `no ${id}`, retryable: false } }
       return { ok: true, value: table[id] }
+    },
+  }
+}
+
+/**
+ * `DefinitionStore` 的形状：`read('workflows/<id>.json')` 返回解析后的值；
+ * 文件不存在时**抛 ENOENT**（真实实现是 `fs.readFile` 抛错，`definition-repository` 据此报 NOT_FOUND）。
+ * @param {Record<string, Record<string, any>>} byDir
+ */
+function definitionStoreOf(byDir) {
+  const enoent = () => Object.assign(new Error('ENOENT: no such file or directory'), { code: 'ENOENT' })
+  return {
+    async read(relPath) {
+      const [dir, file] = String(relPath).split('/')
+      if (!file || !file.endsWith('.json')) throw enoent()
+      const id = file.slice(0, -'.json'.length)
+      const table = byDir[dir]
+      if (!table || !(id in table)) throw enoent()
+      return structuredClone(table[id])
+    },
+    async list(dir) {
+      return Object.keys(byDir[dir] ?? {}).map((id) => `${id}.json`)
+    },
+    async write() {},
+    async remove() {
+      return false
     },
   }
 }
@@ -211,10 +244,10 @@ test('an existing run must pin the same workflow snapshot: drift is WORKFLOW_DRI
   assert.equal(first.ok, true, JSON.stringify(first))
   await h.rt.refresh()
 
-  // 定义变了（v2），旧 Run 的快照对不上
+  // 定义变了（v2），旧 Run 的快照对不上。把 v2 放进**项目**定义里（项目优先于全局）
   const edited = workflow({ meta: meta(2) })
   const h2defs = { 'basic-delivery': edited }
-  h.rt.definitionsFor = () => ({ workflow: projectRepo(h2defs), blueprint: projectRepo({}) })
+  h.rt.definitionsFor = () => definitionStoreOf({ [WORKFLOWS_DIR]: h2defs, [BLUEPRINTS_DIR]: {} })
   h.orchestration = createOrchestrationCommands({
     runtime: h.rt,
     teams: h.teams,
@@ -232,6 +265,21 @@ test('an existing run must pin the same workflow snapshot: drift is WORKFLOW_DRI
   )
   assert.equal(drifted.ok, false)
   assert.equal(drifted.error.code, 'WORKFLOW_DRIFT')
+})
+
+test('ACCEPTANCE: a workflow defined in the project wins over the global one with the same id', async () => {
+  // 真机踩过：把 DefinitionStore 当成 {workflow, blueprint} 仓库用，项目定义从来没被读过，
+  // 永远回退全局库。这条钉住"项目优先"真的生效。
+  const h = harness({
+    workflows: { 'basic-delivery': workflow({ goal: '全局版', meta: meta(1) }) },
+    projectWorkflows: { 'basic-delivery': workflow({ goal: '项目版', meta: meta(3) }) },
+  })
+  h.events.push(teamEvent())
+  await h.rt.refresh()
+  const applied = await h.orchestration.applyWorkflow(h.rt.projection, captain, { workflowId: 'basic-delivery' }, 'E:/ws')
+  assert.equal(applied.ok, true, JSON.stringify(applied))
+  assert.equal(applied.value.from, 'project')
+  assert.equal(applied.value.workflowRevision, 3, 'it used the project copy, not the global one')
 })
 
 test('a workflow that is neither in the project nor the global library is NOT_FOUND, not an empty run', async () => {

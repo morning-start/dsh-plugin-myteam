@@ -13,10 +13,12 @@
  */
 
 import { fail, ok } from '../kernel/result.js'
+import { BLUEPRINTS_DIR, WORKFLOWS_DIR } from '../kernel/paths.js'
 import { expandWorkflow, runMatchesWorkflow } from '../domain/orchestration.js'
-import { validateBlueprint } from '../domain/blueprint.js'
+import { blueprintHashOf, validateBlueprint } from '../domain/blueprint.js'
 import { validateWorkflow, workflowHashOf } from '../domain/workflow.js'
 import { ENTITY_STATE } from '../domain/projection/core.js'
+import { createDefinitionRepository } from './definition-repository.js'
 
 /**
  * @param {{
@@ -45,11 +47,21 @@ export function createOrchestrationCommands(deps) {
    */
   async function readDefinition(kind, id, root) {
     const validate = kind === 'workflow' ? validateWorkflow : validateBlueprint
+    const hashOf = kind === 'workflow' ? workflowHashOf : blueprintHashOf
     const label = kind === 'workflow' ? '工作流' : '蓝图'
     const folder = kind === 'workflow' ? 'workflows' : 'blueprints'
-    const repos = deps.runtime.definitionsFor(root)
-    const projectRepo = repos?.[kind]
-    if (projectRepo) {
+    // `runtime.definitionsFor(root)` 给的是 **DefinitionStore**（根 = `<root>/.myteam`），
+    // 不是 `{role, blueprint, workflow}` 那一组仓库。真机踩过：把它当仓库用，
+    // `repos?.[kind]` 恒为 undefined，于是项目定义从来没被读过、永远回退全局库。
+    const store = typeof deps.runtime?.definitionsFor === 'function' ? deps.runtime.definitionsFor(root) : null
+    if (store) {
+      const projectRepo = createDefinitionRepository({
+        definitions: store,
+        dir: kind === 'workflow' ? WORKFLOWS_DIR : BLUEPRINTS_DIR,
+        validate,
+        hashOf,
+        label: kind,
+      })
       const read = await projectRepo.read(id)
       if (read.ok) return ok({ value: read.value, from: 'project' })
       // NOT_FOUND → 回退全局；其它错误（坏文件）**不回退**：拿别的来顶替等于掩盖
@@ -65,7 +77,9 @@ export function createOrchestrationCommands(deps) {
         return fail(
           'NOT_FOUND',
           `${label} "${id}" is neither in this project's ${folder}/ nor in the global library; ` +
-            'check the id, or copy it into the project first',
+            'check the id, or copy it into the project first' +
+            // 诊断：说清项目那一侧到底有没有找过，而不是让人猜
+            `（项目定义存储：${store ? '可用' : '不可用'}，root=${root}）`,
         )
       }
       return fail(read.error.code, read.error.message)

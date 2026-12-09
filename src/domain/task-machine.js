@@ -44,6 +44,13 @@ export const FINAL_STATUSES = Object.freeze(['done', 'cancelled'])
 export const VERDICT_OUTCOMES = Object.freeze(['pass', 'fail', 'blocked'])
 
 /**
+ * 审查结论（可选，目录 #17 的 `decision`）—— **对被审查对象**的判定，与 `outcome`（这个任务本身
+ * 合不合格）正交。审查任务的产出是一份报告：报告合格（`outcome: 'pass'`）也可以写"AC-4 FAIL"。
+ * Run 完成前用它判断"有没有哪次审查判了 fail"。
+ */
+export const VERDICT_DECISIONS = Object.freeze(['pass', 'fail'])
+
+/**
  * 动作 → 允许的来源状态 / 目标状态。
  * 这是 T2 的唯一实现：表里没有的边一律 `INVALID_TRANSITION`。
  */

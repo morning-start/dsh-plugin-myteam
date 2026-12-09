@@ -9,7 +9,7 @@
  */
 
 import { fail, ok } from '../../kernel/result.js'
-import { VERDICT_OUTCOMES } from '../task-machine.js'
+import { VERDICT_DECISIONS, VERDICT_OUTCOMES } from '../task-machine.js'
 import { attemptIsLive, bad, evidenceCountOf, transition } from './context.js'
 
 export const taskAttemptReducers = {
@@ -95,10 +95,16 @@ export const taskAttemptReducers = {
     if (!data.attempts.some((/** @type {any} */ item) => item.id === attemptId)) {
       return fail('ATTEMPT_STALE', `no attempt ${String(attemptId)} on this task`)
     }
+    // 审查结论（可选）：与 outcome 正交——报告本身合格，但报告里可以判"被审查对象 fail"。
+    const decision = payload?.decision
+    if (decision !== undefined) {
+      if (!VERDICT_DECISIONS.includes(decision)) return bad(`verdict decision must be one of: ${VERDICT_DECISIONS.join(', ')}`)
+    }
     const verdict = {
       id: `${attemptId}#verdict-${data.verdicts.length + 1}`,
       attemptId,
       outcome,
+      ...(decision === undefined ? {} : { decision }),
       note: payload?.note ?? '',
       at: event.at,
     }

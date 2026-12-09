@@ -154,6 +154,45 @@
   这需要先定义"审查结论"在模型里是什么（现在是 `myteam_review` 的 note 文本）；
 - **面板层**：Run 详情页把每个任务的审查 note 显示出来，至少让人看得见 FAIL。
 
+## 4.3 第四轮真机：审查结论真的能拦住 Run（2026-12-09）
+
+§八-1 的修法落地后，用一个只有 1 个模板的工作流（`verify-review-gate`，放在
+`<workspace>/.myteam/workflows/`）在真机上验了一遍：
+
+| 步骤 | 真机返回 |
+|---|---|
+| `myteam_workflow_apply {workflowId:"verify-review-gate"}` | `Run run-1-45dc8159（planned，工作流 verify-review-gate v1，**源自项目**）已铺 1 个任务：task-2-7285a01f T1｜被审查的交付（需 product）` |
+| 成员交付 | 写 `docs/product/review-gate.md`（600B）→ `evidence-4-d22bdbaa` → `submit` |
+| `myteam_review {outcome:"pass", decision:"fail", note:"…没有实质验收依据"}` | **`已裁决：pass（审查结论 fail）`** |
+| `myteam_complete` | `任务已完成` |
+| 人类 `/myteam_run_start` | `已批准：run-1-45dc8159 → 进行中` |
+| `myteam_run_complete` | **`REVIEW_FAILED — 审查结论是 fail，Run 不能收口：task-2-7285a01f（审查报告已交付：交付物存在且可复核，但内容只写了自我说明、没有实质验收依据）。先处理这条缺口（新建修复任务并挂依赖），或确认后显式取消这条 Run`** |
+
+**对账（磁盘）**：`run__run-1__*` 只到 rev 3 `run.started`（没有 `run.completed`，Run 留在 running）；
+`task__task-2__*` rev 4 是 `task.verdict decision=fail`、rev 5 `task.completed`；交付文件 600 字节。
+
+### 顺带修掉的一个更早的 bug：项目定义从来没被读过
+
+第一次跑 `verify-review-gate` 时拿到 `NOT_FOUND — 工作流 … is neither in this project's workflows/
+nor in the global library`，而文件确实在 `<workspace>/.myteam/workflows/`。
+
+根因：`orchestration-commands.readDefinition` 把 `runtime.definitionsFor(root)` 当成
+`{ role, blueprint, workflow }` 那组仓库用了；它实际返回的是**一个 `DefinitionStore`**
+（根 = `<root>/.myteam`）。于是 `repos?.[kind]` 恒为 `undefined`，**项目定义一次都没被读过**，
+每次都在读全局库。`basic-delivery` 恰好全局库里有，所以前三轮没暴露。
+
+修法：用 store + `createDefinitionRepository({ definitions: store, dir: WORKFLOWS_DIR | BLUEPRINTS_DIR })`
+现场拼项目仓库，再走原来的"项目优先、全局兜底"。
+**测试也错在同一处**：harness 的 `definitionsFor` 返回的是假 repos，所以假绿。改成 store 形状
+（`read('workflows/<id>.json')`，缺文件抛 ENOENT）、补齐 blueprint 的 `defaults`，
+并加一条 `ACCEPTANCE: a workflow defined in the project wins over the global one with the same id`。
+
+### 排查方法上的一个坑（记下来省下一次）
+
+`session/prompt` 的 `requestId` 是**幂等键**：同一个 id 再发一次会被静默去重（返回 `accepted: true`，
+但不会新开一回合）。我连续三次用同一个 `requestId` 重发，读到的一直是旧 turn 的事件，
+误判成"代码没生效"，白重启了三次沙盒。**每次重发换一个 requestId**。
+
 ## 5. 没验到的
 
 - **多实例 / 多成员并发**：`count > 1` 的展开只有单测；真机跑的都是 `count = 1`。

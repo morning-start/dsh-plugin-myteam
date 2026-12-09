@@ -24,11 +24,20 @@
  */
 
 import { fail, ok } from '../kernel/result.js'
-import { canApply } from './task-machine.js'
+import { canApply, VERDICT_DECISIONS } from './task-machine.js'
 import { requireTask } from './task-plan.js'
 import { ENTITY_STATE, listOf } from './projection/core.js'
 
 export const VERDICT_OUTCOMES = Object.freeze(['pass', 'fail', 'blocked'])
+
+/**
+ * 审查结论（可选）：**这次审查对"被审查对象"的判定**，与 `outcome`（这个任务本身合不合格）正交。
+ *
+ * 为什么必须分开（2026-12-09 真机实例）：审查任务 T3 的产出是一份报告，报告本身合格（`outcome: 'pass'`），
+ * 但它可以写"AC-4 FAIL"。只记 `outcome` 时，Run 完成判定只看任务都 done，于是**带着已知缺口收口**。
+ * 有了 `decision`，Run 完成前可以问"有没有哪次审查判了 fail"。
+ * （常量定义在 `task-machine.js`，与 `VERDICT_OUTCOMES` 同处；这里只转出，别写第二份。）
+ */
 
 /** @param {unknown} value */
 const isNonEmptyString = (value) => typeof value === 'string' && value.trim() !== ''
@@ -76,7 +85,18 @@ export function planVerdict(projection, spec) {
     )
   }
 
-  return ok({ attemptId: spec.attemptId, outcome: spec.outcome, note: spec.note.trim() })
+  // 审查结论：可选、只认两个值。没给就是"这次没有结论"，与"结论是 pass"不同——
+  // 老调用方（没有人填 decision）行为完全不变。
+  /** @type {Record<string, unknown>} */
+  const extra = {}
+  if (spec.decision !== undefined && spec.decision !== null && spec.decision !== '') {
+    if (!VERDICT_DECISIONS.includes(/** @type {string} */ (spec.decision))) {
+      return fail('INVALID_PAYLOAD', `verdict decision must be one of: ${VERDICT_DECISIONS.join(', ')}`)
+    }
+    extra.decision = spec.decision
+  }
+
+  return ok({ attemptId: spec.attemptId, outcome: spec.outcome, note: spec.note.trim(), ...extra })
 }
 
 /**
