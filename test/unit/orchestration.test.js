@@ -305,3 +305,22 @@ test('an unknown team is NOT_FOUND rather than an empty suggestion list', () => 
   assert.equal(ranked.ok, false)
   assert.equal(/** @type {any} */ (ranked).error.code, 'NOT_FOUND')
 })
+
+test('without a runId every planned task is listed, including ones that belong to a run', () => {
+  // 刚 apply 完就 plan {} 的队长不该拿到空列表（真机踩过）
+  const events = [
+    teamCreated('core', T0),
+    memberAppointed({ id: 'm-eng', roleId: 'engineer', writeSet: { patterns: ['app/**'] }, at: T0 + 5 }),
+    taskCreated('t-run', 'run-1', { roleId: 'engineer', zone: 'app' }),
+    makeEvent({
+      type: 'task.created',
+      kind: 'task',
+      id: 't-manual',
+      revision: 1,
+      at: T0 + 40,
+      payload: { title: '手建', acceptance: ['做了'], priority: 1, zone: null, deps: [] },
+    }),
+  ]
+  const ranked = /** @type {any} */ (rankCandidates(projectOf(events), { teamId: 'core' })).value
+  assert.deepEqual(ranked.tasks.map((task) => task.taskId).sort(), ['t-manual', 't-run'])
+})

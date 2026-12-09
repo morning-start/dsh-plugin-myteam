@@ -193,6 +193,37 @@ nor in the global library`，而文件确实在 `<workspace>/.myteam/workflows/`
 但不会新开一回合）。我连续三次用同一个 `requestId` 重发，读到的一直是旧 turn 的事件，
 误判成"代码没生效"，白重启了三次沙盒。**每次重发换一个 requestId**。
 
+## 4.4 第五轮真机：多实例与"全部上游实例"（2026-12-09）
+
+用 `verify-multi`（`T1` count 2 + `T2` deps `["T1"]`）验多实例：
+
+| 步骤 | 真机返回 |
+|---|---|
+| `myteam_workflow_apply {workflowId:"verify-multi"}` | `已铺 3 个任务：task-7 T1#1｜需求切片（1/2）/ task-8 T1#2｜需求切片（2/2）/ task-9 T2｜合并实现` |
+| `myteam_plan {}` | `task-7 建议 member-2`、`task-8 建议 member-2`；**`task-9 未就绪：等待 task-7, task-8`** |
+| 派 `task-7` | 送达，换绑 `session-1-4dc158fa`（generation 5） |
+| 成员 | 写 `docs/product/slice-a.md` → 证据 → submit |
+| `myteam_review {decision:"pass"}` | `已裁决：pass（审查结论 pass）` |
+| `myteam_complete task-7` | `任务已完成` |
+| `myteam_plan {}`（再跑） | `task-8 建议 member-2`；**`task-9 未就绪：等待 task-8`** ← 只剩一个未完成实例 |
+
+这条链把"依赖全部上游实例"的两半都验了：展开时 `T2` 依赖**两个**实例（不是一对一），
+且完成一个之后**不解锁**，等待列表从 `task-7, task-8` 缩到 `task-8`。
+
+### 顺带修掉：`plan` 不带 `runId` 时返回空
+
+第一次 apply 完立刻 `plan {}`，返回「没有待派的任务」——因为不带 `runId` 时只看"不属于任何 Run 的
+手建任务"。刚铺完任务的队长会以为没活。已改成**不带 `runId` 就看全部 planned 任务**（含 Run 里的），
+单测 `without a runId every planned task is listed, including ones that belong to a run` 钉住。
+
+### 观察到但未改：写文件守卫的拒绝理由太笼统
+
+成员第一次 `write` 用了**绝对路径**，守卫拒绝：
+`path "…\workspace\docs\product\slice-a.md" cannot be normalised (absolute, escapes the repository, or empty)`。
+守卫是对的（拒绝绝对路径），但它把三种原因写在同一句里，成员只能靠重试才找到对的做法
+（第二次用相对路径成功）。**改进方向**：分别判断并给出可执行的一句（"用相对仓库根的路径"）。
+本轮没改——那是热路径且需要重启验证，记在这里。
+
 ## 5. 没验到的
 
 - **多实例 / 多成员并发**：`count > 1` 的展开只有单测；真机跑的都是 `count = 1`。

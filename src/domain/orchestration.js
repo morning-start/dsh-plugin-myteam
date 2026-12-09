@@ -180,8 +180,9 @@ export function rankCandidates(projection, scope) {
     .filter((record) => {
       const data = record.data
       if (data.status !== 'planned') return false
-      // 给了 runId 只看这次 Run 的任务；没给就看手建任务（不属于任何 Run 的那些）
-      return scope.runId !== undefined ? data.runId === scope.runId : data.runId === undefined
+      // 给了 runId 只看这次 Run 的任务；**不给就看全部待派任务**——包括属于某个 Run 的。
+      // （早先"不给 = 只看手建任务"的口径会让刚 apply 完的队长拿到空列表，误以为没活。）
+      return scope.runId === undefined ? true : data.runId === scope.runId
     })
     // 按工作流的走法排：依赖层级（模板自身没有边的先来），同层按 id
     .sort((a, b) => (a.data.deps ?? []).length - (b.data.deps ?? []).length || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
