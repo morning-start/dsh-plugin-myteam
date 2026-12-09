@@ -308,6 +308,8 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     agents,
     globalBlueprints,
     globalWorkflows,
+    // 蓝图 roster 里的角色可能是内置的（只在全局库）——与 myteam_appoint 同一条回退
+    globalRoles: () => rt.rolesFor(globalRoot),
   })
 
   /**

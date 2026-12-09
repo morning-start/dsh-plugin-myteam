@@ -90,6 +90,25 @@ export function createOrchestrationCommands(deps) {
   }
 
   /**
+   * 读一份角色定义：项目优先、全局兜底（契约 02/04 TM1，与 `myteam_appoint` 同一条规则）。
+   * 坏文件**不回退**——拿另一份来顶替等于掩盖。
+   * @param {string} root
+   * @param {string} roleId
+   */
+  async function roleDefinitionOf(root, roleId) {
+    const projectRoles = deps.runtime?.rolesFor?.(root)
+    let loaded = projectRoles ? await projectRoles.read(roleId) : null
+    if (loaded && !loaded.ok && loaded.error?.code === 'NOT_FOUND' && typeof deps.globalRoles === 'function') {
+      const globalRoles = deps.globalRoles()
+      if (globalRoles && typeof globalRoles.read === 'function') loaded = await globalRoles.read(roleId)
+    }
+    if (!loaded) {
+      return fail('NOT_FOUND', `role "${roleId}" cannot be read: this project has no role library and no global library is wired`)
+    }
+    return loaded
+  }
+
+  /**
    * F24 建队（按蓝图）= 一条 `team.created` + 每条聘任一条 `member.appointed`。
    *
    * @param {import('../domain/projection/core.js').Projection} projection
@@ -143,8 +162,10 @@ export function createOrchestrationCommands(deps) {
         const roleId = /** @type {string} */ (entry.roleId)
         const instanceName = count === 1 ? roleId : `${roleId}-${slot}`
         // 角色：项目 → 全局（与 myteam_appoint 同一条回退）
-        const roles = deps.runtime.rolesFor(root)
-        const loaded = await roles.read(roleId)
+        // 角色：**项目 → 全局**回退（内置角色在全局库）。真机踩过：只读项目库时，
+// `basic-squad` 的 roster（product/engineer/reviewer 都是内置）一个都聘不上，
+// 结果建出一个 0 人的队，还报"未聘 3 个 NOT_FOUND"。
+        const loaded = await roleDefinitionOf(root, roleId)
         if (!loaded.ok) {
           failed.push({ roleId, index, code: loaded.error.code, message: loaded.error.message })
           continue
@@ -160,7 +181,7 @@ export function createOrchestrationCommands(deps) {
           teamId,
           roleId,
           role: loaded.value,
-          roles,
+          roles: { read: (/** @type {string} */ id) => roleDefinitionOf(root, id) },
           zoneSubset: entry.zones,
           instanceName,
           zoneMap: input.zoneMap,

@@ -224,13 +224,37 @@ nor in the global library`，而文件确实在 `<workspace>/.myteam/workflows/`
 （第二次用相对路径成功）。**改进方向**：分别判断并给出可执行的一句（"用相对仓库根的路径"）。
 本轮没改——那是热路径且需要重启验证，记在这里。
 
+## 4.5 第六轮真机：写集冲突与按蓝图建队（2026-12-09）
+
+| 步骤 | 真机返回 |
+|---|---|
+| 重复聘任一个 product | **`WRITE_SET_CONFLICT — member "member-5-9c4ff0fb" would overlap with member-2-1f65f6a4 (需求负责人): docs/product/**. Split the zones, narrow this appointment with a subset, or appoint a read-only role`** —— 点名了冲突对象与重叠的 zone，并给了三种解法 |
+| `myteam_create_team {blueprintId:"basic-squad"}`（第一次） | `队伍已建：team-6-77ab58ba（按蓝图 basic-squad，源自全局库）；已聘 0 人；未聘 3 个：product#1 NOT_FOUND, engineer#2 NOT_FOUND, reviewer#3 NOT_FOUND` |
+| 同上（第二次，只补了 deps 里的 `globalRoles`） | 仍然 0 人 —— 因为 `index.js` 忘了把 `globalRoles` 传进 `createOrchestrationCommands` |
+| 同上（第三次，接上 index.js 的传参） | **`已聘 3 人：member-3-716b0107（product，写集 docs/product/**）、member-5-676cf580（engineer，写集 app/**、backend/**、…）、member-7-2c015db5（reviewer，写集 只读）`** |
+
+### 这一轮修掉的
+
+1. **蓝图聘任没有"项目 → 全局"回退**：`createTeamFromBlueprint` 只读项目角色库，内置角色（在全局库）
+   一个都聘不上。补了 `roleDefinitionOf(root, roleId)`（与 `myteam_appoint` 同一条规则：坏文件不回退），
+   并在 `index.js` 把 `globalRoles` 接进编排用例。
+   **教训**：deps 少传一个键，症状是"角色 NOT_FOUND"，像数据问题，其实是接线问题——所以修完要**真机再跑一次**，
+   单测替身会替你补上那个键（`globalRoles` 在测试里是我自己传的）。
+2. **建队消息把写集用 `/` 拼接**，读起来像一个模式（`app/**/backend/**/frontend/**`）。改成顿号分隔。
+3. **中途失败会留下空队**：前两次失败都留了一个 0 人的 `team-6`/`team-1`。这是"部分失败不回滚"的既定口径，
+   但真机上留下了两支空队——需要的话用 `/myteam_dissolve` 收掉（人类命令）。
+
 ## 5. 没验到的
 
-- **多实例 / 多成员并发**：`count > 1` 的展开只有单测；真机跑的都是 `count = 1`。
-- **写集冲突拦截**：三个内置角色的写集（product / app / tests）本来就不重叠，没造冲突场景。
+- **多成员并发**：同一角色同时跑两个任务（并发上限拦住第二个）只有单测；真机里 `count = 2` 的两个实例
+  是同一个人在跑（一个完成、另一个还 planned）。
 - **面板 Run 排班表**：契约 07 只到工具层；面板仍用现有「运行 / 任务」页展示实例化结果。
 - `myteam_task_assign` 的 `force` 参数**没有做**：契约 07 §七 写的是"绕过角色 / 并发要用 force"，
   但当前 `assign` 本来就不按角色拒绝（只按写集拦），`force` 没有可绕过的对象；等"按角色拒绝"真的做出来再加。
+- **写文件守卫的拒绝理由**（§4.4 末段）：把 absolute / escapes / empty 混成一句，成员只能靠重试；
+  改它要动热路径并再验一轮，留给下一批。
+
+> 已补验：多实例展开与"依赖全部实例"（§4.4）、写集冲突与按蓝图建队（§4.5）。
 
 ## 6. 沙盒"全局测试模型"不可用（引擎与 DSH 版本错配）
 

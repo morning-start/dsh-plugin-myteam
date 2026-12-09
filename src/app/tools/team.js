@@ -117,7 +117,8 @@ export function createTeamTools(ctx) {
           }, /** @type {string} */ (root))
           if (!planned.ok) return { ok: false, code: planned.error.code, message: planned.error.message }
           const value = planned.value
-          const lines = value.members.map((member) => `${member.memberId}（${member.instanceName}，写集 ${member.writeSet.join('/') || '只读'}）`)
+          // 写集是**多个模式**，用顿号分隔；用 `/` 拼会读成一个大模式（真机里 `app/**/backend/**`）。
+          const lines = value.members.map((member) => `${member.memberId}（${member.instanceName}，写集 ${member.writeSet.join('、') || '只读'}）`)
           const failed = value.failed.length > 0
             ? `；未聘 ${value.failed.length} 个：${value.failed.map((item) => `${item.roleId}#${item.index} ${item.code}`).join(', ')}`
             : ''

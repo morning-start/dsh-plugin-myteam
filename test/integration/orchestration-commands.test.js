@@ -112,7 +112,8 @@ function harness(defs = {}) {
     },
     definitionsFor: () => projectStore,
     zoneMap: async () => ({ ok: true, value: zoneMap }),
-    rolesFor: () => projectRepo(defs.roles),
+    // 项目角色库默认空：内置角色在**全局**库，蓝图聘任必须能回退过去（真机 bug）
+    rolesFor: () => projectRepo(defs.projectRoles ?? {}),
   }
   const teams = createTeamCommands({ store, roles: rt.rolesFor(), ids, clock })
   const tasks = createTaskCommands({ store, ids, clock })
@@ -125,6 +126,7 @@ function harness(defs = {}) {
     ids,
     globalWorkflows: projectRepo(defs.workflows),
     globalBlueprints: projectRepo(defs.blueprints),
+    globalRoles: () => projectRepo(defs.roles ?? {}),
   })
   return { events, store, clock, ids, rt, teams, tasks, runs, orchestration }
 }
@@ -336,6 +338,31 @@ test('ACCEPTANCE: createTeamFromBlueprint appoints the roster, one member.appoin
   assert.ok(team.blueprintHash)
   const member = h.rt.projection.entities.get(`member__${value.members[0].memberId}`).data
   assert.equal(member.blueprintId, 'basic-squad')
+})
+
+test('ACCEPTANCE: a blueprint roster resolves roles from the global library when the project has none', async () => {
+  // 真机踩过：只读项目角色库时，内置角色的 roster 一个都聘不上，建出一个 0 人的队。
+  const roles = {
+    product: role('product', { writeZones: ['product'] }),
+    engineer: role('engineer', { writeZones: ['app'] }),
+    reviewer: role('reviewer', { writeZones: ['tests'] }),
+  }
+  const h = harness({
+    workflows: { 'basic-delivery': workflow() },
+    blueprints: { 'basic-squad': blueprint() },
+    roles,
+    projectRoles: {},
+  })
+  const planned = await h.orchestration.createTeamFromBlueprint(h.rt.projection, captain, {
+    name: '最小队',
+    goal: '跑一遍',
+    captainSession: { host: 'dsh', id: 's-cap' },
+    blueprintId: 'basic-squad',
+    zoneMap,
+  }, 'E:/ws')
+  assert.equal(planned.ok, true, JSON.stringify(planned))
+  assert.equal(planned.value.members.length, 3, `appointed: ${JSON.stringify(planned.value.failed)}`)
+  assert.deepEqual(planned.value.failed, [])
 })
 
 test('a blueprint pointing at a workflow that cannot be read fails before the team is created', async () => {
