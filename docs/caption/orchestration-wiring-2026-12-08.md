@@ -113,11 +113,52 @@
 换绑不了才回滚。工作单文本改成 `workOrderFor(attemptId)`——重试后 attemptId 变了，
 成员拿旧 id 回执会被判 `ATTEMPT_STALE`（这个细节是测试 `ACCEPTANCE: an "unavailable" delivery retries once…` 钉住的）。
 
+## 4.2 第三轮真机：T2 → T3 走完，Run 收口（2026-12-09）
+
+同一 Run（`run-2-7c265b35`）继续往下推，把 `basic-delivery` 的三步走完了：
+
+| 步骤 | 真机返回 / 观察 |
+|---|---|
+| `plan`（T1 完成后） | `task-4… 建议 member-4-9b691ecb（角色匹配…）`；`task-5… 未就绪：等待 task-4` —— **依赖解锁真的按 done 算** |
+| `assign` T2 | `attempt task-4-ad728963#1；工作单已送达成员会话；成员会话已换绑：session-7-42227646（generation 2）` |
+| 工程师（engineer） | `glob **/*` → **`read docs/product/requirements.md`（读上游产物）** → `write app/guide.md`(3096B) → `write app/check.md`(1201B) → `pwsh` 跑校验（8 项全 True）→ 3 条证据（`command-output` + `file`×2）→ `submit` |
+| drain / review / complete | `已处理 1 条：command-11-a01f876e=submitted` → `已裁决：pass` → `任务已完成；经验已记入 bank-5-39f8d549` |
+| `plan`（T2 完成后） | `task-5… 建议 member-6-bec0326b（角色匹配…）` —— T3 自动就绪 |
+| 审查者（reviewer） | `read` 需求 + `read` 两个交付物 → `grep` 核对 → `glob test/**`（空）→ **结论 AC-1/2/3/5 PASS、AC-4 FAIL（字符数要求缺执行证据）** → `evidence-15-b8c38c3a` → `submit` |
+| T3 收尾 | `myteam_review … outcome:"pass"`（**审查这件事交付完成**）→ `任务已完成` |
+| `myteam_run_complete`（第一次） | **`INVALID_TRANSITION`：complete 不允许从 planned 出发** —— 计划还没被人类批准 |
+| 人类命令 `/myteam_run_start`（走 `commands/execute`，与面板按钮同一条路） | `已批准：run-2-7c265b35 → 进行中（run.started 已记录）` |
+| `myteam_run_complete`（第二次） | `Run 已完成：run-2-7c265b35` |
+
+**对账（磁盘）**：45 条事件；`task-3` rev 9 / `task-4` rev 5 / `task-5` rev 5 都是 `task.completed`；
+`run-2` rev 4 是 `run.completed`；5 条证据（file×3 / command-output×1 / note×1）；
+2 条团队经验；产出文件 `docs/product/requirements.md`(3316B) + `app/guide.md`(3096B) + `app/check.md`(1201B)。
+
+### 两个必须记住的发现
+
+**① Run 一定需要人类批准一次**（F20 的设计，不是缺陷）。机器人在会话里调 `myteam_run_complete`
+会拿到 `INVALID_TRANSITION — complete is not allowed from "planned"`。所以"全自动流水线"这个词不成立：
+**任务可以自动铺、自动派、自动收，Run 的收口要人点一次**（面板「批准并开跑」或 `/myteam_run_start`）。
+这一轮用 `commands/execute` 走的就是面板那条路，不是另开一条。
+
+**② 审查结论 FAIL 不影响 Run 完成**——这是 `completionCondition` 只作展示的具体代价。
+审查者明确写了 AC-4 FAIL，但三个任务都是 `task.completed`，`run_complete` 照常成功，因为 v1 只看
+`taskMap` 里每个任务是否 done（契约 07 §八「`completionCondition` 机器求值：不做」）。
+结果是：**Run 显示"已完成"，而需求文档有一条验收缺证据**。这条缺口现在只存在于
+`evidence-15-b8c38c3a` 和 T3 的 submit note 里，没有任何门禁消费它。
+
+下一步的候选（需要拍板，不在本轮实现）：
+- **模板层**：`basic-delivery` 的 T3 acceptance 加一条"若发现 fail 项，必须新建修复任务并挂依赖"——
+  这是流程约束，不碰引擎；
+- **引擎层**：把 `gates: ["review"]` 真的接上——完成 Run 前要求"每个任务的最新审查结论为 pass"。
+  这需要先定义"审查结论"在模型里是什么（现在是 `myteam_review` 的 note 文本）；
+- **面板层**：Run 详情页把每个任务的审查 note 显示出来，至少让人看得见 FAIL。
+
 ## 5. 没验到的
 
-- **多实例 / 多成员并发**：`count > 1` 的展开只有单测；真机只跑了 `count = 1` 的 `basic-delivery`。
-- **T2/T3 的后续推进**：T1 done 之后 T2 就绪、派给 engineer、再到 reviewer——这一轮停在了 T1 完成。
-- 面板 Run 排班表（契约 07 只到工具层；面板仍用现有「运行 / 任务」页展示实例化结果）。
+- **多实例 / 多成员并发**：`count > 1` 的展开只有单测；真机跑的都是 `count = 1`。
+- **写集冲突拦截**：三个内置角色的写集（product / app / tests）本来就不重叠，没造冲突场景。
+- **面板 Run 排班表**：契约 07 只到工具层；面板仍用现有「运行 / 任务」页展示实例化结果。
 - `myteam_task_assign` 的 `force` 参数**没有做**：契约 07 §七 写的是"绕过角色 / 并发要用 force"，
   但当前 `assign` 本来就不按角色拒绝（只按写集拦），`force` 没有可绕过的对象；等"按角色拒绝"真的做出来再加。
 
