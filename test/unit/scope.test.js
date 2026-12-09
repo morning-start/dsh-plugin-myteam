@@ -66,11 +66,24 @@ test('one path reported twice is one violation, with the first source kept', () 
   assert.equal(result.violations[0].source, 'session')
 })
 
-test('a path that cannot be normalised is a violation of its own kind', () => {
-  const result = checkScope({ writeSet: web, changedFiles: ['../escape.ts'] })
-  assert.equal(result.ok, false)
-  assert.equal(result.violations[0].path, null)
-  assert.match(result.violations[0].reason, /cannot be normalised/)
+test('a path that cannot be normalised is a violation of its own kind, with a reason that says why', () => {
+  // 三种"归不了一"各自给一句能照着改的话，不再压成一句
+  const escaping = checkScope({ writeSet: web, changedFiles: ['../escape.ts'] })
+  assert.equal(escaping.ok, false)
+  assert.equal(escaping.violations[0].path, null)
+  assert.match(escaping.violations[0].reason, /climbs out of the repository/)
+
+  const absolute = checkScope({ writeSet: web, changedFiles: ['/etc/passwd'] })
+  assert.equal(absolute.ok, false)
+  assert.match(absolute.violations[0].reason, /is absolute/)
+
+  const drive = checkScope({ writeSet: web, changedFiles: ['C:/x.ts'] })
+  assert.equal(drive.ok, false)
+  assert.match(drive.violations[0].reason, /is absolute/)
+
+  const empty = checkScope({ writeSet: web, changedFiles: [''] })
+  assert.equal(empty.ok, false)
+  assert.match(empty.violations[0].reason, /is empty/)
 })
 
 test('a read-only member that changed anything fails with a reason that says why', () => {

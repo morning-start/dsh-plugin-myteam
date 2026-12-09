@@ -1,4 +1,4 @@
-/**
+﻿/**
  * 越界判定（F15 守卫 / F16 事后核）—— 纯函数，**两个时刻共用这一份**。
  *
  * ## 为什么归一化必须只有一处
@@ -45,16 +45,37 @@ export function isPluginPath(normalizedPath) {
  * @returns {string | null} 归一化后的路径；无法安全归一化时 `null`
  */
 export function normalizePath(input) {
-  if (typeof input !== 'string') return null
+  const analyzed = analyzePath(input)
+  return analyzed.ok ? analyzed.path : null
+}
+
+/**
+ * 归一化的**带原因**版本：三种"归不了一"（空 / 绝对 / 逃出仓库）各自给一句能照着改的话。
+ *
+ * 之前它们被压成一句"cannot be normalised (absolute, escapes the repository, or empty)"，
+ * 成员拿到这条只能靠重试——不知道是路径写成了 Windows 绝对路径，还是 `..` 弹出去太多，还是干脆为空。
+ * 守卫的拒绝理由要能指导下一步，所以这里分开。
+ *
+ * @param {unknown} input
+ * @returns {{ ok: true, path: string } | { ok: false, problem: 'not-a-string' | 'empty' | 'absolute' | 'escapes', detail: string }}
+ */
+export function analyzePath(input) {
+  if (typeof input !== 'string') {
+    return { ok: false, problem: 'not-a-string', detail: 'path is not a string' }
+  }
   const raw = input.trim()
-  if (raw === '') return null
+  if (raw === '') return { ok: false, problem: 'empty', detail: 'path is empty' }
 
   // Windows 分隔符统一，否则 `src\web\a.ts` 匹配不上 `src/web/**`
   const unified = raw.replace(/\\/g, '/')
 
   // 绝对路径一律拒绝：仓库相对路径里不该出现盘符或前导斜杠
-  if (unified.startsWith('/')) return null
-  if (/^[A-Za-z]:/.test(unified)) return null
+  if (unified.startsWith('/')) {
+    return { ok: false, problem: 'absolute', detail: `path "${raw}" is absolute (starts with "/"); write a repository-relative path like src/web/a.ts` }
+  }
+  if (/^[A-Za-z]:/.test(unified)) {
+    return { ok: false, problem: 'absolute', detail: `path "${raw}" is absolute (a drive letter); write a repository-relative path like src/web/a.ts` }
+  }
 
   /** @type {string[]} */
   const parts = []
@@ -62,14 +83,18 @@ export function normalizePath(input) {
     if (segment === '' || segment === '.') continue
     if (segment === '..') {
       // 弹到仓库外面去了：不"夹住"，直接判为无法归一化
-      if (parts.length === 0) return null
+      if (parts.length === 0) {
+        return { ok: false, problem: 'escapes', detail: `path "${raw}" climbs out of the repository with ".."; the guard will not guess where it lands` }
+      }
       parts.pop()
       continue
     }
     parts.push(segment)
   }
-  if (parts.length === 0) return null
-  return parts.join('/')
+  if (parts.length === 0) {
+    return { ok: false, problem: 'empty', detail: `path "${raw}" points at nothing (only "." or empty segments)` }
+  }
+  return { ok: true, path: parts.join('/') }
 }
 
 /**
@@ -103,19 +128,20 @@ export function checkScope(spec) {
 
   for (const [source, files] of sources) {
     for (const rawPath of /** @type {readonly unknown[]} */ (files)) {
-      const path = normalizePath(rawPath)
-      if (path === null) {
+      const analyzed = analyzePath(rawPath)
+      if (!analyzed.ok) {
         const key = `raw:${String(rawPath)}`
         if (!byPath.has(key)) {
           byPath.set(key, {
             source: /** @type {'session' | 'evidence'} */ (source),
             path: null,
             rawPath,
-            reason: 'path cannot be normalised (absolute, escapes the repository, or empty)',
+            reason: analyzed.detail,
           })
         }
         continue
       }
+      const path = analyzed.path
       if (pathAllowed(writeSet, path)) continue
       // 插件目录不参与：见 isPluginPath 的注释（EV3 的 artifacts 就住在那里）
       if (isPluginPath(path)) continue

@@ -222,7 +222,7 @@ nor in the global library`，而文件确实在 `<workspace>/.myteam/workflows/`
 `path "…\workspace\docs\product\slice-a.md" cannot be normalised (absolute, escapes the repository, or empty)`。
 守卫是对的（拒绝绝对路径），但它把三种原因写在同一句里，成员只能靠重试才找到对的做法
 （第二次用相对路径成功）。**改进方向**：分别判断并给出可执行的一句（"用相对仓库根的路径"）。
-本轮没改——那是热路径且需要重启验证，记在这里。
+（§4.8 已改：现在按原因分开，绝对/逃出/空各一句。）
 
 ## 4.5 第六轮真机：写集冲突与按蓝图建队（2026-12-09）
 
@@ -325,15 +325,36 @@ nor in the global library`，而文件确实在 `<workspace>/.myteam/workflows/`
 | 并发从**团队**读，不是从 assign 参数读 | 蓝图 `defaults.concurrency` 在建队时固化到这支队；plan 与 assign 都读它，避免"每派一次都要重传"和"传错口径" |
 | 老团队默认 1 | 老事件没有 `concurrency`，reducer 缺省给 1；不为了新字段重放历史 |
 
+## 4.8 第九轮：写文件守卫的拒绝理由按原因分开（2026-12-09）
+
+§4.4 记下过一个缺口：守卫把"绝对 / 逃出仓库 / 空"三种**归不了**的原因压成一句
+`cannot be normalised (absolute, escapes the repository, or empty)`，成员拿到只能靠重试。
+这一轮把那句话拆开。
+
+### 做了什么
+
+- `src/domain/scope.js` 加 `analyzePath(input)`：返回 `{ok, path}` 或 `{ok:false, problem, detail}`，
+  `problem ∈ {not-a-string, empty, absolute, escapes}`，每种一句能照着改的话：
+  - 绝对（`/…` 或 `C:…`）→ `is absolute (starts with "/" 或 a drive letter); write a repository-relative path like src/web/a.ts`
+  - 逃出（`../…`）→ `climbs out of the repository with ".."; the guard will not guess where it lands`
+  - 空 → `is empty`
+- `normalizePath` 变成 `analyzePath` 的薄包装（返回 `path | null`），行为完全不变——老调用方零改动。
+- `decideWrite` / `decideRead` / `checkScope`（事后核）都改用 `analyzePath` 的 `detail` 作拒绝理由。
+
+### 判据
+
+- `npm test` **763 pass**；`scope.test` 与 `guard.test` 分别断言三种原因各出现各的那一句。
+- **看过它红**：把 `escapes` 的 detail 换回旧的那句，`scope.test` 的
+  `climbs out of the repository` 立刻红，改回全绿。
+- `dsh_project_check` / `dsh_plugin_check` 见提交前门禁。
+
 ## 5. 没验到的
 
 - `myteam_task_assign` 的 `force` 参数**在真机上没验到"超载派活成功"那一半**——沙盒成员会话投递仍不稳定，
   但 gate 在 `planAssignment` 里、发生在投递之前，unit + integration 已证明"第三个任务被拒、force 放行、被拒不写事件"。
-- **写文件守卫的拒绝理由**（§4.4 末段）：把 absolute / escapes / empty 混成一句，成员只能靠重试；
-  改它要动热路径并再验一轮，留给下一批。
 
 > 已补验：多实例展开与"依赖全部实例"（§4.4）、写集冲突与按蓝图建队（§4.5）、
-> 面板编排视图与空队收尾（§4.6）、并发上限变真闸门（§4.7）。
+> 面板编排视图与空队收尾（§4.6）、并发上限变真闸门（§4.7）、守卫拒绝理由按原因分开（§4.8）。
 
 ## 6. 沙盒"全局测试模型"不可用（引擎与 DSH 版本错配）
 

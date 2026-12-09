@@ -84,8 +84,22 @@ test('an escape attempt is refused, not clamped to the repository root', () => {
   assert.equal(denied.path, 'src/server/x.ts', 'normalised first, so the message names the real target')
   assert.match(denied.reason ?? '', /outside/)
 
-  assert.equal(decideWrite(m1, '../outside.ts').allowed, false)
-  assert.equal(decideWrite(m1, '/etc/passwd').allowed, false)
+  // 三种"归不了一"各说各的原因，成员照着就能改
+  const escapes = decideWrite(m1, '../outside.ts')
+  assert.equal(escapes.allowed, false)
+  assert.match(escapes.reason ?? '', /climbs out of the repository with "\.\."/)
+
+  const absolute = decideWrite(m1, '/etc/passwd')
+  assert.equal(absolute.allowed, false)
+  assert.match(absolute.reason ?? '', /is absolute \(starts with "\/"\)/)
+
+  const drive = decideWrite(m1, 'C:\\tmp\\x.ts')
+  assert.equal(drive.allowed, false)
+  assert.match(drive.reason ?? '', /is absolute \(a drive letter\)/)
+
+  const empty = decideWrite(m1, '   ')
+  assert.equal(empty.allowed, false)
+  assert.match(empty.reason ?? '', /is empty/)
 })
 
 test('Windows separators are normalised before matching, otherwise nothing would match', () => {

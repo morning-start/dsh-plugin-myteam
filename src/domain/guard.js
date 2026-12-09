@@ -17,7 +17,7 @@
  */
 
 import { ENTITY_STATE, listOf } from './projection/core.js'
-import { isPluginPath, normalizePath, pathAllowed } from './scope.js'
+import { analyzePath, isPluginPath, normalizePath, pathAllowed } from './scope.js'
 import { covers } from './writeset.js'
 
 /**
@@ -81,17 +81,16 @@ export function decideWrite(member, rawPath) {
   // C30：不是成员 → 放行。插件不管别人的会话。
   if (!member) return { allowed: true, path: null, reason: 'not a member: the guard only polices its own members (C30)' }
 
-  const path = normalizePath(rawPath)
-  if (path === null) {
+  const analyzed = analyzePath(rawPath)
+  if (!analyzed.ok) {
     return {
       allowed: false,
       code: 'OUT_OF_SCOPE_WRITE',
       path: null,
-      reason:
-        `path "${String(rawPath)}" cannot be normalised (absolute, escapes the repository, or empty); ` +
-        'the guard will not guess where it lands',
+      reason: analyzed.detail,
     }
   }
+  const path = analyzed.path
 
   if (isPluginPath(path)) {
     return {
@@ -133,15 +132,16 @@ export function decideRead(member, rawPath) {
   const readSet = member.readSet ?? { patterns: [], wildcard: true }
   if (readSet.wildcard) return { allowed: true, path: normalizePath(rawPath) }
 
-  const path = normalizePath(rawPath)
-  if (path === null) {
+  const analyzed = analyzePath(rawPath)
+  if (!analyzed.ok) {
     return {
       allowed: false,
       code: 'READ_OUT_OF_SCOPE',
       path: null,
-      reason: `path "${String(rawPath)}" cannot be normalised (absolute, escapes the repository, or empty)`,
+      reason: analyzed.detail,
     }
   }
+  const path = analyzed.path
 
   if (covers({ patterns: readSet.patterns }, path)) return { allowed: true, path }
 
