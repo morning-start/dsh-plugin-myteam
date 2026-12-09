@@ -237,7 +237,7 @@ Memory / Effect 回执**也按工作区隔离**了：`<root>/.myteam/memory/{ban
 **批 6**（写文件守卫 + 越界事后核）、**批 7**（真会话：`Sessions` / `ChangeLog` / `Agents` 三个适配器、
 守卫挂上 `tools.guard`、`index.js` 首次真接线，沙盒里确认过 `apply` 走到挂守卫）。
 
-进行中：**批 8 收尾**（面板六页已按设计稿对齐：概览 / 任务 / 团队 / 运行 / 知识 / 记忆；任务详情页已接，看板卡片可点；**Run 详情页有编排视图**——`planRun` 分层 + 每任务建议，规则与 `myteam_plan` 同一份，见 [契约 07 §7.4](docs/contracts/07-可复用资源与编排.md)。**并发上限是真闸门**：`team.created` 从蓝图固化 `concurrency`，`myteam_task_assign` 在跑满时拒（`CONCURRENCY_EXCEEDED`），`force:true` 绕过；排班建议与派活闸门读同一个数（见 [契约 07 §7.2 R3](docs/contracts/07-可复用资源与编排.md)）。设计稿里的表单页、弹层、审批页、名册树等还没做）。历史里程碑 tag：b1–b8、m1-approval、m2-preset、m3-member-delivery、m4-memory、m5-panel-visual。**v0.1.0 等剩余设计屏（表单 / 弹层 / 归档发布）做完再打**（版本号 0.1.0；暂停与 Effect 已完成）。
+进行中：**批 8 收尾**（面板六页已按设计稿对齐：概览 / 任务 / 团队 / 运行 / 知识 / 记忆；任务详情页已接，看板卡片可点；**Run 详情页有编排视图**——`planRun` 分层 + 每任务建议，规则与 `myteam_plan` 同一份，见 [契约 07 §7.4](docs/contracts/07-可复用资源与编排.md)。**并发上限是真闸门**：`team.created` 从蓝图固化 `concurrency`，`myteam_task_assign` 在跑满时拒（`CONCURRENCY_EXCEEDED`），`force:true` 绕过；排班建议与派活闸门读同一个数（见 [契约 07 §7.2 R3](docs/contracts/07-可复用资源与编排.md)）。设计稿里的表单页、弹层、审批页、名册树等还没做）。历史里程碑 tag：b1–b8、m1-approval、m2-preset、m3-member-delivery、m4-memory、m5-panel-visual。**v0.1.0 可发布态已就绪**：`engines.dsh: ">=0.2.2-rc.5"` + 去掉 `private`，`dsh_plugin_release check` 0 fail 0 warn 11 pass，`rehearse`（装进新沙盒 → 能激活 → 有回滚）跑通。**真发版仍走 §6.1：推 v0.1.0 tag → CI 发 npm**（本机不 publish；发不发由你推 tag 决定）。
 
 已完成：主体解析 `resolvePrincipal`、**34 个工具**（4 个成员 + 30 个队长，沙盒里确认过工具注册形状）、
 面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；

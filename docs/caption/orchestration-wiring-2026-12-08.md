@@ -348,13 +348,45 @@ nor in the global library`，而文件确实在 `<workspace>/.myteam/workflows/`
   `climbs out of the repository` 立刻红，改回全绿。
 - `dsh_project_check` / `dsh_plugin_check` 见提交前门禁。
 
+## 4.9 第十轮：发布演练（2026-12-09）
+
+台账 §5 的未验项只剩 `force` 真机那一半（成员投递仍是宿主限制，不是我们能修的）。所以这轮改做**发布准备**——
+`v0.1.0` 从设计收口起就一直"等剩余设计屏"，但 AGENTS §8 那些屏（表单 / 弹层 / 审批 / 名册树）早就
+被判定为"不是发布门槛"。真正卡发布的是清单形状。
+
+### 做了什么
+
+1. **补 `engines.dsh: ">=0.2.2-rc.5"`**：`release:compatibility` 之前告警"没有 engines.dsh，DSH 无法校验兼容"。
+   加 `>=0.2.2-rc.5` 后告警消失（check 从 9 pass + 2 warn → 10 pass + 1 warn）。
+2. **去掉 `package.json` 的 `private: true`**：它会挡 `npm publish`。用户拍板"做成可发布"，删掉后
+   `release:private` 的 warn 也消失（check 变 **0 fail, 0 warn, 11 pass**）。版本号保持 0.1.0。
+
+### 判据（发布演练真跑过）
+
+- `dsh_plugin_release check`：0 fail 0 warn 11 pass。
+- `dsh_plugin_release rehearse`（**pack → 装进新沙盒 `rollback` → 读回组合后的配置确认出现 → 给回滚命令**）：
+  返回 `installed and composed`、`verify: @morning-start/dsh-plugin-myteam appears in the composed config`、
+  `rollback: dsh plugin --profile sb-rollback remove …`。**装得上、能激活、有回滚**——这条是"发版前跑一遍验收"的正主。
+- `npm test` 763 pass；`dsh_plugin_check` 0 fail（2 条既有 warn：patch-scope 的 `myteam-client` 主机级挂载、
+  security:capabilities——都有说明，非本轮引入）。
+- `dev` 沙盒重启后插件照常 apply（项目 / 全局库 / 3 个 run / 7 个任务都读得出来）。
+
+### 接下来（仍是发布，但本机不 publish）
+
+AGENTS §6.1 的流程：`dsh_plugin_release version` → `git tag v0.1.0` → `git push origin HEAD && git push origin v0.1.0`
+→ CI 的 `.github/workflows/release.yml` 校验 tag 与版本一致、打包、发 npm、建 Release。
+**发不发由推 tag 决定；这一步没推，所以没有任何东西被发布出去。**
+
+> 注意：`rehearse` 只是"装得上、能激活、能回滚"的证明，不是"我发过版"的证据。真发版仍走 tag → CI。
+
 ## 5. 没验到的
 
 - `myteam_task_assign` 的 `force` 参数**在真机上没验到"超载派活成功"那一半**——沙盒成员会话投递仍不稳定，
   但 gate 在 `planAssignment` 里、发生在投递之前，unit + integration 已证明"第三个任务被拒、force 放行、被拒不写事件"。
+- **真发版（推 tag → CI → npm publish）**：本机只做了演练，没推 tag。等你决定推不推。
 
 > 已补验：多实例展开与"依赖全部实例"（§4.4）、写集冲突与按蓝图建队（§4.5）、
-> 面板编排视图与空队收尾（§4.6）、并发上限变真闸门（§4.7）、守卫拒绝理由按原因分开（§4.8）。
+> 面板编排视图与空队收尾（§4.6）、并发上限变真闸门（§4.7）、守卫拒绝理由按原因分开（§4.8）、发布演练（§4.9）。
 
 ## 6. 沙盒"全局测试模型"不可用（引擎与 DSH 版本错配）
 

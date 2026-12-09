@@ -1,7 +1,6 @@
 {
   "name": "@morning-start/dsh-plugin-myteam",
   "version": "0.1.0",
-  "private": true,
   "type": "module",
   "description": "MyTeam: a team of expert agents where the captain assigns the work. Sides panel, member tools, captain tools.",
   "exports": {
@@ -44,5 +43,8 @@
     "test:watch": "node --test --watch \"test/**/*.test.js\"",
     "build:client": "node scripts/build-client.mjs",
     "test:client-build": "node scripts/build-client.mjs --check"
+  },
+  "engines": {
+    "dsh": ">=0.2.2-rc.5"
   }
 }
