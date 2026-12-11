@@ -198,6 +198,14 @@ export function renderTasks({ h, snapshot, onOpen, useState, ui }) {
                         waiting.length > 0
                           ? h('div', { className: 'mt-dep' }, `等 ${waiting.map((dep) => shortId(dep)).join('、')}`)
                           : null,
+                        // 派活失败过：把它写在卡上，否则"一直不动"看起来像"从来没人派"
+                        task.lastDispatchFailure
+                          ? h(
+                              'div',
+                              { className: 'mt-dep', style: { opacity: 0.9 } },
+                              `上次派活失败：${String(task.lastDispatchFailure.reason).slice(0, 40)}${String(task.lastDispatchFailure.reason).length > 40 ? '…' : ''}`,
+                            )
+                          : null,
                       )
                     }),
               )

@@ -53,6 +53,29 @@ test('the board has six buckets, five of which anyone would recognise', () => {
   for (const column of BOARD_COLUMNS) assert.deepEqual(empty.columns[column], [])
 })
 
+test('the board exposes the dispatch failure so a card can say why it never moved', () => {
+  const board = boardOf([
+    taskCreated('t-stuck', [], 100),
+    makeEvent({
+      type: 'task.dispatch_failed',
+      kind: 'task',
+      id: 't-stuck',
+      revision: 2,
+      at: 110,
+      payload: { memberId: 'm1', attemptId: 't-stuck#1', reason: 'subagent "s-1" is unavailable' },
+    }),
+  ])
+  const task = board.tasks.find((item) => item.id === 't-stuck')
+  assert.equal(task.status, 'planned', '记录原因不是状态转移')
+  assert.equal(task.dispatchFailureCount, 1)
+  assert.equal(task.lastDispatchFailure.reason, 'subagent "s-1" is unavailable')
+  assert.equal(task.lastDispatchFailure.memberId, 'm1')
+  // 没有失败记录的任务：字段是 null / 空数组，不是 undefined——面板据此判断"不画"
+  const clean = boardOf([taskCreated('t-clean', [], 100)]).tasks[0]
+  assert.equal(clean.lastDispatchFailure, null)
+  assert.deepEqual(clean.dispatchFailures, [])
+})
+
 test('a task carries the workflow template and run it came from, so the panel can say where it belongs', () => {
   const board = boardOf([
     makeEvent({

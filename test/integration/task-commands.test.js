@@ -247,6 +247,34 @@ test('only the captain assigns work', async () => {
   assert.equal(store.size, 0)
 })
 
+test('noteDispatchFailure writes one event and leaves the task planned', async () => {
+  const { store, clock, commands } = setup()
+  await store.append(makeEvent({ type: 'team.created', kind: 'team', id: 'core', revision: 1, at: clock.now(), payload: { name: '核心队', goal: 'x', captainSession: { host: 'dsh', id: 's' } } }))
+  await store.append(makeEvent({ type: 'task.created', kind: 'task', id: 't1', revision: 1, at: clock.now(), payload: { title: '要做', acceptance: ['x'], priority: 1, zone: null, deps: [] } }))
+
+  const before = store.size
+  const noted = await commands.noteDispatchFailure(await projectionOf(store), captain, {
+    taskId: 't1',
+    memberId: 'm1',
+    attemptId: 't1#1',
+    reason: 'subagent "s-1" is unavailable',
+  })
+  assert.equal(noted.ok, true, JSON.stringify(noted))
+  assert.equal(store.size, before + 1, 'one action, one event')
+
+  const task = (await projectionOf(store)).entities.get('task__t1').data
+  assert.equal(task.status, 'planned', '记录原因不是状态转移')
+  assert.equal(task.dispatchFailures[0].reason, 'subagent "s-1" is unavailable')
+
+  // 只有队长能记：成员调它没有入口
+  const byMember = await commands.noteDispatchFailure(await projectionOf(store), memberActor('m1'), {
+    taskId: 't1',
+    memberId: 'm1',
+    reason: 'x',
+  })
+  assert.equal(/** @type {any} */ (byMember).error.code, 'FORBIDDEN')
+})
+
 test('removing a dependency writes one event; removing an absent one writes nothing', async () => {
   const { store, commands } = setup()
   let projection = await projectionOf(store)

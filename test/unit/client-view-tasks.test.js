@@ -54,6 +54,26 @@ test('a card that came from a workflow template says which one, and a hand-made 
   assert.match(textOf(node), /T1#2/)
 })
 
+test('a card that failed to reach its member says so, instead of looking never-assigned', () => {
+  const snapshot = makeSnapshot()
+  const failed = {
+    ...snapshot.tasks[0],
+    id: 'task-8-397539aa',
+    lastDispatchFailure: { memberId: 'member-2-1f65f6a4', reason: 'subagent "session-1-4dc158fa" is unavailable', at: 1 },
+  }
+  const node = renderTasks({
+    ...base,
+    snapshot: {
+      ...snapshot,
+      board: {
+        columns: { ready: ['task-8-397539aa'], blocked: [], running: [], gate: [], done: [], cancelled: [] },
+        tasks: [failed],
+      },
+    },
+  })
+  assert.match(textOf(node), /上次派活失败：subagent "session-1-4dc158fa" is unavail…/, '卡上只放前 40 字，全文在任务详情')
+})
+
 test('the run filter is a pure selection: all / hand-made / one run', () => {
   const tasks = [
     { id: 'a', runId: 'run-1' },

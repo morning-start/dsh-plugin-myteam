@@ -107,6 +107,36 @@ test('verdict history and dependencies show with short ids', () => {
   assert.match(text, /d087d4/)
 })
 
+test('a dispatch failure is listed with its reason and can regenerate the assign instruction', () => {
+  const sets = []
+  const recordingUseState = (initial) => [typeof initial === 'function' ? initial() : initial, (next) => sets.push(next)]
+  const failed = {
+    ...runningTask,
+    status: 'planned',
+    assignee: null,
+    attempts: [],
+    evidence: [],
+    dispatchFailures: [
+      { memberId: 'member-5-987875e6b', attemptId: 'task-10-0f6ac0db#1', reason: 'subagent "s-1" is unavailable', at: 1 },
+    ],
+  }
+  const node = renderTaskDetail({ ...base, task: failed, useState: recordingUseState })
+  const text = textOf(node)
+  assert.match(text, /派活记录/)
+  assert.match(text, /1 次没送到/)
+  assert.match(text, /member-5-987875e6b · subagent "s-1" is unavailable/)
+
+  buttonWith(node, '重新派活（生成指令）').props.onClick()
+  const written = sets.find((value) => typeof value === 'string' && value.includes('myteam_task_assign'))
+  assert.ok(written, `no instruction generated: ${JSON.stringify(sets)}`)
+  assert.match(written, /member-5-987875e6b/, '重派要用上次那个成员作为默认，人能改')
+})
+
+test('a task without failures draws no dispatch section at all', () => {
+  const text = textOf(renderTaskDetail(base))
+  assert.doesNotMatch(text, /派活记录/)
+})
+
 test('the release card appears only for a done task and builds a safe requestKey', () => {
   const running = renderTaskDetail(base)
   assert.equal(buttonWith(running, '生成发布指令'), undefined)

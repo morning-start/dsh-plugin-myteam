@@ -4,7 +4,7 @@
  * 所有动作都只生成指令（`myteam_review` / `myteam_effect_request`），面板不替模型调工具。
  */
 
-import { STATUS_ZH, shortId } from '../format.js'
+import { STATUS_ZH, shortId, timeOf } from '../format.js'
 
 export function renderVerdictPanel({ h, task, useState }) {
   const attempts = task.attempts ?? []
@@ -108,6 +108,8 @@ export function renderTaskDetail({ h, task, members, onBack, useState, ui, onOpe
   const [releaseVersion, setReleaseVersion] = useState('')
   const [releaseOutput, setReleaseOutput] = useState('')
   const [releaseCopied, setReleaseCopied] = useState(false)
+  // 派活失败后的「重新派活」指令（面板只生成指令，不替队长调工具）
+  const [redispatch, setRedispatch] = useState('')
   const attempts = task.attempts ?? []
   const evidence = task.evidence ?? []
   const verdicts = task.verdicts ?? []
@@ -166,6 +168,58 @@ export function renderTaskDetail({ h, task, members, onBack, useState, ui, onOpe
         ),
       ),
     ),
+    (task.dispatchFailures ?? []).length > 0
+      ? h(
+          'div',
+          null,
+          h(
+            'div',
+            { className: 'mt-layer' },
+            h('b', null, '派活记录'),
+            h('span', null, `${task.dispatchFailures.length} 次没送到`),
+            h('i'),
+          ),
+          h(
+            'div',
+            { className: 'mt-card', style: { marginTop: 8 } },
+            task.dispatchFailures.map((item, index) =>
+              h(
+                'div',
+                { key: index, className: 'mt-line' },
+                h('span', { className: 'mt-line-tx', style: { whiteSpace: 'normal' } }, `${item.memberId ?? '—'} · ${item.reason}`),
+                h('span', { className: 'mt-line-meta' }, timeOf(item.at)),
+              ),
+            ),
+            h(
+              'div',
+              { className: 'mt-actions', style: { marginTop: 10 } },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'mt-btn',
+                  onClick: () => {
+                    const latest = task.dispatchFailures[task.dispatchFailures.length - 1]
+                    setRedispatch(
+                      `请调用 myteam_task_assign，参数如下：\n${JSON.stringify(
+                        {
+                          taskId: task.id,
+                          memberId: latest?.memberId ?? '（换一个成员）',
+                          brief: '（重派：上一次投递失败，原因见任务详情；先确认成员会话可用）',
+                        },
+                        null,
+                        2,
+                      )}`,
+                    )
+                  },
+                },
+                '重新派活（生成指令）',
+              ),
+            ),
+            redispatch ? h('pre', { className: 'mt-pre', style: { whiteSpace: 'pre-wrap' } }, redispatch) : null,
+          ),
+        )
+      : null,
     h('div', { className: 'mt-layer' }, h('b', null, '验收标准'), h('span', null, `${(task.acceptance ?? []).length} 条`), h('i')),
     h(
       'div',

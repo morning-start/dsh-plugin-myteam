@@ -68,6 +68,35 @@ export const taskAttemptReducers = {
     })
   },
 
+  /**
+   * 派活没送到（契约 01 #35）：**只记原因，不改状态**。
+   *
+   * 任务仍是 `planned`（assign 已被 revoke 回滚），下游也没被解锁——这条事件存在的意义
+   * 是让"为什么一直没动"有落盘答案，而不是让面板去猜。保留最近 3 次，够看趋势又不撑爆实体。
+   */
+  'task.dispatch_failed'(data, payload, event) {
+    if (!data) return bad('task.dispatch_failed on a task that does not exist')
+    if (typeof payload?.memberId !== 'string' || payload.memberId.trim() === '') {
+      return bad('task.dispatch_failed needs memberId - say who the work order was meant for')
+    }
+    if (typeof payload?.reason !== 'string' || payload.reason.trim() === '') {
+      return bad('task.dispatch_failed needs a reason - "it failed" is not a reason')
+    }
+    const previous = Array.isArray(data.dispatchFailures) ? data.dispatchFailures : []
+    /** @type {any} */
+    const entry = {
+      memberId: payload.memberId.trim(),
+      attemptId: typeof payload.attemptId === 'string' && payload.attemptId !== '' ? payload.attemptId : null,
+      reason: payload.reason.trim().slice(0, 500),
+      at: event.at,
+    }
+    return ok({
+      ...data,
+      dispatchFailures: [...previous, entry].slice(-3),
+      updatedAt: event.at,
+    })
+  },
+
   'task.submitted'(data, payload, event) {
     if (!data) return bad('task.submitted on a task that does not exist')
     const target = transition(data, 'submit')

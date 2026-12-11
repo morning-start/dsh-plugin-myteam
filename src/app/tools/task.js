@@ -419,12 +419,27 @@ export function createTaskTools(ctx) {
             reason: 'work order could not be delivered to the member session',
           })
           if (rolled.ok) await deps.runtime.refresh()
+          // 原因落盘（契约 01 #35）：面板要能说清"为什么一直没动"。
+          // 落盘失败不改主结果——主结果是"派活失败并已回滚"，原因只是附注。
+          let note = ''
+          try {
+            const noted = await deps.tasks.noteDispatchFailure(deps.runtime.projection, actor, {
+              taskId: args.taskId,
+              memberId: args.memberId,
+              attemptId,
+              reason: delivery.message,
+            })
+            if (!noted.ok) note = `（原因没能落盘：${noted.error.code}）`
+          } catch (cause) {
+            note = `（原因没能落盘：${cause instanceof Error ? cause.message : String(cause)}）`
+          }
           return failure(
             'DELIVERY_FAILED',
             `task "${args.taskId}" was assigned then revoked: ${delivery.message}. ` +
               (rolled.ok
                 ? 'The task is back to planned and nothing is stuck; fix delivery, then assign again.'
-                : `Revoking it also failed (${rolled.error.code}: ${rolled.error.message}); run myteam_task_revoke.`),
+                : `Revoking it also failed (${rolled.error.code}: ${rolled.error.message}); run myteam_task_revoke.`) +
+              note,
           )
         }
 

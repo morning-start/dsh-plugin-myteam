@@ -394,6 +394,41 @@ export function createTaskCommands(deps) {
     },
 
     /**
+     * 记一次"派活没送到"（契约 01 #35）：只写原因，**不改任务状态**。
+     *
+     * 它由 `myteam_task_assign` 在回滚之后调用——那时 `task.revoked` 已经把任务收回 `planned`，
+     * 这一条只是让原因留下来。写失败不应把"派活失败"变成"派活失败且数据坏了"，
+     * 所以调用方会吞掉它的错误并附一句说明（见 tools/task.js）。
+     *
+     * @param {import('../domain/projection/core.js').Projection} projection
+     * @param {any} actor
+     * @param {{ taskId: string, memberId: string, attemptId?: string | null, reason: string }} input
+     */
+    async noteDispatchFailure(projection, actor, input) {
+      const authorized = requireCaptain(actor)
+      if (!authorized.ok) return authorized
+      const record = projection.entities.get(`task__${input.taskId}`)
+      if (!record || record.state !== ENTITY_STATE.OK) {
+        return fail('NOT_FOUND', `task "${input.taskId}" does not exist or is unreadable`)
+      }
+      const event = createEvent({
+        type: 'task.dispatch_failed',
+        actor,
+        at: deps.clock.now(),
+        entity: { kind: 'task', id: input.taskId },
+        revision: record.revision + 1,
+        payload: {
+          memberId: input.memberId,
+          attemptId: input.attemptId ?? null,
+          reason: input.reason,
+        },
+      })
+      const written = await appendOne(projection, event)
+      if (!written.ok) return written
+      return ok({ taskId: input.taskId, .../** @type {any} */ (written).value })
+    },
+
+    /**
      * T6 取消任务：非终态才能取消；**不解除下游**（下游会一直等一个永远不会 done 的前置——
      * 这是事实，面板把 cancelled 画成终态而不是"没做"）。
      *

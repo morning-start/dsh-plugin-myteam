@@ -65,6 +65,17 @@ export function buildBoard(projection) {
     templateKey: record.data.templateKey ?? null,
     templateRoleId: record.data.templateRoleId ?? null,
     runId: record.data.runId ?? null,
+    // 派活没送到时的最近一次原因（契约 01 #35）。没有就是 null——面板据此决定画不画那一行。
+    lastDispatchFailure: Array.isArray(record.data.dispatchFailures) && record.data.dispatchFailures.length > 0
+      ? record.data.dispatchFailures[record.data.dispatchFailures.length - 1]
+      : null,
+    dispatchFailureCount: Array.isArray(record.data.dispatchFailures) ? record.data.dispatchFailures.length : 0,
+    dispatchFailures: (Array.isArray(record.data.dispatchFailures) ? record.data.dispatchFailures : []).map((item) => ({
+      memberId: item.memberId ?? null,
+      attemptId: item.attemptId ?? null,
+      reason: item.reason ?? '',
+      at: item.at ?? null,
+    })),
     // 卡在谁身上要比"卡住了"具体：面板直接显示这一串 id
     waitingFor: waiting.get(record.id) ?? [],
     assignee: record.data.assignee?.memberId ?? null,
