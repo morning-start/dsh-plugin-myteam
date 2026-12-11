@@ -167,7 +167,7 @@ Memory / Effect 回执**也按工作区隔离**了：`<root>/.myteam/memory/{ban
 | **不猜** | 断号、坏记录、类型不认识、升级不上去 → 那个实体 `unavailable` + 写明原因 | 面板给出"看起来正常"的空集，人照它做决定 |
 | **失败形状只有一个构造点** | `src/kernel/result.js` 的 `ok()` / `fail()`（**嵌套**：`error.code`） | 有人读 `.code` 读到 `undefined`，错误码静默丢失 |
 | **转移只有一处定义** | `src/domain/task-machine.js` 的 `TRANSITIONS`；fold 只问 `canApply` | 两张表迟早不一样 |
-| **事件类型表 ≡ reducer 表** | `EVENT_TYPES`（`domain/events.js`）与 `REDUCERS`（`domain/projection/reducers.js`）必须相等 | 漏一个类型，那次 fold 直接 `UNKNOWN_EVENT`，历史读不出来 |
+| **事件类型表 ≡ reducer 表** | `EVENT_TYPES`（`domain/events.js`）与 `REDUCERS`（`domain/projection/reducers.js`）必须相等；**另外事件名本身**要过信封门禁 `EVENT_TYPE_PATTERN`（段是小写开头的词，`task.dep.added` 是三段式先例——**下划线会被拒**） | 漏一个类型，那次 fold 直接 `UNKNOWN_EVENT`；名字不合规则**写入与读取都被拒**，整个项目变 `STORE_READ_FAILED`（`test/unit/event-type-shape.test.js` 对每条类型跑一次 `validateEvent`） |
 | **错误码表 ≡ 代码能返回的码** | 契约 [02](docs/contracts/02-错误码.md) 登记每个会出现在 `ok:false, code` 里的码；表里标「预留」的才是"设计过但还没返回"。`test/unit/error-code-contract.test.js` 双向对账 | 现场发明码，模型按码写死的行为全落空；反过来表里写着不存在的码，读的人会以为这条路能走 |
 | **失败在拼 payload 那一步** | 规则是纯函数：投影 + 输入 → payload 或拒绝码 | 出现"事件写了一半再校验" |
 
@@ -239,6 +239,8 @@ Memory / Effect 回执**也按工作区隔离**了：`<root>/.myteam/memory/{ban
 守卫挂上 `tools.guard`、`index.js` 首次真接线，沙盒里确认过 `apply` 走到挂守卫）。
 
 进行中：**批 8 收尾**（面板六页已按设计稿对齐：概览 / 任务 / 团队 / 运行 / 知识 / 记忆；任务详情页已接，看板卡片可点；**Run 详情页有编排视图**——`planRun` 分层 + 每任务建议，规则与 `myteam_plan` 同一份，见 [契约 07 §7.4](docs/contracts/07-可复用资源与编排.md)。**并发上限是真闸门**：`team.created` 从蓝图固化 `concurrency`，`myteam_task_assign` 在跑满时拒（`CONCURRENCY_EXCEEDED`），`force:true` 绕过；排班建议与派活闸门读同一个数（见 [契约 07 §7.2 R3](docs/contracts/07-可复用资源与编排.md)）。设计稿里的表单页、弹层、审批页、名册树等还没做）。历史里程碑 tag：b1–b8、m1-approval、m2-preset、m3-member-delivery、m4-memory、m5-panel-visual。**v0.1.0 可发布态已就绪**：`engines.dsh: ">=0.2.2-rc.5"` + 去掉 `private`，`dsh_plugin_release check` 0 fail 0 warn 11 pass，`rehearse`（装进新沙盒 → 能激活 → 有回滚）跑通。**真发版仍走 §6.1：推 v0.1.0 tag → CI 发 npm**（本机不 publish；发不发由你推 tag 决定）。收尾打磨（[台账 §4.10](docs/caption/orchestration-wiring-2026-12-08.md)）：解散团队不再虚高计数（快照 `totals.teamsActive`，概览/头部只报在册，团队页标「N 支已解散」），错误码表与代码双向对账（`test/unit/error-code-contract.test.js`，769 pass）；[§4.11](docs/caption/orchestration-wiring-2026-12-08.md)：「待确认」页补上 `gate` 任务（成员交卷后真正卡住流程的那一类，带「去裁决」）。
+
+**人面（2026-12-11，[台账](docs/caption/human-intervention-2026-12-11.md)）**：人类新增三条直接入口——`/myteam_run_close`（收口，任务全 done 才过）、`/myteam_run_cancel`（终止，原因缺省「人类在面板上终止」）、`/myteam_member_stop`（叫停成员回合，**不写业务事件**）。`run.completed` / `run.cancelled` 的授权放开为 `requireHumanOrCaptain`（设计 02 §二唯一破的一处边界）。`task.dispatch.failed` 记"派活没送到"的原因、**不改状态**。**事件名必须过信封门禁**（`EVENT_TYPE_PATTERN`：段是小写开头的词，`task.dep.added` 是三段式先例），`task.dispatch_failed` 这种下划线会被写入与读取同时拒掉、整个项目变 `STORE_READ_FAILED`——`test/unit/event-type-shape.test.js` 对每条类型跑一次 `validateEvent`，且 `withSessionProject` 现在把"项目打不开"原样报给工具与命令，不再静默降级成"没有项目"。
 
 已完成：主体解析 `resolvePrincipal`、**34 个工具**（4 个成员 + 30 个队长，沙盒里确认过工具注册形状）、
 面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；

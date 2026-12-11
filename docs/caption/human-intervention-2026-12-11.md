@@ -16,10 +16,10 @@
 - [x] 2. Batch 1 · 人收口 / 取消 Run：`/myteam_run_close`、`/myteam_run_cancel` + Run 详情按钮（check: 真机 `run-1-45dc8159` 收口成功且 `actor.kind==='human'`）→ entry 2
 - [x] 3. Batch 2 · 人停止成员：`/myteam_member_stop` + 成员详情按钮（check: 真机命令到达宿主 `agents.interrupt`；`turn/end aborted` 用队长工具的既有证据）→ entry 3
 - [ ] 3. Batch 2 · 人停止成员：`/myteam_member_stop` + 成员卡按钮（check: 真机 `turn/end` 为 `aborted/user`）
-- [ ] 4. Batch 3 · `task.dispatch.failed` 事件（契约 01 → 类型表 → reducer → 工具）（check: 真机失败后事件出现、任务仍 `planned`） | deps: 1
-- [ ] 5. Batch 4 · 面板显示失败原因 + 「重新派活」指令（check: 真机任务卡出现原因；指令带原 memberId） | deps: 4
+- [x] 4. Batch 3 · `task.dispatch.failed` 事件（契约 01 → 类型表 → reducer → 工具）（check: 真机失败后事件出现、任务仍 `planned`）→ entry 5（起名踩了坑，见 entry 5）
+- [x] 5. Batch 4 · 面板显示失败原因 + 「重新派活」指令（check: 真机任务卡出现原因；指令带原 memberId）→ entry 5
 - [ ] 6. Batch 5 · 文档收口：台账 / AGENTS / 设计 03 进度表（check: `dsh_project_check` doc-links 绿） | deps: 2,3,5
-- [ ] 7. **新发现**：命令绑定在重启后失效——`rootOf` 返回 null，`/myteam_panel` 报 `no project is active`，`/myteam_run_close` 误报 `NOT_FOUND`（check: 沙盒重启后**不发回合**直接跑两条命令，都能读到投影） | deps: 1
+- [x] 7. **新发现**：事件名带下划线被信封门禁拒收 → 整个项目 `STORE_READ_FAILED`，绑定静默降级（check: 真机红/绿各一次）→ entry 5
 
 ## 1. Batch 0：让"写了但没接上"当场变红
 
@@ -152,3 +152,41 @@
 - **Unverified**：真机上"失败原因出现在任务卡与详情"这一半（Batch 4 的验收）**没有通过**，
   原因是被第 7 条缺陷挡住；单元/视图用例只证明渲染函数在给定快照下正确。
 - **Outcome: unverified**（代码与测试完成；真机证据缺一半，按规矩不写成 done）
+
+## 5. 第 7 条：不是绑定 bug，是我给事件起错了名
+
+- **Saw**：上一轮把"面板读不到项目"记成绑定缺陷。这一轮先做**最小的探针**而不是改代码：
+  加一条临时命令 `/myteam_rootdebug`，把宿主给的东西原样打出来。
+- **探针输出（原文）**：
+
+  ```json
+  {"ensure":"STORE_READ_FAILED: event task__task-9-392ba4b1__2 is not a valid envelope
+     (event type must look like \"task.assigned\", got task.dispatch_failed); the domain needs human repair (C29)",
+   "sid":"session-dd3d6fe3-…","agentKind":"object","liveKind":"object",
+   "dir":"C:\\…\\workspace","sessionCount":1,"hasSid":false}
+  ```
+
+  `liveKind` 是 object、`dir` 有值 → **绑定本身没问题**；是 `rt.ensure` 打不开项目。
+- **根因**：事件信封门禁 `EVENT_TYPE_PATTERN = /^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/`
+  （`src/domain/events.js`）不接受下划线；`task.dep.added` 才是三段式的先例。
+  偏偏这条类型在表里、reducer 也在，所以单测全绿——**只有真机读盘时才炸**。
+  而 `withSessionProject` 在打开失败时静默 `return fn()`，于是命令报 `NOT_FOUND`、面板报 `no project is active`，
+  两个说法都把"项目打不开"藏了起来。
+- **Decided / Did**：
+  1. 类型改名 `task.dispatch.failed`（契约 01、类型表、reducer、工具、文档、沙盒 fixture 一起改）；
+  2. `withSessionProject` 增加 `onOpenFailure`：工具返回 `{ok:false, code, message}`、命令返回 `{kind:'error', text}`，
+     两者都写明根因与"先修数据（C29）"；
+  3. 新守卫 `test/unit/event-type-shape.test.js`：**每一条**登记的类型都跑一次真实 `validateEvent`，
+     外加一条"带下划线必须被拒"的负例。
+- **Evidence**：
+  - `node --test test/unit/event-type-shape.test.js` → `pass 2 fail 0`
+  - 全链：`npm test` → `pass 800 fail 0` + client 最新 + `check:human` 通过，exit 0；`dsh_project_check` 12 pass
+  - **真机红**（故意放一条 `task.bad_type` 信封）：`/myteam_panel` →
+    `项目打不开（…\workspace）：STORE_READ_FAILED — event … is not a valid envelope (… got task.bad_type)… 先修数据（C29），再重试。`
+  - **真机绿**（删掉坏事件、重启）：面板 `rev 82`，快照里 `task-9` 带
+    `dispatchFailureCount: 1`、`lastDispatchFailure.reason: subagent "session-3-b0ddad4f" is unavailable`
+  - **Batch 4 真机渲染**（上一轮缺的那一半，现在补上）：
+    任务卡 `… | 等 7539aa | 上次派活失败：subagent "session-3-b0ddad4f" is unavail…`；
+    任务详情 `派活记录 | 1 次没送到 | member-5-676cf580 · subagent "session-3-b0ddad4f" is unavailable | 2026/12/11 23:00:50 | 重新派活（生成指令）`
+- **教训（写进 AGENTS）**：**事件类型表与 reducer 都收，不等于能写能读**——信封门禁是第三条独立的判据。
+- **Outcome: done**
