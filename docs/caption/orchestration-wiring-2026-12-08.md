@@ -538,6 +538,38 @@ AGENTS §6.1 的流程：`dsh_plugin_release version` → `git tag v0.1.0` → `
 
   头部 `1 条知识` 与页面一致，控制台 0 error。
 
+## 4.15 第十六轮：审计页能筛、也说得出动了谁（2026-12-11）
+
+审计页是 80 条事件的平铺列表，只能从头读到尾。动手时发现一个**真 bug**：每条事件的
+`entityKind / entityId` 一直是 `null`——适配层读的是事件顶层的 `event.kind / event.id`，
+而实体其实在 `entity: {kind, id}` 里。所以审计页从来没告诉过你"这条事件动了谁"。
+
+### 做了什么
+
+1. **修数据**：`adapters/runtime.js` 与 `adapters/project-runtimes.js` 改读 `event.entity?.kind/id`
+   （保留顶层回退，兼容旧形状）。
+2. **审计页两个筛子**：事件类型（带出现次数，按次数倒序）与触发者（captain / member / human）。
+   筛选用纯函数 `filterAudit(events, { type, actorKind })`，两个条件是与关系。
+3. 每条事件显示它动的实体（`task 7539aa` 这种短号），空结果时说"这个筛子下没有事件"。
+
+### 判据
+
+- `npm test` **778 pass**（+3：纯筛选、下拉列出类型与触发者的次数、事件显示实体短号；
+  另有一条集成断言补进 `recentEvents`——它原来的名字就写着"with actor and entity"，却从没断言过实体的字段）。
+- **看过它红**：把 `runtime.js` 的映射改回 `event.kind`，`recentEvents … newest last` 立刻红
+  （`null !== 'team'`），改回全绿。
+- 真机（沙盒 dev，rev 80）：
+
+  ```
+  全部类型（80）｜command.reported（8）｜evidence.recorded（8）｜task.assigned（8）｜task.created（7）…
+  全部触发者｜captain（59）｜member（17）｜human（4）
+  #80 knowledge.proposed   knowledge aa1111  member
+  #79 task.submitted       task 7539aa       captain
+  选 task.assigned → 8 / 80 条事件
+  ```
+
+  控制台 0 error。
+
 ## 5. 没验到的
 
 - **`force` 那一半**：`myteam_task_assign` 的 `force` 参数**在真机上没验到"超载派活成功"**——沙盒成员会话投递仍不稳定，
@@ -549,7 +581,7 @@ AGENTS §6.1 的流程：`dsh_plugin_release version` → `git tag v0.1.0` → `
 
 > 已补验：多实例展开与"依赖全部实例"（§4.4）、写集冲突与按蓝图建队（§4.5）、
 > 面板编排视图与空队收尾（§4.6）、并发上限变真闸门（§4.7）、守卫拒绝理由按原因分开（§4.8）、发布演练（§4.9）、
-> 团队计数与错误码对账（§4.10）、待确认页补待裁决（§4.11，含真机截图）、任务页说清来源（§4.12）、任务页按 Run 筛选（§4.13）、知识来源任务可点（§4.14）。
+> 团队计数与错误码对账（§4.10）、待确认页补待裁决（§4.11，含真机截图）、任务页说清来源（§4.12）、任务页按 Run 筛选（§4.13）、知识来源任务可点（§4.14）、审计页可筛且显示实体（§4.15）。
 
 ## 6. 沙盒"全局测试模型"不可用（引擎与 DSH 版本错配）
 

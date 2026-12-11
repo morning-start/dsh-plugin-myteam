@@ -133,8 +133,9 @@ export async function createRuntime(deps) {
           type: event.type,
           at: event.at,
           actorKind: event.actor?.kind ?? null,
-          entityKind: event.kind ?? null,
-          entityId: event.id ?? null,
+          // 实体在 `entity: {kind, id}` 上（顶层 kind/id 从来是空的，审计页因此一直不知道一条事件动了谁）
+          entityKind: event.entity?.kind ?? event.kind ?? null,
+          entityId: event.entity?.id ?? event.id ?? null,
         })),
       )
     },

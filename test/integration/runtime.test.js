@@ -76,6 +76,12 @@ test('recentEvents returns the tail with actor and entity, newest last', async (
   assert.equal(recent.value[0].type, 'team.created')
   assert.equal(recent.value[1].type, 'member.appointed')
   assert.equal(recent.value[1].at, 110)
+  // 实体在 `entity: {kind, id}` 上：读顶层 `kind/id` 会一直是 null（审计页就不知道一条事件动了谁）
+  assert.equal(recent.value[0].entityKind, 'team')
+  assert.equal(recent.value[0].entityId, 'core')
+  assert.equal(recent.value[0].actorKind, 'captain')
+  assert.equal(recent.value[1].entityKind, 'member')
+  assert.equal(recent.value[1].entityId, 'm1')
 
   const one = await runtime.value.recentEvents(1)
   assert.equal(one.value.length, 1)

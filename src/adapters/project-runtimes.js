@@ -171,8 +171,10 @@ export function createProjectRuntimes(deps = {}) {
                 type: event.type,
                 at: event.at,
                 actorKind: event.actor?.kind ?? null,
-                entityKind: event.kind ?? null,
-                entityId: event.id ?? null,
+                // 事件里的实体在 `entity: {kind, id}` 上，不在顶层 `kind/id`——
+                // 顶层那两个从来是空的，于是审计页一直不知道一条事件动了谁。
+                entityKind: event.entity?.kind ?? event.kind ?? null,
+                entityId: event.entity?.id ?? event.id ?? null,
               })),
             )
           },

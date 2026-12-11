@@ -103,7 +103,7 @@ export function makePanel({ h, useState, useCallback, useEffect, ui }) {
   const Definitions = (props) => renderDefinitions({ ...props, h, ui, useState })
   const GlobalLibrary = (props) => renderGlobalLibrary({ ...props, roleMessage: props.message, h, ui, useState })
   const Settings = (props) => renderSettings({ ...props, h, useState, ui })
-  const Audit = (props) => renderAudit({ ...props, h })
+  const Audit = (props) => renderAudit({ ...props, h, useState })
   const EmptyProject = ui.EmptyProject
 
   // ---- 面板本体 -------------------------------------------------------------
