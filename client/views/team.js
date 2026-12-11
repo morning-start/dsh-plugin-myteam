@@ -549,6 +549,8 @@ export function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useS
   const blueprints = snapshot.global?.blueprints ?? []
   const activeCount = members.filter((member) => member.status === 'active').length
   const leftAll = members.filter((member) => member.status === 'released' || member.status === 'archived').length
+  // 团队页是名册 + 历史：解散的照样列（标「已解散」），但数字要说清有几支已经没了
+  const dissolvedCount = teams.filter((team) => team.status === 'dissolved').length
   const openWizard = (mode) => {
     setWizard({ mode })
     setMenuOpen(false)
@@ -563,6 +565,7 @@ export function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useS
       'p',
       { className: 'mt-mem-sub' },
       h('span', null, `${teams.length} 个团队`),
+      dissolvedCount > 0 ? h('span', { className: 'mt-muted-sm', style: { marginLeft: -4 } }, `（${dissolvedCount} 支已解散）`) : null,
       h('i', { className: 'mt-sep' }),
       h('span', null, `${members.length} 名成员`),
       leftAll > 0 ? h('span', { className: 'mt-muted-sm', style: { marginLeft: -4 } }, `（${leftAll} 已离开）`) : null,

@@ -90,3 +90,18 @@ test('the overview counts only active members and marks the rest as left', () =>
   assert.match(text, /1 已离开/)
   assert.doesNotMatch(text, /已归档的人/)
 })
+
+test('a dissolved team is history: it does not inflate the overview count and is named as dissolved', () => {
+  const base = makeSnapshot()
+  const dissolved = { ...base.teams[0], id: 'team-9-gone0000', name: '已解散的队', status: 'dissolved' }
+  const snapshot = { ...base, teams: [...base.teams, dissolved] }
+  const text = textOf(renderOverview({ h, snapshot, go: () => {}, ui }))
+
+  // 卡片计数只报在册
+  assert.match(text, /1 个在册 · 1 支已解散/)
+  // 解散的队不进概览卡片列表（团队页才是看历史的地方）
+  assert.doesNotMatch(text, /已解散的队/)
+  // 但"有几支已经没了"要说出来，不能悄悄少掉
+  const cards = textOf(StatCards({ h, snapshot }))
+  assert.match(cards, /另有 1 支已解散/)
+})

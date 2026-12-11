@@ -643,7 +643,7 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
             : h(
             'p',
             { className: 'mt-sub' },
-            h('span', null, `${counts?.teams ?? '—'} 个团队`),
+            h('span', null, `${counts?.teamsActive ?? counts?.teams ?? '—'} 个团队`),
             h('i'),
             h('span', null, `${counts?.members ?? '—'} 名成员`),
             h('i'),

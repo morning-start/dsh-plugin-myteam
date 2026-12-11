@@ -111,7 +111,7 @@ export function makeSnapshot(overrides = {}) {
     commandsPending: [
       { id: 'command-1', kind: 'submit', taskId: 'task-10-0f6ac0db', memberId: 'member-5-987875e6b' },
     ],
-    totals: { teams: 1, members: 4, membersActive: 4, commandsPending: 1, tasks: 3, runs: 0, knowledge: 0, unavailable: 0 },
+    totals: { teams: 1, teamsActive: 1, members: 4, membersActive: 4, commandsPending: 1, tasks: 3, runs: 0, knowledge: 0, unavailable: 0 },
     unavailable: [],
     degraded: false,
   }

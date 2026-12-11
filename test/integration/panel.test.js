@@ -44,10 +44,26 @@ test('the snapshot carries the whole picture in one call, so nothing is read at 
   const snapshot = buildPanelSnapshot(populated())
 
   assert.equal(snapshot.teams.length, 1)
+  assert.equal(snapshot.totals.teams, 1)
+  assert.equal(snapshot.totals.teamsActive, 1)
   assert.deepEqual(snapshot.teams[0].captain, { sessionId: 's-cap', generation: 1, status: 'active' })
   assert.equal(snapshot.members.length, 2)
   assert.equal(snapshot.board.totals.total, 2)
   assert.equal(snapshot.commands.length, 1)
+})
+
+test('a dissolved team stays in the snapshot but not in the active count', () => {
+  const snapshot = buildPanelSnapshot(
+    projectOf([
+      teamCreated('core', 100),
+      makeEvent({ type: 'team.dissolved', kind: 'team', id: 'core', revision: 2, at: 120, payload: { reason: '做完了' } }),
+    ]),
+  )
+  // 记录还在（团队页要看历史），但"在册团队"是 0——否则头部数字会一直虚高
+  assert.equal(snapshot.teams.length, 1)
+  assert.equal(snapshot.teams[0].status, 'dissolved')
+  assert.equal(snapshot.totals.teams, 1)
+  assert.equal(snapshot.totals.teamsActive, 0)
 })
 
 test('the snapshot carries runs and knowledge from the same fold, not from a second read', () => {

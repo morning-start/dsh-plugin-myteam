@@ -446,6 +446,9 @@ export function buildPanelSnapshot(projection, options = {}) {
       : null,
     totals: {
       teams: teams.length,
+      // 在册团队与"历史团队"分开数：解散是终态，但记录还在（团队页照样列出并标「已解散」）。
+      // 概览 / 头部只报在册数，否则"4 个团队"里两支已解散，数字会一直虚高（台账 §4.6 的观察）。
+      teamsActive: teams.filter((team) => team.status === 'active').length,
       members: members.length,
       membersActive: members.filter((member) => member.status === 'active').length,
       commandsPending: commands.filter((command) => command.view === 'pending').length,

@@ -799,8 +799,15 @@ function StatCards({ h, snapshot }) {
   const board = snapshot.board ?? { columns: {} }
   const running = (board.columns?.running ?? []).length
   const waiting = (board.columns?.gate ?? []).length
+  const allTeams = snapshot.teams ?? []
+  const dissolved = allTeams.filter((team) => team.status === 'dissolved').length
   const items = [
-    { label: '团队', value: totals.teams ?? 0, note: `${(snapshot.members ?? []).length} 名成员` },
+    {
+      label: '团队',
+      // 只报在册：解散是终态，混进总数会让"4 个团队"里两支其实已经没了（台账 §4.6）
+      value: totals.teamsActive ?? allTeams.filter((team) => team.status === 'active').length,
+      note: dissolved > 0 ? `另有 ${dissolved} 支已解散` : `${(snapshot.members ?? []).length} 名成员`,
+    },
     { label: '任务', value: totals.tasks ?? 0, note: `${running} 个在跑 · ${waiting} 个待裁决` },
     { label: '在册成员', value: totals.membersActive ?? 0, note: '可接活的人' },
     { label: '待处理命令', value: totals.commandsPending ?? 0, note: '工作单队列' },
@@ -821,7 +828,10 @@ function StatCards({ h, snapshot }) {
 }
 
 function renderOverview({ h, snapshot, go, ui }) {
-  const teams = snapshot.teams ?? []
+  const allTeams = snapshot.teams ?? []
+  // 概览只铺在册团队：已解散的留在团队页看历史，不占这里的位置
+  const teams = allTeams.filter((team) => team.status !== 'dissolved')
+  const dissolved = allTeams.length - teams.length
   const planned = (snapshot.runs ?? []).filter((run) => run.status === 'planned')
   return h(
     'div',
@@ -847,7 +857,7 @@ function renderOverview({ h, snapshot, go, ui }) {
       'div',
       { className: 'mt-layer' },
       h('b', null, '团队'),
-      h('span', null, `${teams.length} 个`),
+      h('span', null, dissolved > 0 ? `${teams.length} 个在册 · ${dissolved} 支已解散` : `${teams.length} 个`),
       h('i'),
       h('button', { type: 'button', className: 'mt-ibtn', onClick: () => go('team') }, '看名册'),
     ),
@@ -2597,6 +2607,8 @@ function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useState, u
   const blueprints = snapshot.global?.blueprints ?? []
   const activeCount = members.filter((member) => member.status === 'active').length
   const leftAll = members.filter((member) => member.status === 'released' || member.status === 'archived').length
+  // 团队页是名册 + 历史：解散的照样列（标「已解散」），但数字要说清有几支已经没了
+  const dissolvedCount = teams.filter((team) => team.status === 'dissolved').length
   const openWizard = (mode) => {
     setWizard({ mode })
     setMenuOpen(false)
@@ -2611,6 +2623,7 @@ function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useState, u
       'p',
       { className: 'mt-mem-sub' },
       h('span', null, `${teams.length} 个团队`),
+      dissolvedCount > 0 ? h('span', { className: 'mt-muted-sm', style: { marginLeft: -4 } }, `（${dissolvedCount} 支已解散）`) : null,
       h('i', { className: 'mt-sep' }),
       h('span', null, `${members.length} 名成员`),
       leftAll > 0 ? h('span', { className: 'mt-muted-sm', style: { marginLeft: -4 } }, `（${leftAll} 已离开）`) : null,
@@ -5103,7 +5116,7 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
             : h(
             'p',
             { className: 'mt-sub' },
-            h('span', null, `${counts?.teams ?? '—'} 个团队`),
+            h('span', null, `${counts?.teamsActive ?? counts?.teams ?? '—'} 个团队`),
             h('i'),
             h('span', null, `${counts?.members ?? '—'} 名成员`),
             h('i'),
