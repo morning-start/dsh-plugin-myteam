@@ -52,6 +52,40 @@ test('the snapshot carries the whole picture in one call, so nothing is read at 
   assert.equal(snapshot.commands.length, 1)
 })
 
+test('only a running task counts as what a member is doing, so the stop button has an honest basis', () => {
+  // 一条走完的任务：成员卡不该再说"在做的事"，否则面板会让人去停一个没有回合的成员
+  const done = makeEvent({
+    type: 'task.created',
+    kind: 'task',
+    id: 't-done',
+    revision: 1,
+    at: 120,
+    payload: { title: '做完的活', acceptance: ['能跑'], priority: 1, deps: [] },
+  })
+  const snapshot = buildPanelSnapshot(
+    projectOf([
+      teamCreated('core', 100),
+      memberAppointed({ id: 'm1', at: 110, sessionRef: { host: 'dsh', id: 's-m1', generation: 1 } }),
+      done,
+      makeEvent({ type: 'task.assigned', kind: 'task', id: 't-done', revision: 2, at: 121, payload: { memberId: 'm1', attemptId: 't-done#1', fromSeq: 0 } }),
+      makeEvent({
+        type: 'evidence.recorded',
+        kind: 'evidence',
+        id: 'e-1',
+        revision: 1,
+        at: 122,
+        actor: { kind: 'member', teamId: 'core', memberId: 'm1', session: { host: 'dsh', id: 's-m1' } },
+        payload: { taskId: 't-done', attemptId: 't-done#1', kind: 'note', summary: '做完了' },
+      }),
+      makeEvent({ type: 'task.submitted', kind: 'task', id: 't-done', revision: 3, at: 123, payload: { attemptId: 't-done#1', toSeq: 1 } }),
+      makeEvent({ type: 'task.verdict', kind: 'task', id: 't-done', revision: 4, at: 124, payload: { attemptId: 't-done#1', outcome: 'pass' } }),
+      makeEvent({ type: 'task.completed', kind: 'task', id: 't-done', revision: 5, at: 125, payload: { attemptId: 't-done#1' } }),
+    ]),
+  )
+  const member = snapshot.members.find((item) => item.id === 'm1')
+  assert.equal(member.doing, null, 'done 任务不是“在做的事”')
+})
+
 test('a dissolved team stays in the snapshot but not in the active count', () => {
   const snapshot = buildPanelSnapshot(
     projectOf([

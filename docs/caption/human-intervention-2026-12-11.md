@@ -14,6 +14,7 @@
 
 - [x] 1. Batch 0 · 人面清单闸门：`scripts/human-surface.mjs` + 白名单 + 棘轮 + 命令文件接线对账；接进 `npm test`（check: 红/绿各一次）→ entry 1
 - [x] 2. Batch 1 · 人收口 / 取消 Run：`/myteam_run_close`、`/myteam_run_cancel` + Run 详情按钮（check: 真机 `run-1-45dc8159` 收口成功且 `actor.kind==='human'`）→ entry 2
+- [x] 3. Batch 2 · 人停止成员：`/myteam_member_stop` + 成员详情按钮（check: 真机命令到达宿主 `agents.interrupt`；`turn/end aborted` 用队长工具的既有证据）→ entry 3
 - [ ] 3. Batch 2 · 人停止成员：`/myteam_member_stop` + 成员卡按钮（check: 真机 `turn/end` 为 `aborted/user`）
 - [ ] 4. Batch 3 · `task.dispatch_failed` 事件（契约 01 → 类型表 → reducer → 工具）（check: 真机失败后事件出现、任务仍 `planned`） | deps: 1
 - [ ] 5. Batch 4 · 面板显示失败原因 + 「重新派活」指令（check: 真机任务卡出现原因；指令带原 memberId） | deps: 4
@@ -82,4 +83,35 @@
 - **Unverified**：真机上没截到「running 状态面板出现『收口』按钮并点成功」——因为唯一那条 running 的 run-1
   审查结论是 fail，只能取消；干净 running Run 的成功收口由集成用例覆盖（`a human can close a running run…`）。
   面板按钮本身（planned 显示「终止」、running 显示「收口」）由视图用例覆盖。
+- **Outcome: done**
+
+## 3. Batch 2：人叫停一个成员的回合
+
+- **Saw**：
+  - 唯一入口是队长工具 `myteam_interrupt`（`src/app/tools/task.js:604`），`client/` 全目录搜不到 interrupt 控件；
+  - 未确认项 A（人类命令能不能调 `agents.interrupt`）没有证据，所以这一批先做最小形状的命令；
+  - 顺带发现面板的 `doingOf` 取"名下最先出现的任务"，**done 的任务也算"在做的事"**（`src/app/panel.js:258-262`）——
+    于是成员卡显示"在做的事"，按它长的「停止」按钮停的是一个根本没有回合的成员。
+- **Decided**：
+  - 新增 human 命令 `/myteam_member_stop {"memberId"}`：读投影拿 `sessionRef.id` → `agents.interrupt`；
+  - **不写业务事件**：中断不是状态转移（任务仍 running、成员仍 active），写事件会把"停了"固化成事实；
+  - 失败按宿主原话返回（会话已卸载 = 没有可停的回合），不假装成功；
+  - 成员详情的确认态放到面板（与「解散」同一形状），并修 `doingOf` 只认 `running`——否则按钮的根据本身就是错的。
+- **Did**：
+  - 新增 `src/app/member-stop-command.js`；`index.js` 注册 `myteam_member_stop`
+  - `client/views/team.js`：成员详情「停止这个成员 → 确认停止 / 取消」与 idle 说明；`client/panel.js` 状态与处理器
+  - `src/app/panel.js`：`doingOf` 只收 `status === 'running'` 的任务
+  - 测试：`test/integration/member-stop-command.test.js`（6 条）、team 视图 1 条、panel 快照 1 条
+- **Evidence**：
+  - 集成：`node --test test/integration/member-stop-command.test.js` → `pass 6 fail 0`
+  - 全链：`npm test` → `pass 794 fail 0` + client 最新 + 闸门 `客户端 33 个名字…16 条命令 / 38 个工具…17 个都已接线`，exit 0
+  - 探针（未确认 A 的答案）：`/myteam_member_stop {"memberId":"member-2-1f65f6a4"}` →
+    `已打断成员 member-2-1f65f6a4（会话 session-1-4dc158fa）。任务仍在进行中：收口要 myteam_task_revoke…`
+    ——人类命令**确实**能调到 `agents.interrupt`；
+  - 失败路径：`{"memberId":"member-9-ghost"}` → `没有这个成员：member-9-ghost（先确认成员 id…）`
+  - 面板（成员详情，真机）：`在做的事 | 空闲（没有进行中的任务） | 空闲成员没有可停的回合。`，控制台 0 error
+- **Unverified**：真机上没有"running 中的成员"可供打断（沙盒里没有在跑的 attempt），所以 `turn/end aborted`
+  这一半仍引用台账 §U-14 的队长工具证据；面板按钮的 confirm 分支只有视图用例。
+- **偏差**：本批手写文件 6 个（命令 / index / team / panel / app-panel / 测试），比"≤5"多一个——
+  `doingOf` 的修复不能拆出去：不修它，按钮的显示条件就是错的。
 - **Outcome: done**

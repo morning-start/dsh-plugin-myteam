@@ -255,10 +255,16 @@ export function buildPanelSnapshot(projection, options = {}) {
     }
     return depth
   }
-  /** 一人在做什么：拿他自己名下**最先出现**的那个任务（= 最近被他接手的）。 */
+  /**
+   * 一人在做什么：只认**在跑**的任务（`running`）。
+   *
+   * 以前取"名下最先出现的任务"，于是任务做完（done）之后成员卡上仍写着"在做的事"，
+   * 而面板的「停止」按钮也据此出现——停一个根本没在跑的回合。gate 也不算：那时没有回合可停，
+   * 要的是裁决。两个状态的分界由这里的过滤保证，UI 不再各自判断。
+   */
   const doingOf = new Map()
   for (const card of board.tasks ?? []) {
-    if (card.assignee && !doingOf.has(card.assignee)) doingOf.set(card.assignee, card)
+    if (card.assignee && card.status === 'running' && !doingOf.has(card.assignee)) doingOf.set(card.assignee, card)
   }
 
   const teams = rows('team')

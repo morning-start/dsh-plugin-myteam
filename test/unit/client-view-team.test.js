@@ -82,6 +82,38 @@ test('the dissolve confirmation goes ask -> confirm / cancel', () => {
   assert.match(textOf(renderTeam({ ...base, dissolve: { ...dissolve, error: '命令失败：boom' } })), /命令失败：boom/)
 })
 
+test('the member stop goes ask -> confirm / cancel, and an idle member says there is nothing to stop', () => {
+  const calls = []
+  const member = makeSnapshot().members[1]
+  const stop = {
+    confirmingId: null,
+    busy: false,
+    error: null,
+    notice: null,
+    onAsk: (id) => calls.push(['ask', id]),
+    onConfirm: (id) => calls.push(['confirm', id]),
+    onCancel: () => calls.push(['cancel']),
+  }
+  const detail = (extra = {}, value = member) =>
+    renderMemberDetail({ h, member: value, teamName: '内置队', onBack: noop, onLoadLog: async () => ({ lines: [] }), stop: { ...stop, ...extra }, useState: fakeUseState })
+
+  buttonWith(detail(), '停止这个成员').props.onClick()
+  assert.deepEqual(calls, [['ask', 'member-5-987875e6b']])
+
+  const confirming = detail({ confirmingId: 'member-5-987875e6b' })
+  buttonWith(confirming, '确认停止').props.onClick()
+  buttonWith(confirming, '取消').props.onClick()
+  assert.deepEqual(calls, [['ask', 'member-5-987875e6b'], ['confirm', 'member-5-987875e6b'], ['cancel']])
+
+  assert.match(textOf(detail({ error: '命令失败：boom' })), /命令失败：boom/)
+  assert.match(textOf(detail({ notice: '已打断成员 member-5-987875e6b' })), /已发出停止/)
+
+  // 空闲成员（doing = null）没有可停的回合：不画按钮，说明为什么
+  const idle = { ...member, doing: null }
+  assert.match(textOf(detail({}, idle)), /空闲成员没有可停的回合/)
+  assert.equal(buttonWith(detail({}, idle), '停止这个成员'), undefined)
+})
+
 test('the roster tree nests the child under its parent and marks depth', () => {
   const snapshot = makeSnapshot()
   const node = RosterTree({ h, snapshot, teams: snapshot.teams, onOpen: noop })

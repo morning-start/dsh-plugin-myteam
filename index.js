@@ -73,6 +73,7 @@ export async function apply(ctx, config) {
     { createProjectStores },
     { createOrchestrationCommands },
     { createRunCloseCommand, createRunCancelCommand },
+    { createMemberStopCommand },
   ] = await Promise.all([
     import('./src/adapters/project-runtimes.js'),
     import('./src/app/member-commands.js'),
@@ -105,6 +106,7 @@ export async function apply(ctx, config) {
     import('./src/adapters/project-stores.js'),
     import('./src/app/orchestration-commands.js'),
     import('./src/app/run-human-commands.js'),
+    import('./src/app/member-stop-command.js'),
   ])
 
   const ids = createIds()
@@ -692,6 +694,18 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
         handler: async (invocation) => runCancel(invocation?.rawInput),
       })),
     'myteam/run-cancel-command',
+  )
+
+  const memberStop = createMemberStopCommand({ runtime: rt, agents })
+  ctx.effect(
+    () =>
+      ctx.commands.register(wrapCommand({
+        name: 'myteam_member_stop',
+        description: '人类叫停一个成员的当前回合（不写业务事件；任务仍 running，收口要 revoke 或裁决）',
+        input: { hint: '{"memberId":"member-1-xxxx"}' },
+        handler: async (invocation) => memberStop(invocation?.rawInput),
+      })),
+    'myteam/member-stop-command',
   )
 
   // 域要跟着纤维一起关掉：宿主的域是单开的，不关会让下次启动只能只读（D4）

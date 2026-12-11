@@ -2956,7 +2956,7 @@ function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useState, u
   )
 }
 
-function renderMemberDetail({ h, member, teamName, onBack, onLoadLog, useState }) {
+function renderMemberDetail({ h, member, teamName, onBack, onLoadLog, stop, useState }) {
   const role = member.role
   const list = (items) => (items.length === 0 ? '未声明' : items.join('、'))
   const name = member.instanceName || member.roleId
@@ -3067,6 +3067,26 @@ function renderMemberDetail({ h, member, teamName, onBack, onLoadLog, useState }
           )
         : h('span', { className: 'mt-muted-sm' }, '空闲（没有进行中的任务）'),
     ),
+    stop?.error ? h('div', { className: 'mt-action-err', style: { marginTop: 10 } }, stop.error) : null,
+    stop?.notice
+      ? h('div', { className: 'mt-banner plan', style: { margin: '10px 0 0' } },
+          h('span', { className: 'mt-banner-ic' }, '✓'),
+          h('div', null, h('b', null, '已发出停止'), h('span', null, stop.notice)),
+        )
+      : null,
+    member.doing
+      ? h(
+          'div',
+          { className: 'mt-actions', style: { marginTop: 10 } },
+          stop?.confirmingId === member.id
+            ? [
+                h('button', { key: 'yes', type: 'button', className: 'mt-btn primary', disabled: stop?.busy, onClick: () => stop?.onConfirm(member.id) }, stop?.busy ? '停止中…' : '确认停止'),
+                h('button', { key: 'no', type: 'button', className: 'mt-btn', onClick: () => stop?.onCancel() }, '取消'),
+              ]
+            : h('button', { type: 'button', className: 'mt-btn', disabled: stop?.busy, onClick: () => stop?.onAsk(member.id) }, '停止这个成员'),
+          h('span', { className: 'mt-note' }, '只停当前回合：任务仍在进行中，收口要 revoke 或让队长裁决。'),
+        )
+      : h('div', { className: 'mt-muted-sm', style: { marginTop: 8 } }, '空闲成员没有可停的回合。'),
     h('div', { className: 'mt-layer' }, h('b', null, '角色定义'), h('span', null, '聘任快照'), h('i')),
     h(
       'div',
@@ -4842,6 +4862,11 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
   const [runAct, setRunAct] = useState(null)
   const [runActBusy, setRunActBusy] = useState(false)
   const [runActError, setRunActError] = useState(null)
+  // 叫停成员：只停当前回合，不写业务事件（设计 02 §二 S04）
+  const [memberStopConfirming, setMemberStopConfirming] = useState(null)
+  const [memberStopBusy, setMemberStopBusy] = useState(false)
+  const [memberStopError, setMemberStopError] = useState(null)
+  const [memberStopNotice, setMemberStopNotice] = useState(null)
   // 会话从哪来：页签给了 sessionId 就用它；左侧栏面板没有 sessionId，回落到模块缓存，
   // 再不行取会话列表的第一项（最近活跃的那个）。
   const sessionIds = typeof sessionsHook === 'function' ? sessionsHook((value) => value?.ids ?? null) : null
@@ -4924,6 +4949,46 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
         setRunActError(cause instanceof Error ? cause.message : String(cause))
       } finally {
         setRunActBusy(false)
+      }
+    },
+    [ctx, activeSessionId, refresh],
+  )
+
+  const stopMember = useCallback(
+    async (memberId) => {
+      const remote = ctx?.remote?.commands
+      if (!remote || typeof remote.execute !== 'function') {
+        setMemberStopError('客户端没有拿到 ctx.remote.commands，无法停止')
+        return
+      }
+      setMemberStopBusy(true)
+      setMemberStopError(null)
+      setMemberStopNotice(null)
+      try {
+        const line = `/myteam_member_stop ${JSON.stringify({ memberId })}`
+        const execution = await remote.execute(activeSessionId, line, [], new AbortController().signal)
+        if (execution && typeof execution === 'object' && 'ok' in execution && execution.ok === false) {
+          setMemberStopError(`命令失败：${execution.error?.message ?? '没有说明'}`)
+          return
+        }
+        const unwrapped =
+          execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
+        const result = unwrapped?.result
+        if (!result) {
+          setMemberStopError('宿主没有返回执行结果（命令未解析）')
+          return
+        }
+        if (result.kind === 'error') {
+          setMemberStopError(result.text ?? '停止失败但没有说明')
+          return
+        }
+        setMemberStopConfirming(null)
+        setMemberStopNotice(result.text ?? '已打断')
+        await refresh()
+      } catch (cause) {
+        setMemberStopError(cause instanceof Error ? cause.message : String(cause))
+      } finally {
+        setMemberStopBusy(false)
       }
     },
     [ctx, activeSessionId, refresh],
@@ -5296,6 +5361,19 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
           teamName: openTeam?.name ?? openTeam?.id ?? null,
           onLoadLog: runMemberLog,
           onBack: () => setOpenMemberId(null),
+          stop: {
+            confirmingId: memberStopConfirming,
+            busy: memberStopBusy,
+            error: memberStopError,
+            notice: memberStopNotice,
+            onAsk: (id) => {
+              setMemberStopError(null)
+              setMemberStopNotice(null)
+              setMemberStopConfirming(id)
+            },
+            onConfirm: (id) => stopMember(id),
+            onCancel: () => setMemberStopConfirming(null),
+          },
         })
       }
       return h(Team, {

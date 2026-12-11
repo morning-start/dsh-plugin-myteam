@@ -756,7 +756,7 @@ export function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useS
   )
 }
 
-export function renderMemberDetail({ h, member, teamName, onBack, onLoadLog, useState }) {
+export function renderMemberDetail({ h, member, teamName, onBack, onLoadLog, stop, useState }) {
   const role = member.role
   const list = (items) => (items.length === 0 ? '未声明' : items.join('、'))
   const name = member.instanceName || member.roleId
@@ -867,6 +867,26 @@ export function renderMemberDetail({ h, member, teamName, onBack, onLoadLog, use
           )
         : h('span', { className: 'mt-muted-sm' }, '空闲（没有进行中的任务）'),
     ),
+    stop?.error ? h('div', { className: 'mt-action-err', style: { marginTop: 10 } }, stop.error) : null,
+    stop?.notice
+      ? h('div', { className: 'mt-banner plan', style: { margin: '10px 0 0' } },
+          h('span', { className: 'mt-banner-ic' }, '✓'),
+          h('div', null, h('b', null, '已发出停止'), h('span', null, stop.notice)),
+        )
+      : null,
+    member.doing
+      ? h(
+          'div',
+          { className: 'mt-actions', style: { marginTop: 10 } },
+          stop?.confirmingId === member.id
+            ? [
+                h('button', { key: 'yes', type: 'button', className: 'mt-btn primary', disabled: stop?.busy, onClick: () => stop?.onConfirm(member.id) }, stop?.busy ? '停止中…' : '确认停止'),
+                h('button', { key: 'no', type: 'button', className: 'mt-btn', onClick: () => stop?.onCancel() }, '取消'),
+              ]
+            : h('button', { type: 'button', className: 'mt-btn', disabled: stop?.busy, onClick: () => stop?.onAsk(member.id) }, '停止这个成员'),
+          h('span', { className: 'mt-note' }, '只停当前回合：任务仍在进行中，收口要 revoke 或让队长裁决。'),
+        )
+      : h('div', { className: 'mt-muted-sm', style: { marginTop: 8 } }, '空闲成员没有可停的回合。'),
     h('div', { className: 'mt-layer' }, h('b', null, '角色定义'), h('span', null, '聘任快照'), h('i')),
     h(
       'div',
