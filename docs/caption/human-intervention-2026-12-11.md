@@ -181,7 +181,7 @@
      外加一条"带下划线必须被拒"的负例。
 - **Evidence**：
   - `node --test test/unit/event-type-shape.test.js` → `pass 2 fail 0`
-  - 全链：`npm test` → `pass 800 fail 0` + client 最新 + `check:human` 通过，exit 0；`dsh_project_check` 12 pass
+  - 全链：`npm test` → `pass 805 fail 0` + client 最新 + `check:human` 通过，exit 0；`dsh_project_check` 12 pass
   - **真机红**（故意放一条 `task.bad_type` 信封）：`/myteam_panel` →
     `项目打不开（…\workspace）：STORE_READ_FAILED — event … is not a valid envelope (… got task.bad_type)… 先修数据（C29），再重试。`
   - **真机绿**（删掉坏事件、重启）：面板 `rev 82`，快照里 `task-9` 带
