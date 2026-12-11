@@ -70,9 +70,11 @@ export function createMemberStopCommand(deps) {
     }
     return {
       kind: 'success',
+      // 宿主只回 ok，不证明回合真的停了（第 4 轮真机：fixture 绑到根会话时 ok 了但回合还在跑）。
+      // 所以这里说的是"已请求打断"，把"真的停了"留给该会话的 turn/end 去证明。
       text:
-        `已打断成员 ${parsed.memberId}（会话 ${sessionId}）。` +
-        '任务仍在进行中：收口要 myteam_task_revoke，或让队长裁决后再派。',
+        `已请求打断成员 ${parsed.memberId}（会话 ${sessionId}）：宿主返回 ok。` +
+        '是否真的停下要看该会话的 turn/end；任务仍在进行中：收口要 myteam_task_revoke，或让队长裁决后再派。',
     }
   }
 }

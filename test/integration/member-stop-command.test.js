@@ -26,7 +26,7 @@ test('stopping a member interrupts its session as a human action, and writes no 
   const { handle, calls } = setup()
   const reply = await handle('{"memberId":"m1"}')
   assert.equal(reply.kind, 'success')
-  assert.match(reply.text, /已打断成员 m1/)
+  assert.match(reply.text, /已请求打断成员 m1/)
   assert.match(reply.text, /任务仍在进行中/)
   assert.deepEqual(calls, [{ target: { host: 'dsh', id: 's-m1' }, reason: '人类在面板上停止' }])
 })

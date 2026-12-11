@@ -231,4 +231,15 @@
   - 缺的：人类入口 → 成员真实回合 → aborted 的整链，需要一个**会调工具的模型**。
 - **怎么补**：给沙盒换一个能稳定调工具的模型，然后：fixture 把 task-8 推 done → 队长 `myteam_task_assign` 派一个耗时 brief
   → 人类 `/myteam_member_stop` → 读该成员会话的 `turn/end`。
-- **Outcome: blocked**（条件：沙盒模型不调工具 + 成员会话不能直接发 prompt；环境限制，不是产品缺口）
+- **第 4 次尝试（新事实，改变了结论）**：既然拿不到"子会话成员"，就把成员 5 **fixture 换绑到根会话**
+  （`member.rebound` 到 captain 的 session），再用一个**确实会跑**的长回合（"从 1 数到 400"）试：
+  - 打断前：`{"cursor":1901,"running":true}`；
+  - `/myteam_member_stop member-5-676cf580` → `{"kind":"success","text":"已打断成员 …（会话 session-dd3d6fe3…）…"}`；
+  - **打断后 50 秒**：`{"cursor":1912,"running":true}` —— 会话**没有停**，cursor 还在前进。
+  说明 `agents.interrupt` 对**非 subagent 路由的会话**返回 `ok` 却什么也没停；对真正的成员子会话
+  （U-14 那条路）才有效。这也暴露出我们自己的文案问题：命令凭宿主的 `ok` 就宣布"已打断"。
+- **顺带修掉（诚实性）**：`/myteam_member_stop` 的成功文案改成
+  `已请求打断成员 X（会话 Y）：宿主返回 ok。是否真的停下要看该会话的 turn/end；任务仍在进行中…`
+  —— 不把"宿主收下了"说成"已经停了"。集成用例断言同步。
+- **Outcome: blocked**（条件：① 沙盒模型不调工具，拿不到真正的成员子会话回合；② 成员会话不能直接发 prompt；
+  ③ fixture 换绑到根会话后 `agents.interrupt` 返回 ok 但回合不停——证明不了 `turn/end aborted`。三条都是环境/宿主事实，不是产品缺口）
