@@ -104,7 +104,7 @@ export function renderVerdictPanel({ h, task, useState }) {
   )
 }
 
-export function renderTaskDetail({ h, task, members, onBack, useState, ui }) {
+export function renderTaskDetail({ h, task, members, onBack, useState, ui, onOpenRun }) {
   const [releaseVersion, setReleaseVersion] = useState('')
   const [releaseOutput, setReleaseOutput] = useState('')
   const [releaseCopied, setReleaseCopied] = useState(false)
@@ -147,6 +147,22 @@ export function renderTaskDetail({ h, task, members, onBack, useState, ui }) {
           h('span', null, `负责人 ${who}`),
           h('i', { className: 'mt-sep' }),
           h('span', null, `${attempts.length} 次尝试`),
+          // 来源：任务从哪条工作流模板铺出来的。成员在工单里看得到，人在面板上看不到就是缺了一角。
+          task.templateKey
+            ? h('i', { className: 'mt-sep' })
+            : null,
+          task.templateKey
+            ? h('span', { className: 'mt-mono' }, `来自模板 ${task.templateKey}`)
+            : null,
+          task.runId && typeof onOpenRun === 'function'
+            ? h(
+                'button',
+                { type: 'button', className: 'mt-ibtn', style: { marginLeft: 6 }, onClick: () => onOpenRun(task.runId) },
+                '看 Run',
+              )
+            : task.runId
+              ? h('span', { className: 'mt-mono', style: { opacity: 0.7 } }, `Run ${shortId(task.runId)}`)
+              : null,
         ),
       ),
     ),

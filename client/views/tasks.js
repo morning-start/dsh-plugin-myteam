@@ -154,6 +154,8 @@ export function renderTasks({ h, snapshot, onOpen, useState, ui }) {
                           { className: 'mt-task-h' },
                           h('span', { className: 'mt-mono' }, shortId(id)),
                           task.archivedAt ? h('span', { className: 'mt-tag' }, '已归档') : null,
+                          // 模板键：一眼看出这张卡来自哪条工作流（Run 详情里也有同样的键）
+                          task.templateKey ? h('span', { className: 'mt-tag mt-mono' }, task.templateKey) : null,
                           task.zone ? h('span', { className: 'mt-tag' }, task.zone) : null,
                         ),
                         h('div', { className: 'mt-t1' }, task.title ?? id),

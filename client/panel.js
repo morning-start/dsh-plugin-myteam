@@ -446,7 +446,16 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
       })
     }
     if (view === 'tasks') {
-      if (openTask) return h(TaskDetail, { task: openTask, members: snapshot?.members ?? [], onBack: () => setOpenTaskId(null) })
+      if (openTask) return h(TaskDetail, {
+        task: openTask,
+        members: snapshot?.members ?? [],
+        onBack: () => setOpenTaskId(null),
+        // 任务详情里「看 Run」：同一份快照里就有那条 Run，切页即可
+        onOpenRun: (id) => {
+          setOpenRunId(id)
+          setView('runs')
+        },
+      })
       return h(Tasks, { snapshot, onOpen: setOpenTaskId })
     }
     if (view === 'runs') {

@@ -42,6 +42,22 @@ test('the detail header carries the baseline identity line', () => {
   assert.match(text, /2 次尝试/)
 })
 
+test('a task made from a workflow template shows its origin, and the run is one click away', () => {
+  const calls = []
+  const built = { ...runningTask, templateKey: 'T1#2', templateRoleId: 'product', runId: 'run-6-86ace9f3' }
+  const node = renderTaskDetail({ ...base, task: built, onOpenRun: (id) => calls.push(id) })
+  const text = textOf(node)
+  assert.match(text, /来自模板 T1#2/)
+
+  buttonWith(node, '看 Run').props.onClick()
+  assert.deepEqual(calls, ['run-6-86ace9f3'])
+
+  // 手建任务没有来源：不画"来自模板"，也不画"看 Run"
+  const manual = textOf(renderTaskDetail(base))
+  assert.doesNotMatch(manual, /来自模板/)
+  assert.equal(buttonWith(renderTaskDetail(base), '看 Run'), undefined)
+})
+
 test('acceptance, evidence and attempts render as lists', () => {
   const text = textOf(renderTaskDetail(base))
   assert.match(text, /验收标准/)

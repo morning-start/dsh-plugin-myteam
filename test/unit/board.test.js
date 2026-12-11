@@ -53,6 +53,38 @@ test('the board has six buckets, five of which anyone would recognise', () => {
   for (const column of BOARD_COLUMNS) assert.deepEqual(empty.columns[column], [])
 })
 
+test('a task carries the workflow template and run it came from, so the panel can say where it belongs', () => {
+  const board = boardOf([
+    makeEvent({
+      type: 'task.created',
+      kind: 'task',
+      id: 't-run',
+      revision: 1,
+      at: 100,
+      payload: {
+        title: '需求切片',
+        acceptance: ['能跑'],
+        priority: 1,
+        deps: [],
+        templateKey: 'T1#2',
+        templateRoleId: 'product',
+        runId: 'run-6',
+      },
+    }),
+    // 手建任务没有来源：三个字段都是 null，不是空串——面板据此判断"不显示"
+    taskCreated('t-manual', [], 110),
+  ])
+  const fromRun = board.tasks.find((task) => task.id === 't-run')
+  assert.equal(fromRun.templateKey, 'T1#2')
+  assert.equal(fromRun.templateRoleId, 'product')
+  assert.equal(fromRun.runId, 'run-6')
+
+  const manual = board.tasks.find((task) => task.id === 't-manual')
+  assert.equal(manual.templateKey, null)
+  assert.equal(manual.templateRoleId, null)
+  assert.equal(manual.runId, null)
+})
+
 test('a planned task with no dependencies is ready, not blocked', () => {
   const board = boardOf([taskCreated('t1')])
   assert.deepEqual(board.columns.ready, ['t1'])

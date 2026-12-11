@@ -60,6 +60,11 @@ export function buildBoard(projection) {
     title: record.data.title,
     status: record.data.status,
     view: viewColumn(record.data, ready.has(record.id)),
+    // 来源：任务是从哪条工作流模板、哪个 Run 铺出来的。派活时工作单会告诉成员，
+    // 面板也得说——否则人在任务页看不出它属于哪条链（契约 07 §五）。
+    templateKey: record.data.templateKey ?? null,
+    templateRoleId: record.data.templateRoleId ?? null,
+    runId: record.data.runId ?? null,
     // 卡在谁身上要比"卡住了"具体：面板直接显示这一串 id
     waitingFor: waiting.get(record.id) ?? [],
     assignee: record.data.assignee?.memberId ?? null,

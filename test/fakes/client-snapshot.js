@@ -87,6 +87,9 @@ export function makeSnapshot(overrides = {}) {
         view: 'running',
         assignee: 'member-5-987875e6b',
         deps: [],
+        // 基线里的任务是从工作流模板铺出来的：面板用这两个字段说"它属于哪条链"
+        templateKey: 'T1',
+        runId: 'run-2-7c265b35',
         attempts: [{ id: 'attempt-2', gen: 2, status: 'running' }],
         evidence: [],
         verdicts: [],

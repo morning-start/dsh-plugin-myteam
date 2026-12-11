@@ -1422,6 +1422,8 @@ function renderTasks({ h, snapshot, onOpen, useState, ui }) {
                           { className: 'mt-task-h' },
                           h('span', { className: 'mt-mono' }, shortId(id)),
                           task.archivedAt ? h('span', { className: 'mt-tag' }, '已归档') : null,
+                          // 模板键：一眼看出这张卡来自哪条工作流（Run 详情里也有同样的键）
+                          task.templateKey ? h('span', { className: 'mt-tag mt-mono' }, task.templateKey) : null,
                           task.zone ? h('span', { className: 'mt-tag' }, task.zone) : null,
                         ),
                         h('div', { className: 'mt-t1' }, task.title ?? id),
@@ -1818,7 +1820,7 @@ function renderVerdictPanel({ h, task, useState }) {
   )
 }
 
-function renderTaskDetail({ h, task, members, onBack, useState, ui }) {
+function renderTaskDetail({ h, task, members, onBack, useState, ui, onOpenRun }) {
   const [releaseVersion, setReleaseVersion] = useState('')
   const [releaseOutput, setReleaseOutput] = useState('')
   const [releaseCopied, setReleaseCopied] = useState(false)
@@ -1861,6 +1863,22 @@ function renderTaskDetail({ h, task, members, onBack, useState, ui }) {
           h('span', null, `负责人 ${who}`),
           h('i', { className: 'mt-sep' }),
           h('span', null, `${attempts.length} 次尝试`),
+          // 来源：任务从哪条工作流模板铺出来的。成员在工单里看得到，人在面板上看不到就是缺了一角。
+          task.templateKey
+            ? h('i', { className: 'mt-sep' })
+            : null,
+          task.templateKey
+            ? h('span', { className: 'mt-mono' }, `来自模板 ${task.templateKey}`)
+            : null,
+          task.runId && typeof onOpenRun === 'function'
+            ? h(
+                'button',
+                { type: 'button', className: 'mt-ibtn', style: { marginLeft: 6 }, onClick: () => onOpenRun(task.runId) },
+                '看 Run',
+              )
+            : task.runId
+              ? h('span', { className: 'mt-mono', style: { opacity: 0.7 } }, `Run ${shortId(task.runId)}`)
+              : null,
         ),
       ),
     ),
@@ -4969,7 +4987,16 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
       })
     }
     if (view === 'tasks') {
-      if (openTask) return h(TaskDetail, { task: openTask, members: snapshot?.members ?? [], onBack: () => setOpenTaskId(null) })
+      if (openTask) return h(TaskDetail, {
+        task: openTask,
+        members: snapshot?.members ?? [],
+        onBack: () => setOpenTaskId(null),
+        // 任务详情里「看 Run」：同一份快照里就有那条 Run，切页即可
+        onOpenRun: (id) => {
+          setOpenRunId(id)
+          setView('runs')
+        },
+      })
       return h(Tasks, { snapshot, onOpen: setOpenTaskId })
     }
     if (view === 'runs') {

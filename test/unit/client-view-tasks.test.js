@@ -38,6 +38,22 @@ test('board cards carry short id, zone, assignee and open the detail', () => {
   assert.deepEqual(opened, ['task-10-0f6ac0db'])
 })
 
+test('a card that came from a workflow template says which one, and a hand-made card says nothing', () => {
+  const snapshot = makeSnapshot()
+  const fromRun = { ...snapshot.tasks[0], id: 'task-7-b0532e59', templateKey: 'T1#2', runId: 'run-6' }
+  const node = renderTasks({
+    ...base,
+    snapshot: {
+      ...snapshot,
+      board: {
+        columns: { ready: ['task-7-b0532e59'], blocked: [], running: [], gate: [], done: [], cancelled: [] },
+        tasks: [fromRun],
+      },
+    },
+  })
+  assert.match(textOf(node), /T1#2/)
+})
+
 test('the archive toggle reports the count only when files exist', () => {
   const none = textOf(renderTasks(base))
   assert.match(none, /显示归档/)
