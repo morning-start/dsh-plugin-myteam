@@ -15,10 +15,9 @@
 - [x] 1. Batch 0 · 人面清单闸门：`scripts/human-surface.mjs` + 白名单 + 棘轮 + 命令文件接线对账；接进 `npm test`（check: 红/绿各一次）→ entry 1
 - [x] 2. Batch 1 · 人收口 / 取消 Run：`/myteam_run_close`、`/myteam_run_cancel` + Run 详情按钮（check: 真机 `run-1-45dc8159` 收口成功且 `actor.kind==='human'`）→ entry 2
 - [x] 3. Batch 2 · 人停止成员：`/myteam_member_stop` + 成员详情按钮（check: 真机命令到达宿主 `agents.interrupt`；`turn/end aborted` 用队长工具的既有证据）→ entry 3
-- [ ] 3. Batch 2 · 人停止成员：`/myteam_member_stop` + 成员卡按钮（check: 真机 `turn/end` 为 `aborted/user`）
 - [x] 4. Batch 3 · `task.dispatch.failed` 事件（契约 01 → 类型表 → reducer → 工具）（check: 真机失败后事件出现、任务仍 `planned`）→ entry 5（起名踩了坑，见 entry 5）
 - [x] 5. Batch 4 · 面板显示失败原因 + 「重新派活」指令（check: 真机任务卡出现原因；指令带原 memberId）→ entry 5
-- [ ] 6. Batch 5 · 文档收口：台账 / AGENTS / 设计 03 进度表（check: `dsh_project_check` doc-links 绿） | deps: 2,3,5
+- [x] 6. Batch 5 · 文档收口：台账 / AGENTS / 设计 03 进度表（check: `dsh_project_check` doc-links 绿）→ 随文档提交
 - [x] 7. **新发现**：事件名带下划线被信封门禁拒收 → 整个项目 `STORE_READ_FAILED`，绑定静默降级（check: 真机红/绿各一次）→ entry 5
 
 ## 1. Batch 0：让"写了但没接上"当场变红
