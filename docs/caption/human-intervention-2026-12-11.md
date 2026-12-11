@@ -190,3 +190,10 @@
     任务详情 `派活记录 | 1 次没送到 | member-5-676cf580 · subagent "session-3-b0ddad4f" is unavailable | 2026/12/11 23:00:50 | 重新派活（生成指令）`
 - **教训（写进 AGENTS）**：**事件类型表与 reducer 都收，不等于能写能读**——信封门禁是第三条独立的判据。
 - **Outcome: done**
+
+## 6. 未验清单（本轮结束时的状态）
+
+| 未验的半边 | 为什么没验到 | 已有什么证据 | 怎么补 |
+| --- | --- | --- | --- |
+| Batch 1「干净 running Run 收口成功」 | 沙盒里唯一那条 running 的 `run-1` 审查结论是 `fail`，只能取消；其余 Run 不是已完成就是任务没全 done | 真机两条拒绝（`REVIEW_FAILED` / `RUN_NOT_READY`）；集成用例 `a human can close a running run whose tasks are all done…` 走真实 `completeRun` | 让队长把 task-8 裁决 pass 并完成，再人类 `/myteam_run_close run-6` |
+| Batch 2「`turn/end` 为 `aborted`」 | 想直接给成员会话发 prompt 造一个长回合，宿主拒绝：`session/agent-busy — session "session-1-4dc158fa" is owned by subagent routing（use subagent delivery for this child session）`；成员回合只能由队长投递驱动 | 真机：`/myteam_member_stop` 命令**成功到达**宿主 `agents.interrupt`；`turn/end aborted/user` 有既有的队长工具证据（本仓台账 §U-14） | 用队长 `myteam_task_assign` 派一个耗时活，趁在跑时人类叫停 |
