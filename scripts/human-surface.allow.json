@@ -1,0 +1,10 @@
+{
+  "keep": ["myteam_events", "myteam_memory", "myteam_effects"],
+  "keepWhy": {
+    "myteam_events": "宿主的 storageDomain 名，设置页用来展示事件域（不是命令/工具）",
+    "myteam_memory": "宿主的 storageDomain 名，记忆库（banks + entries）",
+    "myteam_effects": "宿主的 storageDomain 名，副作用回执"
+  },
+  "todo": [],
+  "maxTodo": 0
+}
