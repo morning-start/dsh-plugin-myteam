@@ -19,6 +19,7 @@
 - [ ] 4. Batch 3 · `task.dispatch_failed` 事件（契约 01 → 类型表 → reducer → 工具）（check: 真机失败后事件出现、任务仍 `planned`） | deps: 1
 - [ ] 5. Batch 4 · 面板显示失败原因 + 「重新派活」指令（check: 真机任务卡出现原因；指令带原 memberId） | deps: 4
 - [ ] 6. Batch 5 · 文档收口：台账 / AGENTS / 设计 03 进度表（check: `dsh_project_check` doc-links 绿） | deps: 2,3,5
+- [ ] 7. **新发现**：命令绑定在重启后失效——`rootOf` 返回 null，`/myteam_panel` 报 `no project is active`，`/myteam_run_close` 误报 `NOT_FOUND`（check: 沙盒重启后**不发回合**直接跑两条命令，都能读到投影） | deps: 1
 
 ## 1. Batch 0：让"写了但没接上"当场变红
 
@@ -115,3 +116,39 @@
 - **偏差**：本批手写文件 6 个（命令 / index / team / panel / app-panel / 测试），比"≤5"多一个——
   `doingOf` 的修复不能拆出去：不修它，按钮的显示条件就是错的。
 - **Outcome: done**
+
+## 4. Batch 3 + 4：失败原因落盘，并在面板上说出来（代码与测试完成；真机渲染被一条新缺陷挡住）
+
+- **Saw**：
+  - 投递失败只活在工具返回里：`task.assigned` 被 `task.revoked` 回滚，`DELIVERY_FAILED` 只出现在那次返回
+    （`src/app/tools/task.js` 的 `!delivery.delivered` 分支），事件日志里没有原因；
+  - 面板因此把"派过但没送到"画得和"从没人派过"一模一样——这正是设计 02 §五 S05 说的误导。
+- **Decided**：
+  - 新事件 `task.dispatch_failed`（契约 01 #35）：只记 `memberId / attemptId / reason`，
+    **不改状态、不解锁下游**；保留最近 3 次（够看趋势，不撑爆实体）；
+  - `myteam_task_assign` 在回滚之后**尽力**补写这一条：写失败不改主结果，只在失败消息里附一句；
+  - 面板：任务卡显示"上次派活失败：<前 40 字>…"，任务详情列全部原因 + 「重新派活（生成指令）」，
+    指令用上次那个成员做默认（人能改）。
+- **Did**：`docs/contracts/01`（#35）、`src/domain/events.js`、`src/domain/projection/task-attempt.js`、
+  `src/app/task-commands.js`（`noteDispatchFailure`）、`src/app/tools/task.js`、
+  `src/domain/board.js`（`lastDispatchFailure / dispatchFailures`）、`client/views/tasks.js`、
+  `client/views/task-detail.js`；测试 4 处（reducer 3、命令 1、看板 1、卡片 1、详情 2）。
+- **Evidence**：
+  - `node --test test/unit/dispatch-failure.test.js` → `pass 3 fail 0`
+  - `node --test test/integration/task-commands.test.js` → `pass 13 fail 0`（含"写一条、状态仍 planned、成员无权"）
+  - `node --test test/unit/client-view-tasks.test.js test/unit/client-view-task-detail.test.js` → 全绿
+  - 全链：`npm test` → `pass 798 fail 0` + client 最新 + 闸门 `客户端 34 个名字…16 条命令 / 38 个工具…17 个都已接线`，exit 0
+  - 本地 fold 沙盒事件（含新类型）：`events: 82 ok: true, unavailable entities: 0`
+- **Dead end（新发现，写进计划第 7 条）**：真机渲染验证被挡住——
+  往沙盒写了一条 `task.dispatch_failed` 之后，`/myteam_panel` 返回
+  `折投影失败：no project is active in this execution context; wrap the call with withRoot()`；
+  同一时刻 `/myteam_run_close run-6` 返回 `NOT_FOUND — run "run-6-86ace9f3" does not exist`
+  （它存在，只是投影没绑上）。诊断过程与结论：
+  1. 先用本地 fold 排除了数据问题（82 条事件、0 个 unavailable）；
+  2. 重启沙盒、在 UI 里点开正确会话（页面显示 `23 轮 71 步`，会话确实在跑）后仍然复现；
+  3. 沙盒日志只有一行 URL，**没有** `project … cannot be opened` 的 warn →
+     说明 `withSessionProject` 里 `rootOf` 先返回了 null（那个分支静默 `return fn()`），`rt.ensure` 根本没走到。
+  4. 早晨同一套探针在同样的重启后是通的（本文件 entry 1/2 的 rev 79→81），所以这不是"一直如此"。
+- **Unverified**：真机上"失败原因出现在任务卡与详情"这一半（Batch 4 的验收）**没有通过**，
+  原因是被第 7 条缺陷挡住；单元/视图用例只证明渲染函数在给定快照下正确。
+- **Outcome: unverified**（代码与测试完成；真机证据缺一半，按规矩不写成 done）
