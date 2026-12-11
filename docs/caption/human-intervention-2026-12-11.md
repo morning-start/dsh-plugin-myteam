@@ -19,6 +19,8 @@
 - [x] 5. Batch 4 · 面板显示失败原因 + 「重新派活」指令（check: 真机任务卡出现原因；指令带原 memberId）→ entry 5
 - [x] 6. Batch 5 · 文档收口：台账 / AGENTS / 设计 03 进度表（check: `dsh_project_check` doc-links 绿）→ 随文档提交
 - [x] 7. **新发现**：事件名带下划线被信封门禁拒收 → 整个项目 `STORE_READ_FAILED`，绑定静默降级（check: 真机红/绿各一次）→ entry 5
+- [ ] 8. 真机补验 Batch 1「成功收口」：让队长把 `task-8` 裁决 pass + completed，再由人类 `/myteam_run_close run-6`（check: `run.completed` 落盘且 `actor.kind==='human'`）| deps: 2
+- [ ] 9. 真机补验 Batch 2「`turn/end`」：让队长派一个耗时活，趁在跑时人类 `/myteam_member_stop`（check: 该成员会话 `turn/end` 为 `{"kind":"aborted"}`）| deps: 3
 
 ## 1. Batch 0：让"写了但没接上"当场变红
 
