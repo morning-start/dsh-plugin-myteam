@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
-import { TaskGraph, TaskLanes, renderTaskNewForm, renderTasks } from '../../client/views/tasks.js'
+import { TaskGraph, TaskLanes, renderTaskNewForm, renderTasks, selectTasksForRun } from '../../client/views/tasks.js'
 import { makeCoreComponents } from '../../client/components/core.js'
 import { makeSnapshot } from '../fakes/client-snapshot.js'
 import { byClass, byTag, fakeUseState, h, textOf } from '../fakes/fake-h.js'
@@ -52,6 +52,34 @@ test('a card that came from a workflow template says which one, and a hand-made 
     },
   })
   assert.match(textOf(node), /T1#2/)
+})
+
+test('the run filter is a pure selection: all / hand-made / one run', () => {
+  const tasks = [
+    { id: 'a', runId: 'run-1' },
+    { id: 'b', runId: 'run-2' },
+    { id: 'c', runId: null },
+  ]
+  assert.deepEqual(selectTasksForRun(tasks, '').map((task) => task.id), ['a', 'b', 'c'])
+  assert.deepEqual(selectTasksForRun(tasks, 'run-1').map((task) => task.id), ['a'])
+  assert.deepEqual(selectTasksForRun(tasks, '__none__').map((task) => task.id), ['c'])
+})
+
+test('the board offers every run with its task count, plus the hand-made bucket', () => {
+  const snapshot = makeSnapshot()
+  const node = renderTasks({
+    ...base,
+    snapshot: {
+      ...snapshot,
+      runs: [{ id: 'run-2-7c265b35', workflowId: 'basic-delivery', status: 'running' }],
+    },
+  })
+  const select = byTag(node, 'select')[0]
+  assert.ok(select, 'run filter select not found')
+  const labels = select.children.map((option) => textOf(option))
+  assert.ok(labels.some((label) => /全部任务（3）/.test(label)), labels.join(' | '))
+  assert.ok(labels.some((label) => /未关联 Run（2）/.test(label)), labels.join(' | '))
+  assert.ok(labels.some((label) => /run-2-7c265b35 · basic-delivery（1）/.test(label)), labels.join(' | '))
 })
 
 test('the archive toggle reports the count only when files exist', () => {

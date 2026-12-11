@@ -8,6 +8,18 @@
 import { BUCKETS } from '../nav.js'
 import { shortId } from '../format.js'
 
+/**
+ * 任务页的"按 Run 筛选"是纯选择，抽出来单测：
+ * `''` = 全部；`__none__` = 手建（不属于任何 Run）；其它 = 那条 Run 的 id。
+ * @param {any[]} tasks
+ * @param {string} runFilter
+ */
+export function selectTasksForRun(tasks, runFilter) {
+  if (runFilter === '') return tasks
+  if (runFilter === '__none__') return tasks.filter((task) => !task.runId)
+  return tasks.filter((task) => task.runId === runFilter)
+}
+
 export function renderTasks({ h, snapshot, onOpen, useState, ui }) {
   const [mode, setMode] = useState('board')
   const [linkMode, setLinkMode] = useState(false)
@@ -16,8 +28,18 @@ export function renderTasks({ h, snapshot, onOpen, useState, ui }) {
   const [linkCopied, setLinkCopied] = useState(false)
   const [creating, setCreating] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
+  // 按 Run 筛：Run 多了以后，"这条链上还剩什么"是任务页最常问的问题。
+  // 空串 = 全部；`__none__` = 不属于任何 Run 的手建任务。
+  const [runFilter, setRunFilter] = useState('')
   const rawBoard = snapshot.board ?? { columns: {}, tasks: [] }
-  const visibleTasks = (rawBoard.tasks ?? []).filter((task) => showArchived || !task.archivedAt)
+  const allTasks = rawBoard.tasks ?? []
+  const runChoices = (snapshot.runs ?? []).map((run) => ({
+    id: run.id,
+    label: `${run.id} · ${run.workflowId ?? '（无工作流）'}`,
+    count: allTasks.filter((task) => task.runId === run.id).length,
+  }))
+  const looseCount = allTasks.filter((task) => !task.runId).length
+  const visibleTasks = selectTasksForRun(allTasks, runFilter).filter((task) => showArchived || !task.archivedAt)
   const visibleIds = new Set(visibleTasks.map((task) => task.id ?? task.taskId))
   const board = {
     ...rawBoard,
@@ -41,6 +63,19 @@ export function renderTasks({ h, snapshot, onOpen, useState, ui }) {
       h('i', { className: 'mt-sep' }),
       h('span', null, `${(board.columns?.gate ?? []).length} 个待裁决`),
       h('span', { className: 'mt-grow' }),
+      h(
+        'select',
+        {
+          className: 'mt-input',
+          style: { width: 'auto', maxWidth: 260 },
+          value: runFilter,
+          'aria-label': '按 Run 筛选',
+          onChange: (event) => setRunFilter(event.target.value),
+        },
+        h('option', { value: '' }, `全部任务（${allTasks.length}）`),
+        h('option', { value: '__none__' }, `未关联 Run（${looseCount}）`),
+        runChoices.map((run) => h('option', { key: run.id, value: run.id }, `${run.label}（${run.count}）`)),
+      ),
       h(
         'button',
         {
