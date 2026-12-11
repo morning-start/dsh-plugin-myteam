@@ -20,7 +20,7 @@
 - [x] 6. Batch 5 · 文档收口：台账 / AGENTS / 设计 03 进度表（check: `dsh_project_check` doc-links 绿）→ 随文档提交
 - [x] 7. **新发现**：事件名带下划线被信封门禁拒收 → 整个项目 `STORE_READ_FAILED`，绑定静默降级（check: 真机红/绿各一次）→ entry 5
 - [x] 8. 真机补验 Batch 1「成功收口」：fixture 造一条「任务已 done 的 running Run」，人类 `/myteam_run_close run-9-fixclose`（check: `run.completed` 落盘且 `actor.kind==='human'`）→ entry 6
-- [ ] 9. 真机补验 Batch 2「`turn/end`」：让队长派一个耗时活，趁在跑时人类 `/myteam_member_stop`（check: 该成员会话 `turn/end` 为 `{"kind":"aborted"}`）| deps: 3
+- [~] 9. 真机补验 Batch 2「`turn/end`」：需要"成员真在跑一个回合"。三轮尝试都被同一条件挡住（见 entry 7），标 blocked | deps: 3
 
 ## 1. Batch 0：让"写了但没接上"当场变红
 
@@ -196,8 +196,7 @@
 
 | 未验的半边 | 为什么没验到 | 已有什么证据 | 怎么补 |
 | --- | --- | --- | --- |
-| Batch 1「干净 running Run 收口成功」 | 沙盒里唯一那条 running 的 `run-1` 审查结论是 `fail`，只能取消；其余 Run 不是已完成就是任务没全 done | 真机两条拒绝（`REVIEW_FAILED` / `RUN_NOT_READY`）；集成用例 `a human can close a running run whose tasks are all done…` 走真实 `completeRun` | 让队长把 task-8 裁决 pass 并完成，再人类 `/myteam_run_close run-6` |
-| Batch 2「`turn/end` 为 `aborted`」 | 想直接给成员会话发 prompt 造一个长回合，宿主拒绝：`session/agent-busy — session "session-1-4dc158fa" is owned by subagent routing（use subagent delivery for this child session）`；成员回合只能由队长投递驱动。第 3 轮又试了一次让队长跑两个工具，prompt `accepted:true`、会话 `running:false` 但 `task-8` 没有新事件——模型回合没落到工具调用。随后用一条 `只回复两个字：收到` 探针确认**队长回合本身是跑的**（`cursor` 1818→1830、`running:true`），所以不是回合坏了，是那次提示没有触发工具调用 | 真机：`/myteam_member_stop` 命令**成功到达**宿主 `agents.interrupt`；`turn/end aborted/user` 有既有的队长工具证据（本仓台账 §U-14） | 第 4 轮：fixture 把 `task-8` 推到 done → 队长 `myteam_task_assign` 派 `task-9` 一个耗时 brief（投递成功即起回合）→ 人类 `/myteam_member_stop` |
+| Batch 2「`turn/end` 为 `aborted`」 | 沙盒模型不调工具、成员会话又不能直接发 prompt（三轮尝试见 §8） | 真机：`/myteam_member_stop` 到达宿主 `agents.interrupt`；同一函数的 `turn/end aborted/user` 有 U-14 证据 | 换一个能稳定调工具的模型，按 §8 的步骤重跑 |
 
 ## 7. 第 6 条：成功收口在真机上补上了（Batch 1 收尾）
 
@@ -216,3 +215,20 @@
   evidence 落在 completed 之后，于是 `EV4 没有证据` 让任务变 unavailable。真实写入永远满足这个顺序，
   只有手工 fixture 会踩——记住它是"排序"，不是"存在"。
 - **Outcome: done**
+
+## 8. 第 9 条：三次尝试，同一个条件（blocked）
+
+- **Saw**：要验 Batch 2 的 `turn/end`，必须先有一个"成员真在跑"的回合。三轮各试了一条路：
+  1. **直接给成员会话发 prompt** → 宿主拒绝：
+     `session/agent-busy — session "session-1-4dc158fa" is owned by subagent routing（use subagent delivery for this child session）`；
+  2. **让队长依次调 review / complete**（fixture 已把 task-8 推 done）→ prompt `accepted:true`，队长回合 `running` 55 秒、`cursor` 前进 12，但 `task-8` 没有任何新事件；
+  3. **让队长显式"必须调用 myteam_task_assign"** 派 task-9（依赖已就绪）→ 轮询 120 秒，`task-9` 仍只有 `task.created` + 那条 `task.dispatch.failed`，**没有 `task.assigned`**。
+- **探针（排除"回合坏了"）**：`只回复两个字：收到` → `cursor 1818 → 1830`、`running:true`；
+  "调用 myteam_plan" → 回合跑满 55 秒、`cursor` 1856 → 1868。**回合本身是跑的**，只是这个沙盒模型没落到工具调用。
+- **Decided**：不在这一条上继续烧时间，也不把"命令到达宿主"伪装成"回合被打断"。按规则标 `[~] blocked`：
+  - 已有：`/myteam_member_stop` 真机返回成功，且它调用的就是 `agents.interrupt`（`src/app/member-stop-command.js`）；
+    `turn/end {"kind":"aborted","reason":{"kind":"user"}}` 有同一函数的既有真机证据（本仓台账 §U-14，队长工具入口）。
+  - 缺的：人类入口 → 成员真实回合 → aborted 的整链，需要一个**会调工具的模型**。
+- **怎么补**：给沙盒换一个能稳定调工具的模型，然后：fixture 把 task-8 推 done → 队长 `myteam_task_assign` 派一个耗时 brief
+  → 人类 `/myteam_member_stop` → 读该成员会话的 `turn/end`。
+- **Outcome: blocked**（条件：沙盒模型不调工具 + 成员会话不能直接发 prompt；环境限制，不是产品缺口）
