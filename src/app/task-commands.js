@@ -412,7 +412,7 @@ export function createTaskCommands(deps) {
         return fail('NOT_FOUND', `task "${input.taskId}" does not exist or is unreadable`)
       }
       const event = createEvent({
-        type: 'task.dispatch_failed',
+        type: 'task.dispatch.failed',
         actor,
         at: deps.clock.now(),
         entity: { kind: 'task', id: input.taskId },

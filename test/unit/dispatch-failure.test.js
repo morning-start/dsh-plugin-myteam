@@ -16,7 +16,7 @@ const taskCreated = (id = 't1', at = 100) =>
   })
 
 const failure = (id, revision, at, payload) =>
-  makeEvent({ type: 'task.dispatch_failed', kind: 'task', id, revision, at, payload })
+  makeEvent({ type: 'task.dispatch.failed', kind: 'task', id, revision, at, payload })
 
 /** @param {any[]} events */
 function projectOf(events) {

@@ -57,7 +57,7 @@ test('the board exposes the dispatch failure so a card can say why it never move
   const board = boardOf([
     taskCreated('t-stuck', [], 100),
     makeEvent({
-      type: 'task.dispatch_failed',
+      type: 'task.dispatch.failed',
       kind: 'task',
       id: 't-stuck',
       revision: 2,

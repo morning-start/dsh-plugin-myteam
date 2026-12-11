@@ -364,12 +364,15 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
 
   // 一次工具 / 命令执行先绑到会话的工作区，之后的 `rt.projection` / `rt.store` / 守卫
   // 都落到 `<root>/.myteam` 那一份；没有工作区的会话保持原样（工具自己会报未初始化）。
-  const withSessionProject = async (sessionId, fn) => {
+  const withSessionProject = async (sessionId, fn, onOpenFailure) => {
     const root = await rootOf(sessionId)
     if (!root) return fn()
     const opened = await rt.ensure(root)
     if (!opened.ok) {
       ctx.logger?.('myteam')?.warn?.(`project ${root} cannot be opened: ${opened.error.message}`)
+      // 打开失败**不能**降级成"没有项目"继续跑：那样命令会报 NOT_FOUND、面板会报
+      // "no project is active"，两者都把"项目打不开（例如有一条坏事件）"藏起来。
+      if (typeof onOpenFailure === 'function') return onOpenFailure(root, opened.error)
       return fn()
     }
     // 打开项目时把记忆库与回执也准备好，工具里就不用再等异步打开
@@ -382,19 +385,40 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     const wrapped = { ...tool }
     if (typeof tool.execute === 'function') {
       wrapped.execute = (args, exec) =>
-        withSessionProject(/** @type {any} */ (exec)?.agent?.id ?? null, () => tool.execute(args, exec))
+        withSessionProject(
+          /** @type {any} */ (exec)?.agent?.id ?? null,
+          () => tool.execute(args, exec),
+          (root, error) => ({
+            ok: false,
+            code: error?.code ?? 'STORE_READ_FAILED',
+            message: `project "${root}" cannot be opened: ${error?.message ?? 'unknown'}; repair it before retrying (C29)`,
+          }),
+        )
     }
     if (typeof tool.run === 'function') {
       wrapped.run = (args, actor, sessionId) =>
-        withSessionProject(sessionId ?? actor?.session?.id ?? null, () => tool.run(args, actor, sessionId))
+        withSessionProject(
+          sessionId ?? actor?.session?.id ?? null,
+          () => tool.run(args, actor, sessionId),
+          (root, error) => ({
+            ok: false,
+            code: error?.code ?? 'STORE_READ_FAILED',
+            message: `project "${root}" cannot be opened: ${error?.message ?? 'unknown'}; repair it before retrying (C29)`,
+          }),
+        )
     }
     return wrapped
   }
   const wrapCommand = (command) => ({
     ...command,
     handler: (invocation) =>
-      withSessionProject(invocation?.agent?.id ?? invocation?.agentId ?? invocation?.sessionId ?? null, () =>
-        command.handler(invocation),
+      withSessionProject(
+        invocation?.agent?.id ?? invocation?.agentId ?? invocation?.sessionId ?? null,
+        () => command.handler(invocation),
+        (root, error) => ({
+          kind: 'error',
+          text: `项目打不开（${root}）：${error?.code ?? 'STORE_READ_FAILED'} — ${error?.message ?? 'unknown'}。先修数据（C29），再重试。`,
+        }),
       ),
   })
 

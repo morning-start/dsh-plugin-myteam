@@ -74,13 +74,13 @@ export const taskAttemptReducers = {
    * 任务仍是 `planned`（assign 已被 revoke 回滚），下游也没被解锁——这条事件存在的意义
    * 是让"为什么一直没动"有落盘答案，而不是让面板去猜。保留最近 3 次，够看趋势又不撑爆实体。
    */
-  'task.dispatch_failed'(data, payload, event) {
-    if (!data) return bad('task.dispatch_failed on a task that does not exist')
+  'task.dispatch.failed'(data, payload, event) {
+    if (!data) return bad('task.dispatch.failed on a task that does not exist')
     if (typeof payload?.memberId !== 'string' || payload.memberId.trim() === '') {
-      return bad('task.dispatch_failed needs memberId - say who the work order was meant for')
+      return bad('task.dispatch.failed needs memberId - say who the work order was meant for')
     }
     if (typeof payload?.reason !== 'string' || payload.reason.trim() === '') {
-      return bad('task.dispatch_failed needs a reason - "it failed" is not a reason')
+      return bad('task.dispatch.failed needs a reason - "it failed" is not a reason')
     }
     const previous = Array.isArray(data.dispatchFailures) ? data.dispatchFailures : []
     /** @type {any} */

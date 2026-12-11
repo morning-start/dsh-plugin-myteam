@@ -16,7 +16,7 @@
 - [x] 2. Batch 1 · 人收口 / 取消 Run：`/myteam_run_close`、`/myteam_run_cancel` + Run 详情按钮（check: 真机 `run-1-45dc8159` 收口成功且 `actor.kind==='human'`）→ entry 2
 - [x] 3. Batch 2 · 人停止成员：`/myteam_member_stop` + 成员详情按钮（check: 真机命令到达宿主 `agents.interrupt`；`turn/end aborted` 用队长工具的既有证据）→ entry 3
 - [ ] 3. Batch 2 · 人停止成员：`/myteam_member_stop` + 成员卡按钮（check: 真机 `turn/end` 为 `aborted/user`）
-- [ ] 4. Batch 3 · `task.dispatch_failed` 事件（契约 01 → 类型表 → reducer → 工具）（check: 真机失败后事件出现、任务仍 `planned`） | deps: 1
+- [ ] 4. Batch 3 · `task.dispatch.failed` 事件（契约 01 → 类型表 → reducer → 工具）（check: 真机失败后事件出现、任务仍 `planned`） | deps: 1
 - [ ] 5. Batch 4 · 面板显示失败原因 + 「重新派活」指令（check: 真机任务卡出现原因；指令带原 memberId） | deps: 4
 - [ ] 6. Batch 5 · 文档收口：台账 / AGENTS / 设计 03 进度表（check: `dsh_project_check` doc-links 绿） | deps: 2,3,5
 - [ ] 7. **新发现**：命令绑定在重启后失效——`rootOf` 返回 null，`/myteam_panel` 报 `no project is active`，`/myteam_run_close` 误报 `NOT_FOUND`（check: 沙盒重启后**不发回合**直接跑两条命令，都能读到投影） | deps: 1
@@ -124,7 +124,7 @@
     （`src/app/tools/task.js` 的 `!delivery.delivered` 分支），事件日志里没有原因；
   - 面板因此把"派过但没送到"画得和"从没人派过"一模一样——这正是设计 02 §五 S05 说的误导。
 - **Decided**：
-  - 新事件 `task.dispatch_failed`（契约 01 #35）：只记 `memberId / attemptId / reason`，
+  - 新事件 `task.dispatch.failed`（契约 01 #35）：只记 `memberId / attemptId / reason`，
     **不改状态、不解锁下游**；保留最近 3 次（够看趋势，不撑爆实体）；
   - `myteam_task_assign` 在回滚之后**尽力**补写这一条：写失败不改主结果，只在失败消息里附一句；
   - 面板：任务卡显示"上次派活失败：<前 40 字>…"，任务详情列全部原因 + 「重新派活（生成指令）」，
@@ -140,7 +140,7 @@
   - 全链：`npm test` → `pass 798 fail 0` + client 最新 + 闸门 `客户端 34 个名字…16 条命令 / 38 个工具…17 个都已接线`，exit 0
   - 本地 fold 沙盒事件（含新类型）：`events: 82 ok: true, unavailable entities: 0`
 - **Dead end（新发现，写进计划第 7 条）**：真机渲染验证被挡住——
-  往沙盒写了一条 `task.dispatch_failed` 之后，`/myteam_panel` 返回
+  往沙盒写了一条 `task.dispatch.failed` 之后，`/myteam_panel` 返回
   `折投影失败：no project is active in this execution context; wrap the call with withRoot()`；
   同一时刻 `/myteam_run_close run-6` 返回 `NOT_FOUND — run "run-6-86ace9f3" does not exist`
   （它存在，只是投影没绑上）。诊断过程与结论：

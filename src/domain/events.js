@@ -43,7 +43,7 @@ export const EVENT_TYPES = Object.freeze([
   'task.assigned',
   'task.revoked',
   // 派活没送到成员会话：只记原因，不改状态（设计 02 §五 S05；契约 01 #35）
-  'task.dispatch_failed',
+  'task.dispatch.failed',
   'task.submitted',
   'task.verdict',
   'task.completed',
