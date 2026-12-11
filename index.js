@@ -72,6 +72,7 @@ export async function apply(ctx, config) {
     { createAgentLogCommand, createMemberLogCommand },
     { createProjectStores },
     { createOrchestrationCommands },
+    { createRunCloseCommand, createRunCancelCommand },
   ] = await Promise.all([
     import('./src/adapters/project-runtimes.js'),
     import('./src/app/member-commands.js'),
@@ -103,6 +104,7 @@ export async function apply(ctx, config) {
     import('./src/app/member-log-command.js'),
     import('./src/adapters/project-stores.js'),
     import('./src/app/orchestration-commands.js'),
+    import('./src/app/run-human-commands.js'),
   ])
 
   const ids = createIds()
@@ -666,6 +668,30 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
         handler: async (invocation) => runStart(invocation?.rawInput),
       })),
     'myteam/run-start-command',
+  )
+
+  const runClose = createRunCloseCommand({ runtime: rt, runs })
+  ctx.effect(
+    () =>
+      ctx.commands.register(wrapCommand({
+        name: 'myteam_run_close',
+        description: '人类收口一条 Run：任务全 done 时把 running 置为 completed（run.completed）',
+        input: { hint: '{"runId":"run-1-xxxx"}' },
+        handler: async (invocation) => runClose(invocation?.rawInput),
+      })),
+    'myteam/run-close-command',
+  )
+
+  const runCancel = createRunCancelCommand({ runtime: rt, runs })
+  ctx.effect(
+    () =>
+      ctx.commands.register(wrapCommand({
+        name: 'myteam_run_cancel',
+        description: '人类终止一条 Run：planned/running → cancelled（run.cancelled；原因空则记为"人类在面板上终止"）',
+        input: { hint: '{"runId":"run-1-xxxx","reason":"原因"}' },
+        handler: async (invocation) => runCancel(invocation?.rawInput),
+      })),
+    'myteam/run-cancel-command',
   )
 
   // 域要跟着纤维一起关掉：宿主的域是单开的，不关会让下次启动只能只读（D4）

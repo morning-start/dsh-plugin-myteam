@@ -13,7 +13,7 @@
 ## Plan
 
 - [x] 1. Batch 0 · 人面清单闸门：`scripts/human-surface.mjs` + 白名单 + 棘轮 + 命令文件接线对账；接进 `npm test`（check: 红/绿各一次）→ entry 1
-- [ ] 2. Batch 1 · 人收口 / 取消 Run：`/myteam_run_close`、`/myteam_run_cancel` + Run 详情按钮（check: 真机 `run-1-45dc8159` 收口成功且 `actor.kind==='human'`）
+- [x] 2. Batch 1 · 人收口 / 取消 Run：`/myteam_run_close`、`/myteam_run_cancel` + Run 详情按钮（check: 真机 `run-1-45dc8159` 收口成功且 `actor.kind==='human'`）→ entry 2
 - [ ] 3. Batch 2 · 人停止成员：`/myteam_member_stop` + 成员卡按钮（check: 真机 `turn/end` 为 `aborted/user`）
 - [ ] 4. Batch 3 · `task.dispatch_failed` 事件（契约 01 → 类型表 → reducer → 工具）（check: 真机失败后事件出现、任务仍 `planned`） | deps: 1
 - [ ] 5. Batch 4 · 面板显示失败原因 + 「重新派活」指令（check: 真机任务卡出现原因；指令带原 memberId） | deps: 4
@@ -42,4 +42,44 @@
   - 红 2（没接线）：用 `tmp/mutate-index.mjs remove` 删掉 `import('./src/app/run-start-command.js')` →
     `- src/app/run-start-command.js 没有被 index.js 动态 import（'./src/app/run-start-command.js'）——写了但永远不会被触发`，exit 1；restore 后 exit 0
   - 全链：`npm test` → `pass 778 fail 0` + `client.js is up to date` + 闸门通过，exit 0
+- **Outcome: done**
+
+## 2. Batch 1：人收口 / 终止一条 Run
+
+- **Saw**：
+  - `run.completed` 与 `run.cancelled` 两处授权都是 `requireCaptain`（`src/app/run-commands.js` 的 `completeRun` / `cancelRun`），
+    人类命令只有 `/myteam_run_start`——批准之后人就再也插不上手。
+  - 真机里正好躺着一条证据：`run-1-45dc8159` 唯一任务已 done 却仍 `running`，且它的审查结论是 `fail`。
+  - 面板 Run 详情只有 `planned` 分支（批准按钮），`running` 状态一个动作都没有。
+- **Decided**：
+  - 新增两条 human 命令（`/myteam_run_close`、`/myteam_run_cancel`），走同一用例层方法，**actor 固定 `{kind:'human'}`**；
+  - 授权收口成 `requireHumanOrCaptain`——**这是设计 02 §二 里唯一放开的一处边界**，理由写在函数头上（后果由人承担）；
+  - 面板给 `planned`/`running` 显示「终止这条 Run」，`running` 额外显示「收口（任务全 done 时）」，都两步确认；
+  - 终止的原因缺省为「人类在面板上终止」（契约 01 的 `run.cancelled` 必须有 reason，空串会被 reducer 拒）。
+- **Did**：
+  - 新增 `src/app/run-human-commands.js`（两条命令 + 参数解析）
+  - `src/app/run-commands.js`：`requireHumanOrCaptain`，`completeRun` / `cancelRun` 改用它
+  - `index.js`：import + 注册两条命令（`myteam/run-close-command`、`myteam/run-cancel-command`）
+  - `client/views/run-detail.js`：动作区（按钮 + 两步确认 + 错误行）与 `actions` prop
+  - `client/panel.js`：`runAct / runActBusy / runActError` 状态、`actOnRun`（走 `ctx.remote.commands.execute` 并解包 `{ok,value}`）
+  - 测试：`test/integration/run-human-commands.test.js`（6 条）、`client-view-run-detail` 新增 3 条视图用例
+- **Evidence**：
+  - 集成：`node --test test/integration/run-human-commands.test.js` → `pass 6 fail 0`
+    （含"human 能收口一条任务全 done 的 running Run"与"member 取消被 FORBIDDEN"）
+  - 全链：`npm test` → `pass 784 fail 0` + `client.js is up to date` + 闸门
+    `客户端 32 个名字全部落在 15 条命令 / 38 个工具上（todo 0/0，命令文件 16 个都已接线）`，exit 0
+  - 真机（沙盒 dev，重启后）：
+    - `/myteam_run_close {"runId":"run-1-45dc8159"}` →
+      `没有收口 run-1-45dc8159：REVIEW_FAILED — …审查结论是 fail…先处理这条缺口…或确认后显式取消这条 Run`
+    - `/myteam_run_close {"runId":"run-6-86ace9f3"}` →
+      `RUN_NOT_READY — task "task-8-397539aa" is gate; every mapped task must be done…`
+    - `/myteam_run_cancel {"runId":"run-1-45dc8159","reason":"审查结论 fail，不再修，取消"}` →
+      `已终止：run-1-45dc8159 → 已取消（run.cancelled 已记录，actor=human）`
+    - 事件文件 `run__run-1-45dc8159__4.json` → `type=run.cancelled actor=human reason=审查结论 fail，不再修，取消`
+      （`__3` 是 `run.started actor=human`，同一条 Run 上人与模型分得开）
+    - 面板（run-6 详情）：`计划中 | 批准并开跑 | 终止这条 Run | 任务与事件都会留着；收口要完成条件满足，终止要写原因。`，
+      Run 列表里 `run-1-45dc8159 已取消`；控制台 0 error
+- **Unverified**：真机上没截到「running 状态面板出现『收口』按钮并点成功」——因为唯一那条 running 的 run-1
+  审查结论是 fail，只能取消；干净 running Run 的成功收口由集成用例覆盖（`a human can close a running run…`）。
+  面板按钮本身（planned 显示「终止」、running 显示「收口」）由视图用例覆盖。
 - **Outcome: done**

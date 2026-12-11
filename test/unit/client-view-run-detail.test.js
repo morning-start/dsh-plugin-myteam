@@ -1,4 +1,4 @@
-﻿import test from 'node:test'
+import test from 'node:test'
 import assert from 'node:assert/strict'
 
 import { renderRunDetail } from '../../client/views/run-detail.js'
@@ -83,6 +83,68 @@ test('the confirming step disables itself while busy and shows the error', () =>
   buttonWith(node, '取消').props.onClick()
   assert.deepEqual(calls, [['approve', 'run-1-de34bb7e'], ['cancel']])
   assert.match(textOf(node), /命令失败：boom/)
+})
+
+test('a running run offers 收口 and 终止, and asks before either one', () => {
+  const asked = []
+  const confirmed = []
+  const node = renderRunDetail({
+    h,
+    run: { ...plannedRun, status: 'running' },
+    snapshot: makeSnapshot(),
+    onBack: noop,
+    approval: { confirming: false, busy: false },
+    actions: {
+      pending: null,
+      busy: false,
+      error: null,
+      onAsk: (kind, id) => asked.push([kind, id]),
+      onConfirm: (kind, id) => confirmed.push([kind, id]),
+      onCancel: () => {},
+    },
+  })
+  buttonWith(node, '收口（任务全 done 时）').props.onClick()
+  buttonWith(node, '终止这条 Run').props.onClick()
+  assert.deepEqual(asked, [['close', 'run-1-de34bb7e'], ['cancel', 'run-1-de34bb7e']])
+  assert.equal(textOf(node).includes('确认收口'), false, '没确认之前不出现第二段')
+})
+
+test('the confirming step appears only for the pending action, and the error is shown', () => {
+  const calls = []
+  const node = renderRunDetail({
+    h,
+    run: { ...plannedRun, status: 'running' },
+    snapshot: makeSnapshot(),
+    onBack: noop,
+    approval: { confirming: false, busy: false },
+    actions: {
+      pending: { kind: 'close', runId: 'run-1-de34bb7e' },
+      busy: true,
+      error: '命令失败：RUN_NOT_READY — task-9 还没 done',
+      onAsk: noop,
+      onConfirm: (kind, id) => calls.push([kind, id]),
+      onCancel: () => calls.push(['cancel']),
+    },
+  })
+  const confirm = buttonWith(node, '收口中…')
+  assert.equal(confirm.props.disabled, true)
+  confirm.props.onClick()
+  buttonWith(node, '取消').props.onClick()
+  assert.deepEqual(calls, [['close', 'run-1-de34bb7e'], ['cancel']])
+  assert.match(textOf(node), /RUN_NOT_READY/)
+})
+
+test('a planned run can be cancelled but not closed', () => {
+  const node = renderRunDetail({
+    h,
+    run: plannedRun,
+    snapshot: makeSnapshot(),
+    onBack: noop,
+    approval: { confirming: false, busy: false },
+    actions: { pending: null, busy: false, error: null, onAsk: noop, onConfirm: noop, onCancel: noop },
+  })
+  assert.equal(buttonWith(node, '收口（任务全 done 时）'), undefined)
+  assert.ok(buttonWith(node, '终止这条 Run'))
 })
 
 test('an empty task map says so instead of drawing an empty grid', () => {

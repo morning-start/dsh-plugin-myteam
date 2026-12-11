@@ -113,7 +113,7 @@ if (unexplained.length > 0) {
 
 // 3. 封闭集对账：每个 *-command.js 都必须被 index.js 接上
 const indexText = read('index.js')
-const commandFiles = walk('src/app', (path) => path.endsWith('-command.js'))
+const commandFiles = walk('src/app', (path) => /-commands?\.js$/.test(path))
 for (const file of commandFiles) {
   const spec = `'./${file.replace(/\\/g, '/')}'`
   if (!indexText.includes(spec)) {

@@ -8,7 +8,7 @@
 
 import { RUN_STATUS_ZH, STATUS_ZH, shortId, statusDot, timeOf } from '../format.js'
 
-export function renderRunDetail({ h, run, snapshot, onBack, approval }) {
+export function renderRunDetail({ h, run, snapshot, onBack, approval, actions }) {
   const row = (label, value) =>
     [h('dt', { key: `${label}-k` }, label), h('dd', { key: `${label}-v` }, value)]
   const map = run.taskMap ?? []
@@ -68,6 +68,45 @@ export function renderRunDetail({ h, run, snapshot, onBack, approval }) {
         )
       : null,
     approval?.error ? h('div', { className: 'mt-action-err' }, approval.error) : null,
+    // 收口 / 终止：人拥有这两个动作（设计 02 §二）。它们不是"再喂一条指令给队长"——
+    // 队长忘了收口时，Run 会永远停在 running，面板一直骗人。
+    run.status === 'running' || run.status === 'planned'
+      ? h(
+          'div',
+          { className: 'mt-actions', style: { marginTop: 10 } },
+          ...(run.status === 'running'
+            ? [
+                actions?.pending?.runId === run.id && actions.pending.kind === 'close'
+                  ? h(
+                      'button',
+                      { key: 'close-yes', type: 'button', className: 'mt-btn primary', disabled: actions.busy, onClick: () => actions.onConfirm('close', run.id) },
+                      actions.busy ? '收口中…' : '确认收口',
+                    )
+                  : h(
+                      'button',
+                      { key: 'close', type: 'button', className: 'mt-btn', disabled: actions?.busy, onClick: () => actions?.onAsk('close', run.id) },
+                      '收口（任务全 done 时）',
+                    ),
+              ]
+            : []),
+          actions?.pending?.runId === run.id && actions.pending.kind === 'cancel'
+            ? h(
+                'button',
+                { key: 'cancel-yes', type: 'button', className: 'mt-btn primary', disabled: actions.busy, onClick: () => actions.onConfirm('cancel', run.id) },
+                actions.busy ? '终止中…' : '确认终止（不可撤回）',
+              )
+            : h(
+                'button',
+                { key: 'cancel', type: 'button', className: 'mt-btn', disabled: actions?.busy, onClick: () => actions?.onAsk('cancel', run.id) },
+                '终止这条 Run',
+              ),
+          actions?.pending?.runId === run.id
+            ? h('button', { key: 'back', type: 'button', className: 'mt-btn', onClick: actions.onCancel }, '取消')
+            : null,
+          h('span', { className: 'mt-note' }, '任务与事件都会留着；收口要完成条件满足，终止要写原因。'),
+        )
+      : null,
+    actions?.error ? h('div', { className: 'mt-action-err' }, actions.error) : null,
     h(
       'dl',
       { className: 'mt-dl' },

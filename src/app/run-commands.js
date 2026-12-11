@@ -30,6 +30,20 @@ export function createRunCommands(deps) {
     return ok(undefined)
   }
 
+  /**
+   * 收口与终止：**人和队长都能做**（设计 02 §二，唯一放开的一处边界）。
+   *
+   * 理由：这两件事的后果由人承担（Run 停在 running，面板一直骗人），而队长是模型。
+   * 两个入口都写同一种事件，`actor.kind` 让人与模型在审计里分得开。
+   * @param {any} actor
+   */
+  function requireHumanOrCaptain(actor) {
+    if (actor?.kind !== 'human' && actor?.kind !== 'captain') {
+      return fail('FORBIDDEN', 'only the human or the captain can close or cancel a run')
+    }
+    return ok(undefined)
+  }
+
   /** 用例层唯一的写入口（实现见 append-one.js）。 */
   const appendOne = createAppendOne(deps.store)
 
@@ -143,7 +157,7 @@ export function createRunCommands(deps) {
      * @param {{ runId: string }} input
      */
     async completeRun(projection, actor, input) {
-      const authorized = requireCaptain(actor)
+      const authorized = requireHumanOrCaptain(actor)
       if (!authorized.ok) return authorized
       const existing = requireRun(projection, input.runId)
       if (!existing.ok) return existing
@@ -186,7 +200,7 @@ export function createRunCommands(deps) {
      * @param {{ runId: string, reason: string }} input
      */
     async cancelRun(projection, actor, input) {
-      const authorized = requireCaptain(actor)
+      const authorized = requireHumanOrCaptain(actor)
       if (!authorized.ok) return authorized
       const existing = requireRun(projection, input.runId)
       if (!existing.ok) return existing

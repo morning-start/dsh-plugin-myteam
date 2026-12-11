@@ -1095,7 +1095,7 @@ function renderApproval({
  */
 
 
-function renderRunDetail({ h, run, snapshot, onBack, approval }) {
+function renderRunDetail({ h, run, snapshot, onBack, approval, actions }) {
   const row = (label, value) =>
     [h('dt', { key: `${label}-k` }, label), h('dd', { key: `${label}-v` }, value)]
   const map = run.taskMap ?? []
@@ -1155,6 +1155,45 @@ function renderRunDetail({ h, run, snapshot, onBack, approval }) {
         )
       : null,
     approval?.error ? h('div', { className: 'mt-action-err' }, approval.error) : null,
+    // 收口 / 终止：人拥有这两个动作（设计 02 §二）。它们不是"再喂一条指令给队长"——
+    // 队长忘了收口时，Run 会永远停在 running，面板一直骗人。
+    run.status === 'running' || run.status === 'planned'
+      ? h(
+          'div',
+          { className: 'mt-actions', style: { marginTop: 10 } },
+          ...(run.status === 'running'
+            ? [
+                actions?.pending?.runId === run.id && actions.pending.kind === 'close'
+                  ? h(
+                      'button',
+                      { key: 'close-yes', type: 'button', className: 'mt-btn primary', disabled: actions.busy, onClick: () => actions.onConfirm('close', run.id) },
+                      actions.busy ? '收口中…' : '确认收口',
+                    )
+                  : h(
+                      'button',
+                      { key: 'close', type: 'button', className: 'mt-btn', disabled: actions?.busy, onClick: () => actions?.onAsk('close', run.id) },
+                      '收口（任务全 done 时）',
+                    ),
+              ]
+            : []),
+          actions?.pending?.runId === run.id && actions.pending.kind === 'cancel'
+            ? h(
+                'button',
+                { key: 'cancel-yes', type: 'button', className: 'mt-btn primary', disabled: actions.busy, onClick: () => actions.onConfirm('cancel', run.id) },
+                actions.busy ? '终止中…' : '确认终止（不可撤回）',
+              )
+            : h(
+                'button',
+                { key: 'cancel', type: 'button', className: 'mt-btn', disabled: actions?.busy, onClick: () => actions?.onAsk('cancel', run.id) },
+                '终止这条 Run',
+              ),
+          actions?.pending?.runId === run.id
+            ? h('button', { key: 'back', type: 'button', className: 'mt-btn', onClick: actions.onCancel }, '取消')
+            : null,
+          h('span', { className: 'mt-note' }, '任务与事件都会留着；收口要完成条件满足，终止要写原因。'),
+        )
+      : null,
+    actions?.error ? h('div', { className: 'mt-action-err' }, actions.error) : null,
     h(
       'dl',
       { className: 'mt-dl' },
@@ -4799,6 +4838,10 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
   const [blueprintMessage, setBlueprintMessage] = useState(null)
   const [workflowMessage, setWorkflowMessage] = useState(null)
   const [approveError, setApproveError] = useState(null)
+  // 收口 / 终止：人拥有的两个动作（设计 02 §二）。kind 只在这两个值之间。
+  const [runAct, setRunAct] = useState(null)
+  const [runActBusy, setRunActBusy] = useState(false)
+  const [runActError, setRunActError] = useState(null)
   // 会话从哪来：页签给了 sessionId 就用它；左侧栏面板没有 sessionId，回落到模块缓存，
   // 再不行取会话列表的第一项（最近活跃的那个）。
   const sessionIds = typeof sessionsHook === 'function' ? sessionsHook((value) => value?.ids ?? null) : null
@@ -4841,6 +4884,46 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
         setApproveError(cause instanceof Error ? cause.message : String(cause))
       } finally {
         setApproving(false)
+      }
+    },
+    [ctx, activeSessionId, refresh],
+  )
+
+  const actOnRun = useCallback(
+    async (kind, runId) => {
+      const remote = ctx?.remote?.commands
+      if (!remote || typeof remote.execute !== 'function') {
+        setRunActError('客户端没有拿到 ctx.remote.commands，无法执行')
+        return
+      }
+      setRunActBusy(true)
+      setRunActError(null)
+      try {
+        const args = kind === 'close' ? { runId } : { runId, reason: '人类在面板上终止' }
+        const command = kind === 'close' ? '/myteam_run_close' : '/myteam_run_cancel'
+        const line = `${command} ${JSON.stringify(args)}`
+        const execution = await remote.execute(activeSessionId, line, [], new AbortController().signal)
+        if (execution && typeof execution === 'object' && 'ok' in execution && execution.ok === false) {
+          setRunActError(`命令失败：${execution.error?.message ?? '没有说明'}`)
+          return
+        }
+        const unwrapped =
+          execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
+        const result = unwrapped?.result
+        if (!result) {
+          setRunActError('宿主没有返回执行结果（命令未解析）')
+          return
+        }
+        if (result.kind === 'error') {
+          setRunActError(result.text ?? '命令返回失败但没有说明')
+          return
+        }
+        setRunAct(null)
+        await refresh()
+      } catch (cause) {
+        setRunActError(cause instanceof Error ? cause.message : String(cause))
+      } finally {
+        setRunActBusy(false)
       }
     },
     [ctx, activeSessionId, refresh],
@@ -5139,6 +5222,17 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
           },
           onCancel: () => setConfirmingRunId(null),
           onApprove: approveRun,
+        },
+        actions: {
+          pending: runAct,
+          busy: runActBusy,
+          error: runActError,
+          onAsk: (kind, runId) => {
+            setRunActError(null)
+            setRunAct({ kind, runId })
+          },
+          onConfirm: (kind, runId) => actOnRun(kind, runId),
+          onCancel: () => setRunAct(null),
         },
       })
     }
