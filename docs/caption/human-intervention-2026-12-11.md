@@ -19,7 +19,7 @@
 - [x] 5. Batch 4 · 面板显示失败原因 + 「重新派活」指令（check: 真机任务卡出现原因；指令带原 memberId）→ entry 5
 - [x] 6. Batch 5 · 文档收口：台账 / AGENTS / 设计 03 进度表（check: `dsh_project_check` doc-links 绿）→ 随文档提交
 - [x] 7. **新发现**：事件名带下划线被信封门禁拒收 → 整个项目 `STORE_READ_FAILED`，绑定静默降级（check: 真机红/绿各一次）→ entry 5
-- [ ] 8. 真机补验 Batch 1「成功收口」：让队长把 `task-8` 裁决 pass + completed，再由人类 `/myteam_run_close run-6`（check: `run.completed` 落盘且 `actor.kind==='human'`）| deps: 2
+- [x] 8. 真机补验 Batch 1「成功收口」：fixture 造一条「任务已 done 的 running Run」，人类 `/myteam_run_close run-9-fixclose`（check: `run.completed` 落盘且 `actor.kind==='human'`）→ entry 6
 - [ ] 9. 真机补验 Batch 2「`turn/end`」：让队长派一个耗时活，趁在跑时人类 `/myteam_member_stop`（check: 该成员会话 `turn/end` 为 `{"kind":"aborted"}`）| deps: 3
 
 ## 1. Batch 0：让"写了但没接上"当场变红
@@ -197,4 +197,22 @@
 | 未验的半边 | 为什么没验到 | 已有什么证据 | 怎么补 |
 | --- | --- | --- | --- |
 | Batch 1「干净 running Run 收口成功」 | 沙盒里唯一那条 running 的 `run-1` 审查结论是 `fail`，只能取消；其余 Run 不是已完成就是任务没全 done | 真机两条拒绝（`REVIEW_FAILED` / `RUN_NOT_READY`）；集成用例 `a human can close a running run whose tasks are all done…` 走真实 `completeRun` | 让队长把 task-8 裁决 pass 并完成，再人类 `/myteam_run_close run-6` |
-| Batch 2「`turn/end` 为 `aborted`」 | 想直接给成员会话发 prompt 造一个长回合，宿主拒绝：`session/agent-busy — session "session-1-4dc158fa" is owned by subagent routing（use subagent delivery for this child session）`；成员回合只能由队长投递驱动 | 真机：`/myteam_member_stop` 命令**成功到达**宿主 `agents.interrupt`；`turn/end aborted/user` 有既有的队长工具证据（本仓台账 §U-14） | 用队长 `myteam_task_assign` 派一个耗时活，趁在跑时人类叫停 |
+| Batch 2「`turn/end` 为 `aborted`」 | 想直接给成员会话发 prompt 造一个长回合，宿主拒绝：`session/agent-busy — session "session-1-4dc158fa" is owned by subagent routing（use subagent delivery for this child session）`；成员回合只能由队长投递驱动。第 3 轮又试了一次让队长跑两个工具，prompt `accepted:true`、会话 `running:false` 但 `task-8` 没有新事件——模型回合没落到工具调用 | 真机：`/myteam_member_stop` 命令**成功到达**宿主 `agents.interrupt`；`turn/end aborted/user` 有既有的队长工具证据（本仓台账 §U-14） | 用一个**能真正调工具**的队长回合**派一个耗时活**，趁在跑时人类叫停 |
+
+## 7. 第 6 条：成功收口在真机上补上了（Batch 1 收尾）
+
+- **Saw**：`run-6` 的 task-9 仍是 planned、`run-1` 已取消，沙盒里没有"任务全 done 的 running Run"；
+  想让队长把 `task-8` 审完再完成，但那个回合没有产出工具调用。
+- **Decided**：换一个更便宜的造法——**只造上游状态，不造被测动作**：
+  写一条独立的 fixture Run（`run-9-fixclose`）与它的唯一任务，任务走完 created→assigned→evidence→submitted→verdict→completed，
+  Run 走 created→updated(taskMap)→started(human)，然后**用真实的人类命令**收口。
+- **Did**：`tmp/sb/close-run-fixture.mjs` 写入 9 条事件；`/myteam_run_close {"runId":"run-9-fixclose"}`。
+- **Evidence**：
+  - 命令返回：`已收口：run-9-fixclose → 已完成（run.completed 已记录，actor=human）`
+  - 事件文件：`run__run-9-fixclose__4.json → run.completed actor=human completionRevision=1`
+  - 本地 fold：`events: 91 ok: true, unavailable entities: 0`
+- **顺带发现（真，值得记）**：`task.completed` 的 reducer 用 `evidenceCountOf(ctx, taskId)` 数**已经折叠进 ctx 的证据**，
+  所以 fixture 里那条 evidence 的 `at` 必须**早于** completed；我第一次把它写成"现在"，fold 按 at 排序后
+  evidence 落在 completed 之后，于是 `EV4 没有证据` 让任务变 unavailable。真实写入永远满足这个顺序，
+  只有手工 fixture 会踩——记住它是"排序"，不是"存在"。
+- **Outcome: done**
