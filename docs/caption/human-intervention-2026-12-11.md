@@ -197,7 +197,7 @@
 | 未验的半边 | 为什么没验到 | 已有什么证据 | 怎么补 |
 | --- | --- | --- | --- |
 | Batch 1「干净 running Run 收口成功」 | 沙盒里唯一那条 running 的 `run-1` 审查结论是 `fail`，只能取消；其余 Run 不是已完成就是任务没全 done | 真机两条拒绝（`REVIEW_FAILED` / `RUN_NOT_READY`）；集成用例 `a human can close a running run whose tasks are all done…` 走真实 `completeRun` | 让队长把 task-8 裁决 pass 并完成，再人类 `/myteam_run_close run-6` |
-| Batch 2「`turn/end` 为 `aborted`」 | 想直接给成员会话发 prompt 造一个长回合，宿主拒绝：`session/agent-busy — session "session-1-4dc158fa" is owned by subagent routing（use subagent delivery for this child session）`；成员回合只能由队长投递驱动。第 3 轮又试了一次让队长跑两个工具，prompt `accepted:true`、会话 `running:false` 但 `task-8` 没有新事件——模型回合没落到工具调用 | 真机：`/myteam_member_stop` 命令**成功到达**宿主 `agents.interrupt`；`turn/end aborted/user` 有既有的队长工具证据（本仓台账 §U-14） | 用一个**能真正调工具**的队长回合**派一个耗时活**，趁在跑时人类叫停 |
+| Batch 2「`turn/end` 为 `aborted`」 | 想直接给成员会话发 prompt 造一个长回合，宿主拒绝：`session/agent-busy — session "session-1-4dc158fa" is owned by subagent routing（use subagent delivery for this child session）`；成员回合只能由队长投递驱动。第 3 轮又试了一次让队长跑两个工具，prompt `accepted:true`、会话 `running:false` 但 `task-8` 没有新事件——模型回合没落到工具调用。随后用一条 `只回复两个字：收到` 探针确认**队长回合本身是跑的**（`cursor` 1818→1830、`running:true`），所以不是回合坏了，是那次提示没有触发工具调用 | 真机：`/myteam_member_stop` 命令**成功到达**宿主 `agents.interrupt`；`turn/end aborted/user` 有既有的队长工具证据（本仓台账 §U-14） | 第 4 轮：fixture 把 `task-8` 推到 done → 队长 `myteam_task_assign` 派 `task-9` 一个耗时 brief（投递成功即起回合）→ 人类 `/myteam_member_stop` |
 
 ## 7. 第 6 条：成功收口在真机上补上了（Batch 1 收尾）
 
