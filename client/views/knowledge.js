@@ -99,7 +99,7 @@ export function renderKnowledge({ h, snapshot, onOpen, ui }) {
   )
 }
 
-export function renderKnowledgeDetail({ h, entry, onBack }) {
+export function renderKnowledgeDetail({ h, entry, onBack, onOpenTask }) {
   const row = (label, value) =>
     [h('dt', { key: `${label}-k` }, label), h('dd', { key: `${label}-v` }, value)]
   const who = (actor) => {
@@ -110,6 +110,23 @@ export function renderKnowledgeDetail({ h, entry, onBack }) {
     return String(actor.kind ?? '—')
   }
   const ids = (list) => (list.length === 0 ? '（无）' : h('span', null, list.map((id) => h('span', { key: id, className: 'mt-kw mt-mono', style: { marginRight: 4 } }, id))))
+  // 来源任务要能点进去：知识是"从哪条任务学到的"，光给 id 等于让人自己去翻
+  const taskIds = (list) =>
+    (list ?? []).length === 0
+      ? '（无）'
+      : h(
+          'span',
+          null,
+          (list ?? []).map((id) =>
+            typeof onOpenTask === 'function'
+              ? h(
+                  'button',
+                  { key: id, type: 'button', className: 'mt-kw mt-mono', style: { marginRight: 4, cursor: 'pointer' }, onClick: () => onOpenTask(id) },
+                  id,
+                )
+              : h('span', { key: id, className: 'mt-kw mt-mono', style: { marginRight: 4 } }, id),
+          ),
+        )
   return h(
     'div',
     null,
@@ -127,7 +144,7 @@ export function renderKnowledgeDetail({ h, entry, onBack }) {
       { className: 'mt-dl' },
       row('状态', KNOWLEDGE_STATUS_ZH[entry.status] ?? entry.status),
       row('证据', ids(entry.evidenceIds ?? [])),
-      row('来源任务', ids(entry.sourceTaskIds ?? [])),
+      row('来源任务', taskIds(entry.sourceTaskIds ?? [])),
       row('提案人', who(entry.proposedBy)),
       row('采纳人', who(entry.adoptedBy)),
       row('被谁取代', entry.supersededBy ?? '—'),

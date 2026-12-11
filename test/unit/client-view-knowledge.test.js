@@ -87,6 +87,19 @@ test('the knowledge detail shows actors, ids and the body', () => {
   assert.match(text, /边界优先：先让测试红，再让它绿。/)
 })
 
+test('a source task in the detail is a link: clicking it opens that task', () => {
+  const opened = []
+  const node = renderKnowledgeDetail({ h, entry: proposed, onBack: noop, onOpenTask: (id) => opened.push(id) })
+  const link = byTag(node, 'button').find((button) => textOf(button) === 'task-10-0f6ac0db')
+  assert.ok(link, 'source task is not a button')
+  link.props.onClick()
+  assert.deepEqual(opened, ['task-10-0f6ac0db'])
+
+  // 没接线时退化成纯文本，不画一个点了没反应的按钮
+  const plain = renderKnowledgeDetail({ h, entry: proposed, onBack: noop })
+  assert.equal(byTag(plain, 'button').filter((button) => textOf(button) === 'task-10-0f6ac0db').length, 0)
+})
+
 test('empty lists in the detail say （无） and a missing body says so', () => {
   const text = textOf(
     renderKnowledgeDetail({

@@ -480,7 +480,15 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
       return h(Runs, { snapshot, onOpen: setOpenRunId })
     }
     if (view === 'knowledge') {
-      if (openKnowledge) return h(KnowledgeDetail, { entry: openKnowledge, onBack: () => setOpenKnowledgeId(null) })
+      if (openKnowledge) return h(KnowledgeDetail, {
+        entry: openKnowledge,
+        onBack: () => setOpenKnowledgeId(null),
+        // 知识里的"来源任务"点进去：同快照里就有那条任务
+        onOpenTask: (id) => {
+          setOpenTaskId(id)
+          setView('tasks')
+        },
+      })
       return h(Knowledge, { snapshot, onOpen: setOpenKnowledgeId })
     }
     if (view === 'memory') {
