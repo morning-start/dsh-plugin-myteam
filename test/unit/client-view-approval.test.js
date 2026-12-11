@@ -66,6 +66,36 @@ test('knowledge proposals and pending commands render with their source', () => 
   assert.match(text, /member-5-987875e6b/)
 })
 
+test('a task waiting for a verdict shows up here, with what the captain needs to judge', () => {
+  const calls = []
+  const base4 = makeSnapshot()
+  const gateTask = {
+    id: 'task-7-b0532e59',
+    title: '需求切片（2/2）',
+    status: 'gate',
+    view: 'gate',
+    assignee: 'member-2-1f65f6a4',
+    zone: 'docs',
+    attempts: [{ id: 'task-7#1' }],
+    evidence: [{ id: 'e-1' }, { id: 'e-2' }],
+  }
+  const node = renderApproval({
+    ...base4,
+    ...base,
+    snapshot: { ...base4, runs: [], knowledge: [], commands: [], board: { ...base4.board, tasks: [gateTask] } },
+    onOpenTask: (id) => calls.push(['open-task', id]),
+  })
+  const text = textOf(node)
+  assert.match(text, /待裁决 1/)
+  assert.match(text, /需求切片（2\/2）/)
+  assert.match(text, /成员已交卷/)
+  // 短号 + 尝试数 + 证据数 + zone：裁决前该看的都在卡上
+  assert.match(text, /65f6a4 · 1 次尝试 · 2 条证据 · docs/)
+
+  buttonWith(node, '去裁决').props.onClick()
+  assert.deepEqual(calls, [['open-task', 'task-7-b0532e59']])
+})
+
 test('an approval error is shown above the list', () => {
   const node = renderApproval({ ...base, snapshot: makeSnapshot({ runs: [{ id: 'run-1', status: 'planned' }] }), error: '命令失败：boom' })
   assert.match(textOf(node), /命令失败：boom/)

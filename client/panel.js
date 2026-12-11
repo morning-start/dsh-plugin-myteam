@@ -438,6 +438,11 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
           setOpenRunId(id)
           setView('runs')
         },
+        // 待裁决任务：裁决卡的指令在任务详情里，所以这里只负责"送过去"
+        onOpenTask: (id) => {
+          setOpenTaskId(id)
+          setView('tasks')
+        },
       })
     }
     if (view === 'tasks') {

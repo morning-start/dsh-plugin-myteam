@@ -909,11 +909,16 @@ function renderOverview({ h, snapshot, go, ui }) {
   // ---- client/views/approval.js ----
 
 /**
- * 「待确认」页：计划批准 / 知识提案 / 待处理命令。
+ * 「待确认」页：计划批准 / 待裁决任务 / 知识提案 / 待处理命令。
  *
  * 纯展示：批准的两步状态（confirmingId / busy / error）由入口持有，
- * 这里只按 props 渲染并回调 `onAsk` / `onApprove` / `onCancel` / `onOpenRun`。
+ * 这里只按 props 渲染并回调 `onAsk` / `onApprove` / `onCancel` / `onOpenRun` / `onOpenTask`。
+ *
+ * **为什么「待裁决任务」也在这里**：成员交卷后任务停在 `gate`，只有队长 review 才往下走。
+ * 它是最容易让人以为"系统卡住了"的一种状态——任务页上它只是看板一列，
+ * 而这一页的承诺是"等你确认的事都在这里"。
  */
+
 
 function renderApproval({
   h,
@@ -925,14 +930,16 @@ function renderApproval({
   onApprove,
   onCancel,
   onOpenRun,
+  onOpenTask,
 }) {
   const planned = (snapshot.runs ?? []).filter((run) => run.status === 'planned')
+  const waiting = (snapshot.board?.tasks ?? []).filter((task) => task.status === 'gate')
   const proposed = (snapshot.knowledge ?? []).filter((entry) => entry.status === 'proposed')
   const pending = (snapshot.commands ?? []).filter((command) => command.view === 'pending')
-  const total = planned.length + proposed.length + pending.length
+  const total = planned.length + waiting.length + proposed.length + pending.length
 
   if (total === 0) {
-    return h('div', { className: 'mt-empty' }, '没有等你确认的事。计划、知识提案、成员命令都会在这里出现。')
+    return h('div', { className: 'mt-empty' }, '没有等你确认的事。计划批准、待裁决任务、知识提案、成员命令都会在这里出现。')
   }
 
   return h(
@@ -942,6 +949,8 @@ function renderApproval({
       'p',
       { className: 'mt-mem-sub' },
       h('span', null, `计划待批准 ${planned.length}`),
+      h('i', { className: 'mt-sep' }),
+      h('span', null, `待裁决 ${waiting.length}`),
       h('i', { className: 'mt-sep' }),
       h('span', null, `知识提案 ${proposed.length}`),
       h('i', { className: 'mt-sep' }),
@@ -988,6 +997,47 @@ function renderApproval({
               ),
             ),
           ),
+        )
+      : null,
+    waiting.length > 0
+      ? h(
+          'div',
+          null,
+          h(
+            'div',
+            { className: 'mt-layer' },
+            h('b', null, '待裁决任务'),
+            h('span', null, '成员已交卷，等队长 myteam_review'),
+            h('i'),
+          ),
+          waiting.map((task) => {
+            const attempts = Array.isArray(task.attempts) ? task.attempts.length : 0
+            const evidence = Array.isArray(task.evidence) ? task.evidence.length : 0
+            return h(
+              'div',
+              { key: task.id, className: 'mt-card', style: { marginTop: 8 } },
+              h(
+                'div',
+                { className: 'mt-team-h' },
+                h('span', { className: 'mt-dot gate' }),
+                h('b', null, task.title || task.id),
+                h('span', { className: 'mt-tag' }, '待裁决'),
+                h('span', { className: 'mt-mono', style: { opacity: 0.7 } }, shortId(task.id)),
+                h('span', { className: 'mt-grow' }),
+                h(
+                  'button',
+                  { type: 'button', className: 'mt-btn', onClick: () => onOpenTask?.(task.id) },
+                  '去裁决',
+                ),
+              ),
+              h(
+                'div',
+                { className: 'mt-muted-sm', style: { marginTop: 4 } },
+                `${task.assignee ? shortId(task.assignee) : '未指派'} · ${attempts} 次尝试 · ${evidence} 条证据` +
+                  (task.zone ? ` · ${task.zone}` : ''),
+              ),
+            )
+          }),
         )
       : null,
     proposed.length > 0
@@ -4910,6 +4960,11 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
         onOpenRun: (id) => {
           setOpenRunId(id)
           setView('runs')
+        },
+        // 待裁决任务：裁决卡的指令在任务详情里，所以这里只负责"送过去"
+        onOpenTask: (id) => {
+          setOpenTaskId(id)
+          setView('tasks')
         },
       })
     }
