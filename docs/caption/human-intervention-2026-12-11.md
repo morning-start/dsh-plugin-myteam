@@ -241,5 +241,18 @@
 - **顺带修掉（诚实性）**：`/myteam_member_stop` 的成功文案改成
   `已请求打断成员 X（会话 Y）：宿主返回 ok。是否真的停下要看该会话的 turn/end；任务仍在进行中…`
   —— 不把"宿主收下了"说成"已经停了"。集成用例断言同步。
-- **Outcome: blocked**（条件：① 沙盒模型不调工具，拿不到真正的成员子会话回合；② 成员会话不能直接发 prompt；
-  ③ fixture 换绑到根会话后 `agents.interrupt` 返回 ok 但回合不停——证明不了 `turn/end aborted`。三条都是环境/宿主事实，不是产品缺口）
+- **第 5/6 轮再确认（更难反驳的证据）**：新建一个**干净的 myteam 会话**（`session/create {request:{agentPreset:'myteam'}}`
+  → `session-4414655a-…`，短上下文、无历史包袱），让它调一个最简单的工具 `myteam_create_team`，
+  明确写"调用后把返回原文贴出来"——**90 秒内没有任何 `team.created` 事件**。
+  同一天 `session/modelCatalog` 仍是 `{provider:"magpie", model:"group/free"}`。
+  结合前几轮"回合在跑但无工具调用"，最可能的解释是**这个路由组的模型不支持（或没有启用）工具调用**，
+  而不是插件没注册工具——命令（`/myteam_panel` 等）在同一进程里都正常。
+- **Outcome: blocked**（条件：① 沙盒模型不调工具——干净会话里也一样；② 成员会话不能直接发 prompt；
+  ③ fixture 换绑到根会话后 `agents.interrupt` 返回 ok 但回合不停。三条都是环境/宿主事实，不是产品缺口）
+
+### 需要人拍板的两条路
+
+| 选项 | 做法 | 代价 |
+| --- | --- | --- |
+| A. 换一个会调工具的模型 | 在 `profiles/sb-dev` 的 `cordis.patch.yml` 里把 `agent-default-model` 指到支持 function calling 的 provider/model，然后重跑三步（fixture 推 task-8 → 队长 assign 耗时 brief → 人类 stop） | 需要一个可用的模型凭据 |
+| B. 把 Batch 2 的验收改写为"人类命令与队长工具走同一条 `agents.interrupt`，且命令只声明宿主证明过的事" | 修改设计 02 的 S04 验收条款，台账记录为什么降级 | 少一条"真实回合被打断"的端到端证据；需你书面同意 |
