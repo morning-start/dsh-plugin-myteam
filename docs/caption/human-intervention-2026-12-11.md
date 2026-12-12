@@ -272,6 +272,10 @@
 - **结果**：改完端点、重启、重发"必须调用工具"的 prompt → `accepted:true`，80 秒后仍**没有** `task.created`。
   与"凭据被 403"一致。
 - **结论**：换模型不是改个 id 就行——**沙盒缺一份网关能接受的调用凭据**。
+  再加一条实测（临时 `/myteam_envprobe`，用完已删）：沙盒进程里
+  `{"gatewayKey":true,"apiKey":false,"gatewayKeyLen":6,"apiKeyLen":0}` ——
+  `MAGPIE_GATEWAY_KEY` 确实传进来了，但只有 **6 个字符**，不是一份能用的密钥；`MAGPIE_API_KEY` 根本没有。
+  把 `apiKeyEnv` 指到 `MAGPIE_GATEWAY_KEY` 重启后重试，同样 80 秒无 `task.created`。
   需要你给：① 一个对 `/v1/chat/completions` 有效的 token（或 app token 的写入口），或
   ② 另一个 provider + key + 模型 id，我把它写进 `profiles/sb-dev/cordis.patch.yml` 后重跑三步。
 - **Outcome: blocked**（条件：沙盒无有效模型调用凭据；端点与模型能力已排除）
