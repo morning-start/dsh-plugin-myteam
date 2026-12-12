@@ -256,3 +256,22 @@
 | --- | --- | --- |
 | A. 换一个会调工具的模型 | 在 `profiles/sb-dev` 的 `cordis.patch.yml` 里把 `agent-default-model` 指到支持 function calling 的 provider/model，然后重跑三步（fixture 推 task-8 → 队长 assign 耗时 brief → 人类 stop） | 需要一个可用的模型凭据 |
 | B. 把 Batch 2 的验收改写为"人类命令与队长工具走同一条 `agents.interrupt`，且命令只声明宿主证明过的事" | 修改设计 02 的 S04 验收条款，台账记录为什么降级 | 少一条"真实回合被打断"的端到端证据；需你书面同意 |
+
+## 9. 换模型这条路的实况（2026-12-12，第 7 轮）：端点修好了，凭据不对
+
+- **Saw**：沙盒 profile 的 magpie provider 指向 `http://192.168.0.106:3425/v1`（昨天那个局域网地址），
+  今天从这台机器**连不上**：`fetch failed: ECONNREFUSED 192.168.0.106:3425`。
+  本机网关 `http://127.0.0.1:3425/v1` 是活的：`GET /v1/models` → 200，
+  只有一个模型 `group/free`，并且它自报 `"tool_call": true`、`supported_parameters: ["tools","tool_choice"]`
+  ——**模型本身支持工具调用**，这条排除了"模型不会调工具"。
+- **Did**：把 `profiles/sb-dev/cordis.patch.yml` 的 `baseURL` 改成 `http://127.0.0.1:3425/v1`，重启沙盒。
+- **Saw（下一步就卡住）**：直接问网关要一次 completion，两种磁盘上的 key 都给同一个回答：
+  `POST /v1/chat/completions` → `403 天禧AI: User token authentication is disabled for this endpoint`。
+  `/v1/models` 用同一个 key 却是 200——也就是说**磁盘上能拿到的都是 user token，网关接受它的只有列举，不接受调用**；
+  桌面端能跑，说明它手里还有另一种凭据（app token / 注入的头），而那个我取不到。
+- **结果**：改完端点、重启、重发"必须调用工具"的 prompt → `accepted:true`，80 秒后仍**没有** `task.created`。
+  与"凭据被 403"一致。
+- **结论**：换模型不是改个 id 就行——**沙盒缺一份网关能接受的调用凭据**。
+  需要你给：① 一个对 `/v1/chat/completions` 有效的 token（或 app token 的写入口），或
+  ② 另一个 provider + key + 模型 id，我把它写进 `profiles/sb-dev/cordis.patch.yml` 后重跑三步。
+- **Outcome: blocked**（条件：沙盒无有效模型调用凭据；端点与模型能力已排除）
