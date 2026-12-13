@@ -20,7 +20,7 @@
 - [x] 6. Batch 5 · 文档收口：台账 / AGENTS / 设计 03 进度表（check: `dsh_project_check` doc-links 绿）→ 随文档提交
 - [x] 7. **新发现**：事件名带下划线被信封门禁拒收 → 整个项目 `STORE_READ_FAILED`，绑定静默降级（check: 真机红/绿各一次）→ entry 5
 - [x] 8. 真机补验 Batch 1「成功收口」：fixture 造一条「任务已 done 的 running Run」，人类 `/myteam_run_close run-9-fixclose`（check: `run.completed` 落盘且 `actor.kind==='human'`）→ entry 6
-- [~] 9. 真机补验 Batch 2「`turn/end`」：需要"成员真在跑一个回合"。三轮尝试都被同一条件挡住（见 entry 7），标 blocked | deps: 3
+- [x] 9. 真机补验 Batch 2「`turn/end`」：换模型后走通——新队长建队 / 聘成员 / 派活，人类叫停，成员会话 `turn/end` = `{"kind":"aborted","reason":{"kind":"user"}}` → entry 10
 
 ## 1. Batch 0：让"写了但没接上"当场变红
 
@@ -192,11 +192,11 @@
 - **教训（写进 AGENTS）**：**事件类型表与 reducer 都收，不等于能写能读**——信封门禁是第三条独立的判据。
 - **Outcome: done**
 
-## 6. 未验清单（本轮结束时的状态）
+## 6. 未验清单（收尾状态：空）
 
-| 未验的半边 | 为什么没验到 | 已有什么证据 | 怎么补 |
-| --- | --- | --- | --- |
-| Batch 2「`turn/end` 为 `aborted`」 | 沙盒模型不调工具、成员会话又不能直接发 prompt（三轮尝试见 §8） | 真机：`/myteam_member_stop` 到达宿主 `agents.interrupt`；同一函数的 `turn/end aborted/user` 有 U-14 证据 | 换一个能稳定调工具的模型，按 §8 的步骤重跑 |
+| 未验的半边 | 状态 |
+| --- | --- |
+| Batch 2「`turn/end` 为 `aborted`」 | ✅ 已于 §10 闭合（成员会话日志原文 `[turn/end] {"turn":1,"reason":{"kind":"aborted","reason":{"kind":"user"}}}`） |
 
 ## 7. 第 6 条：成功收口在真机上补上了（Batch 1 收尾）
 
@@ -279,3 +279,36 @@
   需要你给：① 一个对 `/v1/chat/completions` 有效的 token（或 app token 的写入口），或
   ② 另一个 provider + key + 模型 id，我把它写进 `profiles/sb-dev/cordis.patch.yml` 后重跑三步。
 - **Outcome: blocked**（条件：沙盒无有效模型调用凭据；端点与模型能力已排除）
+
+## 10. 换了模型，Batch 2 的 `turn/end` 真机走通（第 9 条收尾）
+
+- **Saw**：上一轮结论「缺凭据」只对了一半——真正的坑是**模型 id 与 key 的配对**：
+  用桌面凭据（`~/.dsh/.credentials.yaml` 里的 `MAGPIE_GATEWAY_KEY`，就是那个「只有 6 个字符」的值）
+  访问本机网关，`group/free` 一律 403（`User token authentication is disabled`），
+  但同一个 key 换成 `qwenwork-intl/deepseek-flash` **200**，而且直接带 tools 请求时
+  `finish_reason: "tool_calls"`、`tool_calls: [{"function":{"name":"get_weather",…}}]` —— 模型会调工具。
+  另一边，沙盒凭据里的 62 字符 `MAGPIE_API_KEY` 是名为 `free` 的网关 key，它只被允许用 `group/free`。
+- **Did**（只改沙盒 `profiles/sb-dev/cordis.patch.yml`，不进仓库）：
+  `baseURL` → `http://127.0.0.1:3425/v1`；`apiKeyEnv: MAGPIE_GATEWAY_KEY`；
+  `models` 增加 `qwenwork-intl/deepseek-flash`；`agent-default-model` → 该模型。
+- **一个中间坑（值得记）**：改完默认模型后旧会话仍不调工具——因为**会话自带 modelSelection**，
+  改默认只影响新会话。新建 `agentPreset: myteam` 的会话（`session-c18eebf1`）后第一次工具调用就成功了，
+  返回 `NO_BINDING — this session is not a MyTeam principal`（印证工具真的被调用了，只是身份没绑）。
+- **完整链路（真机，全部来自事件与宿主日志）**：
+  1. 新会话建队 `myteam_create_team` → `team.created`（`team-1-e3714bb8`，captain 就是它）；
+  2. `myteam_appoint` → `member.appointed`（`member-3-0d39d28e`，工程师）；
+  3. `myteam_task_create` → `task-4-acd14a62`；`myteam_task_assign` → `task.assigned`
+     （**投递时自动换绑**：`session-5-dfaa94cf` gen 2）；
+  4. 人类同一入口 `/myteam_member_stop {"memberId":"member-3-0d39d28e"}` →
+     `已请求打断成员 member-3-0d39d28e（会话 session-5-dfaa94cf）：宿主返回 ok。是否真的停下要看该会话的 turn/end…`；
+  5. 成员会话日志（`/myteam_agent_log` 读出的真实记录）：
+     `[user/message] … 任务 task-4-acd14a62 … 把 docs/product/stop-verify.md 写成 300 行 …` →
+     `[assistant/attempt] {"turn":1,"step":2,"stream":[]}` →
+     **`[turn/end] {"turn":1,"reason":{"kind":"aborted","reason":{"kind":"user"}}}`**。
+- **Evidence（原文）**：
+  - 直接对网关：`qwenwork-intl/deepseek-flash` + 桌面 key → 200，`finish_reason: tool_calls`；
+  - 会话模型：`session/modelCatalog` 默认变成 `{provider:"magpie", model:"qwenwork-intl/deepseek-flash"}`；
+  - 工具调用：新会话第一次 prompt 就回 `NO_BINDING`（说明工具被真的调用了）；
+  - 建队 / 聘任 / 建任务 / 派活：`team.created`、`member.appointed`、`task.created`、`task.assigned` 四个事件；
+  - 叫停：命令返回「已请求打断…」；成员会话 `[turn/end] aborted/user`。
+- **Outcome: done**（Batch 2 的 Given/When/Then 在真机上闭合；`turn/end` 不是推断，是会话日志原文）
