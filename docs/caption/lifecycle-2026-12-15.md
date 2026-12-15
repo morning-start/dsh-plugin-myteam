@@ -24,7 +24,7 @@
 - **Saw**：
   - 自动初始化只在 `agent/created`（S0）跑一次，且要求会话头预设是 myteam；
   - 真机上出现过"界面徽章 myteam、命令可用、会话头 standard"的会话：S0 被跳过 →
-    `E:\Workplace\App\chopsticks\.myteam\` 里只有 `.layout.json`、没有 `project.json`，
+    `<WORK>\App\chopsticks\.myteam\` 里只有 `.layout.json`、没有 `project.json`，
     面板只能显示"项目未初始化"；
   - 用户的原话是「用 myteam 预设应当自动创建啊……应程序化，或者能手动调用」。
 - **Decided**：
@@ -46,7 +46,7 @@
     `✖ a failing init is not retried in a tight loop either`（`pass 1 fail 2`，exit 1）；恢复后 `pass 3 fail 0`。
   - **绿**：`npm test` → `tests 824 / pass 824 / fail 0`（新增 3 条）。
   - **真机**（沙盒 `test1`，myteam 会话 `session-c53fb4de`，工作区
-    `C:\Users\Hanes\AppData\Local\Temp\myteam-init-check2`）：
+    `<TEMP>\myteam-init-check2`）：
     1. 先删掉 `.myteam\project.json` → `exists now: false`；
     2. 执行 `/myteam_panel {"op":"snapshot"}`（走 `withSessionProject` → P2 兜底）→
        `kind: success`、`initialized: true`、`projectId: myteam-init-check2`；
@@ -112,4 +112,6 @@
   AGENTS §8 的"生命周期"段落补上 P1/P2/P3 的结论（轮询 quiet、兜底初始化、计数）；
   本台账的前三项与本节即为证据索引。
 - **Evidence**：`dsh_project_check` → `12 pass, 0 warn, 0 fail`（doc-links 绿）。
+  `dsh_plugin_check` 一开始因为本台账写了作者主目录路径而 **fail（privacy:home-paths）**；
+  已把路径改成 `<HOME>` / `<TEMP>` / `<WORK>` 占位，回到 `0 fail / 2 warn`（两条既有 warn：patch-scope、security:capabilities）。
 - **Outcome: done**
