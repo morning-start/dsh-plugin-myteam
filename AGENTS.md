@@ -275,6 +275,11 @@ Memory / Effect 回执**也按工作区隔离**了：`<root>/.myteam/memory/{ban
 
 **生命周期（2026-12-15，[10-生命周期](docs/architecture/10-生命周期.md)）**：插件 / 项目 / 会话 / 回合四层现在有明确的名字与不变量。**会话身份只有一个真源**：`src/app/session-lifecycle.js` 的 `describe()` —— 身份 = 预设是 myteam **或**插件在该会话确实挂载（命令能执行就是证据）；**自动初始化仍只认预设**（别人的项目一个字节都不写）。真机踩过的形状：徽章 MyTeam、命令可用、`header.agentPreset` 却是 `standard`——三处各自判定就会"面板拒绝 + 初始化不跑 + 命令却能执行"。**P0** 把判定收成一处（`5244940`）；**P1** 面板轮询发 `{"quiet":true}`，不再计入重复读、不再带回提示（`1078f8e`）；**P2** 每次工具/命令执行兜底初始化一次（`422d225`，`src/app/lifecycle-init.js` 保证每个 `(会话, 工作区)` 只试一次）；**P3** 快照里带 `lifecycle: {L0,L1,L2,S0,S1}` 计数——排查先看数。**新增任何"这个会话能不能读项目"的判断，都必须走 `describe()`。**
 
+> **已知的 DSH 侧不一致（2026-12-15 复现，[台账](docs/caption/preset-repro-2026-12-15.md)）**：
+> 在 UI 里选「MyTeam 团队」新建的会话，**投影 `agentPreset` 是 `myteam`，但 live 的 `header.agentPreset` 是 `standard`**；
+> live 对象里没有第二个可读的预设字段（`headerFold`/`derived`/`contextFold` 都查过）。
+> 后果只有一个：S0 自动初始化会被跳过，由 S1 兜底在首次执行时补上。**不要用 header 判断"用户选了哪个预设"**。
+
 已完成：主体解析 `resolvePrincipal`、**34 个工具**（4 个成员 + 30 个队长，沙盒里确认过工具注册形状）、
 面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；
 **U-7 修法**（`src/app/member-setup.js`：用 `deny` 在成员作用域里去掉队长工具）、
