@@ -66,6 +66,37 @@ dsh_sandbox { action: 'start',  name: 'dev' }
 所以改动接线之后跑一次是真有必要的。要让沙盒也能真跑会话，得先有模型；
 `tmp/sandboxes/dev` 里现在有一份从 `probe` 复制过来的模型配置（本机文件，不是仓库内容）。
 
+**给沙盒配模型（2026-12-15 实测，重要）**：本机 magpie 网关在 `http://127.0.0.1:3425/v1`，
+可用的模型是 `qwenwork-intl/deepseek-flash`（`group/free` 对 user token 会 **403**，
+表现是一轮里 `llm/retry×5` 然后把回合结束——看起来像"模型不调工具"，其实是被拒后重试）。
+可靠做法是直接改**该沙盒**的 `home/profiles/<profile>/cordis.patch.yml`：
+
+```yaml
+- id: llm-pi-ai
+  name: "@deepseek-ai/dsh-llm-pi-ai"
+  config:
+    providers:
+      magpie:
+        displayName: Magpie
+        apiKeyEnv: MAGPIE_GATEWAY_KEY      # 值就是字面量 magpie，由网关注入
+        api: openai-completions
+        baseURL: http://127.0.0.1:3425/v1
+        models:
+          - id: qwenwork-intl/deepseek-flash
+            contextWindow: 1000000
+- id: agent-default-model
+  name: "@deepseek-ai/dsh-agent-default-model"
+  config: { provider: magpie, model: qwenwork-intl/deepseek-flash }
+```
+
+改完**重启沙盒**；而且**会话自带 modelSelection**，改默认只影响新建会话（旧会话仍用老模型）。
+
+**`dsh_sandbox { action:'model' }` 这条路当前有缺陷**：它能把某个沙盒的 provider 存成全局测试模型
+（`~/.dsh/plugin-creator/test-model.json`），但复制进新沙盒时 ① 不写 `settings.yaml`
+（`session/modelCatalog` 仍是 `deepseek-official`，等于没配），② `.credentials.yaml` 会写成 `records:`（空 = YAML null），
+`dsh-credentials-local` 启动直接崩：`Expected YAML collection at records … client-connection/browser-session`。
+用上面那段 patch 更可靠；用全局测试模型的话，新沙盒起来后要手工补 `records: {}` 与 settings。
+
 ## 2. 内容归属：先问「这是哪一类」
 
 放错目录比写错内容更难发现。

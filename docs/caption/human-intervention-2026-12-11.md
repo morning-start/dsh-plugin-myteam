@@ -312,3 +312,21 @@
   - 建队 / 聘任 / 建任务 / 派活：`team.created`、`member.appointed`、`task.created`、`task.assigned` 四个事件；
   - 叫停：命令返回「已请求打断…」；成员会话 `[turn/end] aborted/user`。
 - **Outcome: done**（Batch 2 的 Given/When/Then 在真机上闭合；`turn/end` 不是推断，是会话日志原文）
+
+## 11. 把可用模型存成「全局测试模型」（2026-12-15）：存成了，但复制路径有缺陷
+
+- **Did**：`dsh_sandbox { action:'model', name:'dev', provider:'magpie' }` → 
+  `Saved provider "magpie" from sandbox "dev" as the global test model`，落在
+  `~/.dsh/plugin-creator/test-model.json`（provider 块 + `refs: MAGPIE_GATEWAY_KEY: magpie`）。
+- **验（两个新沙盒）**：`model-check`、`model-check2` 都报「copied the global test model … nothing to add by hand」，但实际：
+  1. `.credentials.yaml` 被写成 `records:`（空 = YAML null）→ 启动即崩：
+     `Expected YAML collection at records … client-connection/browser-session`；
+  2. 补成 `records: {}` 后能启动，但**没有 `settings.yaml`**，`session/modelCatalog` 仍是
+     `{provider:"deepseek-official", model:"deepseek-flash"}`、`routableProviders: []` —— 等于没配上。
+- **结论**：这条工具路在当前 dsh 版本下只能"存"，不能可靠"复制"。可靠做法是直接写沙盒的
+  `home/profiles/<profile>/cordis.patch.yml`（provider + `agent-default-model`），步骤与坑写进了
+  [AGENTS.md §1](../../AGENTS.md)。`dev` 沙盒用这条路工作正常（§10 的整链就是用它跑出来的）。
+- **Outcome: partial**（全局测试模型已存（provider/模型/ref 都在 test-model.json 里），但新沙盒复制出来的实例不能直接用；
+  失败细节留在 AGENTS.md，供下次给 DSH 报缺陷或升级后复验）
+- **遗留**：`model-check` / `model-check2` 两个检查沙盒已 `stop`，但 `remove` 报 `ENOTEMPTY` / `EPERM`（句柄未释放），
+  目录还在 `%TEMP%\dsh-sandboxes\` 下；重启机器后可以再删。
