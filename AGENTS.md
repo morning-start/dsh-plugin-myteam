@@ -281,6 +281,8 @@ Memory / Effect 回执**也按工作区隔离**了：`<root>/.myteam/memory/{ban
 > 在 UI 里选「MyTeam 团队」新建的会话，**投影 `agentPreset` 是 `myteam`，但 live 的 `header.agentPreset` 是 `standard`**；
 > live 对象里没有第二个可读的预设字段（`headerFold`/`derived`/`contextFold` 都查过）。
 > 后果只有一个：S0 自动初始化会被跳过，由 S1 兜底在首次执行时补上。**不要用 header 判断"用户选了哪个预设"**。
+> 可以提交给上游的 issue 草稿在 [docs/caption/dsh-issue-preset-header-2026-12-15.md](docs/caption/dsh-issue-preset-header-2026-12-15.md)
+> （**尚未提交**：报 issue 需要人登录上游；草稿里已经排除"UI 没应用预设""插件读错字段"两条）。
 
 已完成：主体解析 `resolvePrincipal`、**34 个工具**（4 个成员 + 30 个队长，沙盒里确认过工具注册形状）、
 面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；
