@@ -4908,7 +4908,7 @@ function makePanel({ h, useState, useCallback, useEffect, ui }) {
 
 
 // 取数：一次命令 → 解包 → 失败原样上报；轮询 5 秒；stamp/rev 没变就不重渲染。
-  function useSnapshot(ctx, sessionId) {
+  function useSnapshot(ctx, sessionId, autoRefresh = false) {
     const [state, setState] = useState({ status: 'loading', snapshot: null, error: null })
 
     const read = useCallback(async () => {
@@ -4932,9 +4932,12 @@ function makePanel({ h, useState, useCallback, useEffect, ui }) {
         if (typeof document !== 'undefined' && document.hidden) return
         void read()
       }
+      // 首次挂载读一次（面板总得有数据）。
       tick()
+      // 之后**只有显式打开"自动刷新"才轮询**：每次轮询都是一条会话命令，会出现在会话轨迹里，
+      // 默认开着会让人以为"agent 又在自动调工具"。默认关，手动刷新按钮一直可用。
+      if (!autoRefresh) return () => { alive = false }
       const timer = setInterval(tick, POLL_MS)
-      // 切回前台立即刷一次，不用等下一个 15 秒。
       const onVisible = () => {
         if (typeof document !== 'undefined' && !document.hidden) tick()
       }
@@ -4944,7 +4947,7 @@ function makePanel({ h, useState, useCallback, useEffect, ui }) {
         clearInterval(timer)
         if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisible)
       }
-    }, [read])
+    }, [read, autoRefresh])
 
     return { ...state, refresh: read }
   }
@@ -5017,7 +5020,9 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
   const sessionOfPanel =
     typeof sessionId === 'string' && sessionId !== '' ? sessionId : activeSessionId ?? fallbackSessionId
   if (typeof sessionId === 'string' && sessionId !== '') activeSessionId = sessionId
-  const { status, snapshot, error, refresh } = useSnapshot(ctx, sessionOfPanel)
+  // 自动刷新默认关：每次刷新都是一条会话命令，会写进会话轨迹（看起来像 agent 在自动调工具）
+  const [autoRefresh, setAutoRefresh] = useState(false)
+  const { status, snapshot, error, refresh } = useSnapshot(ctx, sessionOfPanel, autoRefresh)
 
   const approveRun = useCallback(
     async (runId) => {
@@ -5728,6 +5733,18 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
                 initBusy ? '初始化中…' : '初始化项目',
               )
             : null,
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'mt-btn',
+              title: autoRefresh
+                ? '关掉自动刷新（每 30 秒一条会话命令，会写进会话轨迹）'
+                : '打开自动刷新（每 30 秒一条会话命令，会写进会话轨迹）',
+              onClick: () => setAutoRefresh(!autoRefresh),
+            },
+            autoRefresh ? '自动刷新：开' : '自动刷新：关',
+          ),
           h(
             'button',
             { type: 'button', className: 'mt-ibtn', onClick: () => void refresh(), title: '刷新' },
