@@ -15,7 +15,7 @@
 ## Plan
 
 - [x] 1. P2 · 初始化兜底：首次工具/命令执行时，身份=myteam（预设或已挂载）且项目未初始化 → 当场 L2（幂等）（check: 真机删 `project.json` 后首次执行重建；守卫红过）→ entry 1
-- [ ] 2. P1 · 只读命令 quiet：`/myteam_panel {"op":"snapshot","quiet":true}` 不再计入重复读、返回精简字段（check: 宿主上连调两次 quiet，repeat 计数不涨）→ entry 2
+- [x] 2. P1 · 只读命令 quiet：`/myteam_panel {"op":"snapshot","quiet":true}` 不再计入重复读、返回精简字段（check: 宿主上连调两次 quiet，repeat 计数不涨）→ entry 2
 - [ ] 3. P3 · 生命周期计数：L0/L1/L2/S0/S1 命中次数可读（check: 单测 + 真机返回）→ entry 3
 - [ ] 4. 文档收口：生命周期文档 §4 进度、AGENTS §8、本台账（check: `dsh_project_check` doc-links 绿）→ entry 4
 
@@ -53,3 +53,33 @@
     3. 文件重建：`file after command: EXISTS 373B`。
   - 这次执行是"某个工具/命令的副作用"，不是面板轮询自己造出来的——轮询也是命令，同样会触发兜底（幂等，只读不写）。
 - **Outcome: done**（真机 + 单测双证；兜底只发生一次，不会每次调用都写盘）
+
+## 2. P1 · 只读命令 quiet（轮询不再被当成"有人在读"）
+
+- **Saw**：
+  - 面板轮询与人手打的 `/myteam_panel` 走的是**同一条命令**，服务端分不出来；
+  - 于是 P0 之前加的"重复读提示"会把 30 秒一次的轮询也算进去（用户看到的就是"都结束了还在调命令"）；
+  - 轮询还会顺带拿到 `hints`（模型提示），对界面没用。
+- **Decided**：
+  - 给快照加一个 **quiet 标记**：界面轮询发 `{"op":"snapshot","quiet":true}`，服务端在返回里回 `quiet: true`；
+  - 接线层看到 `quiet` 就**提前返回**：不计重复读、不附 hints；
+  - 人手打的命令（无 quiet）行为不变——它仍然是"一次真正的读"，该提示就提示。
+- **Did**：
+  - `client/runtime.js`：`readSnapshot(remote, sessionId, { quiet })`，拼 `{"op":"snapshot","quiet":true}`；
+  - `client/panel.js`：轮询调用统一传 `{ quiet: true }`；
+  - `src/app/panel.js`：解析 `request.quiet`，在快照里回 `quiet: true`；
+  - `index.js`：接线层遇 `quiet` 直接返回（跳过 `trackPanelRead` 与 `hints`）；
+  - 测试 3 条：命令行文本、服务端标记、普通读不带标记。
+- **Evidence**：
+  - `npm test` → `tests 826 / pass 826 / fail 0`（新增 2 条；`client-runtime` + `panel-command` 各 1）
+  - 真机（沙盒 `test1`，会话 `session-c53fb4de`，空项目）：
+    ```
+    quiet call 1 → quiet: true | hints: 0 | repeat: -
+    quiet call 2 → quiet: true | hints: 0 | repeat: -
+    normal call 1 → quiet: undefined | hints: 3 | repeat: -
+    normal call 2 → repeat: -
+    normal call 3 → repeat: 3
+    ```
+    两次 quiet 没有把计数推高：随后三次**普通读**的计数是 1、2、3；若 quiet 也被计入，第三次会是 5。
+  - 空项目时 quiet 不返回 hints（`hints: 0`），普通读仍返回 3 条——提示只给人/模型看，不给轮询。
+- **Outcome: done**（轮询与真正的读分开了；轨迹噪声的"语义"这一步先解决，"写不写记录"仍取决于宿主）

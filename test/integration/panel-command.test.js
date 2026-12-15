@@ -36,6 +36,15 @@ test('the panel command answers with a JSON snapshot the client can parse', asyn
   assert.ok(parsed.board, 'the board travels with the same snapshot')
 })
 
+test('a quiet snapshot says so, so the wiring can keep it out of the repeat counter', async () => {
+  const quiet = await handlePanelRequest(sample(), '{"op":"snapshot","quiet":true}')
+  assert.equal(quiet.kind, 'success')
+  assert.equal(JSON.parse(quiet.text).quiet, true)
+
+  const normal = await handlePanelRequest(sample(), '{"op":"snapshot"}')
+  assert.equal(JSON.parse(normal.text).quiet, undefined, 'a human read stays a normal read')
+})
+
 test('an empty argument still means "snapshot": a human typing the command bare gets data', async () => {
   const result = await handlePanelRequest(sample(), '')
   assert.equal(result.kind, 'success')

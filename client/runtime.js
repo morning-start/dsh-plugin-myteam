@@ -63,10 +63,14 @@ export function unwrap(execution, options = {}) {
 
 /**
  * 取快照：返回 `{ status, snapshot?, error? }`，状态名与 `useSnapshot` 一致。
+ *
+ * `quiet: true` 表示"这是界面自己的轮询，不是人在读"：服务端据此不再把它算进"重复读"，
+ * 也不附模型提示（面板轮询每 30 秒一条，不该看起来像有人在反复调命令）。
  * @param {any} remote
  * @param {string | null} sessionId
+ * @param {{ quiet?: boolean }} [options]
  */
-export async function readSnapshot(remote, sessionId) {
+export async function readSnapshot(remote, sessionId, options = {}) {
   if (!remote || typeof remote.execute !== 'function') {
     return { status: 'error', snapshot: null, error: `${NO_REMOTE}，无法向宿主取数据` }
   }
@@ -78,7 +82,8 @@ export async function readSnapshot(remote, sessionId) {
     }
   }
   try {
-    const execution = await executeLine(remote, sessionId, panelLine('snapshot'))
+    const params = options.quiet === true ? { quiet: true } : {}
+    const execution = await executeLine(remote, sessionId, panelLine('snapshot', params))
     const checked = unwrap(execution)
     if (!checked.ok) return { status: 'error', snapshot: null, error: checked.error }
     const parsed = JSON.parse(checked.value.text ?? '{}')

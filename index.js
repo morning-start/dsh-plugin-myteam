@@ -561,6 +561,8 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
           if (answered?.kind === 'success' && typeof answered.text === 'string') {
             try {
               const snapshot = JSON.parse(answered.text)
+              // quiet = 界面轮询自己的读：不计重复、不附提示（它每 30 秒一条，不是"有人在读"）
+              if (snapshot?.quiet === true) return answered
               const count = trackPanelRead(collected.sessionId ?? null, snapshot?.stamp ?? null)
               const note = repeatNote(count)
               let touched = false

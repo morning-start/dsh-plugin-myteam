@@ -50,7 +50,7 @@ export function makePanel({ h, useState, useCallback, useEffect, ui }) {
     const [state, setState] = useState({ status: 'loading', snapshot: null, error: null })
 
     const read = useCallback(async () => {
-      const result = await readSnapshot(ctx?.remote?.commands ?? null, sessionId)
+      const result = await readSnapshot(ctx?.remote?.commands ?? null, sessionId, { quiet: true })
       if (result.status === 'ready') {
         setState((previous) =>
           sameSnapshot(previous.snapshot, result.snapshot)

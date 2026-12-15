@@ -80,8 +80,11 @@ export async function handlePanelRequest(projection, rawInput, options = {}) {
   if (op !== 'snapshot') {
     return { kind: 'error', text: `不认识的 op：${op}（目前只有 snapshot）` }
   }
+  // quiet：界面轮询自己发的读，不是"有人在读"。接线层据此跳过重复读计数与模型提示。
+  const quiet = request.quiet === true
 
   const snapshot = buildPanelSnapshot(projection, options)
+  if (quiet) snapshot.quiet = true
   if (options.memory) snapshot.memory = await memoryView(options.memory)
   if (options.effects) {
     // 发布记录：发布走 Effect（契约 04 R1），所以"发过什么、成没成"只能从回执表看。

@@ -47,6 +47,12 @@ test('readSnapshot passes sessionId and the snapshot line to execute', async () 
   assert.ok(remote.calls[0].signal instanceof AbortSignal)
 })
 
+test('a quiet read asks the host to keep it out of the repeat counter', async () => {
+  const remote = remoteOk({ kind: 'success', text: JSON.stringify({ rev: 1, quiet: true }) })
+  await readSnapshot(remote, 'session-1', { quiet: true })
+  assert.equal(remote.calls[0].line, '/myteam_panel {"op":"snapshot","quiet":true}')
+})
+
 test('readSnapshot reports every failure shape without guessing', async () => {
   const refused = await readSnapshot({ async execute() { return { ok: false, error: { message: 'boom' } } } }, 's')
   assert.equal(refused.status, 'error')
