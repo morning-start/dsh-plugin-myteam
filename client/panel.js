@@ -143,6 +143,11 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
   const [memberStopBusy, setMemberStopBusy] = useState(false)
   const [memberStopError, setMemberStopError] = useState(null)
   const [memberStopNotice, setMemberStopNotice] = useState(null)
+  // 手动初始化项目：自动初始化只在会话创建时跑（且要会话头是 myteam）。
+  // 这条是人的兜底入口（/myteam_project_init），不依赖模型。
+  const [initBusy, setInitBusy] = useState(false)
+  const [initError, setInitError] = useState(null)
+  const [initNotice, setInitNotice] = useState(null)
   // 会话从哪来：页签给了 sessionId 就用它；左侧栏面板没有 sessionId，回落到模块缓存，
   // 再不行取会话列表的第一项（最近活跃的那个）。
   const sessionIds = typeof sessionsHook === 'function' ? sessionsHook((value) => value?.ids ?? null) : null
@@ -269,6 +274,46 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
     },
     [ctx, activeSessionId, refresh],
   )
+
+  // 手动初始化当前项目：人按的按钮，走 /myteam_project_init（不经过模型）。
+  const runProjectInit = useCallback(async () => {
+    const remote = ctx?.remote?.commands
+    if (!remote || typeof remote.execute !== 'function') {
+      setInitError('客户端没有拿到 ctx.remote.commands，无法初始化')
+      return
+    }
+    const target = sessionOfPanel
+    if (!target) {
+      setInitError('没有绑定会话，拿不到工作区')
+      return
+    }
+    setInitBusy(true)
+    setInitError(null)
+    setInitNotice(null)
+    try {
+      const execution = await remote.execute(target, '/myteam_project_init {}', [], new AbortController().signal)
+      if (execution && typeof execution === 'object' && 'ok' in execution && execution.ok === false) {
+        setInitError(`命令失败：${execution.error?.message ?? '没有说明'}`)
+        return
+      }
+      const unwrapped = execution && typeof execution === 'object' && 'value' in execution ? execution.value : execution
+      const result = unwrapped?.result
+      if (!result) {
+        setInitError('宿主没有返回执行结果（命令未解析）')
+        return
+      }
+      if (result.kind === 'error') {
+        setInitError(result.text ?? '初始化失败但没有说明')
+        return
+      }
+      setInitNotice(result.text ?? '已初始化')
+      await refresh()
+    } catch (cause) {
+      setInitError(cause instanceof Error ? cause.message : String(cause))
+    } finally {
+      setInitBusy(false)
+    }
+  }, [ctx, sessionOfPanel, refresh])
 
   const counts = snapshot?.totals ?? null
   const go = (id) => setView(id)
@@ -773,7 +818,7 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
                 { className: 'mt-sub' },
                 h('span', null, '项目未初始化'),
                 h('i'),
-                h('span', null, '让队长调用 myteam_init 之后这里才会有数据'),
+                h('span', null, '让队长调用 myteam_init，或点右上「初始化项目」（人类入口，不需要模型）'),
               )
             : h(
             'p',
@@ -793,6 +838,19 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
         h(
           'div',
           { className: 'mt-hd-r' },
+          snapshot?.project?.initialized === false
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'mt-btn primary',
+                  disabled: initBusy,
+                  onClick: () => void runProjectInit(),
+                  title: '写 <工作区>/.myteam/project.json（已有就不覆盖）',
+                },
+                initBusy ? '初始化中…' : '初始化项目',
+              )
+            : null,
           h(
             'button',
             { type: 'button', className: 'mt-ibtn', onClick: () => void refresh(), title: '刷新' },
@@ -801,6 +859,8 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
           ),
         ),
       ),
+      initError ? h('div', { className: 'mt-card', style: { margin: '10px 14px 0' } }, initError) : null,
+      initNotice ? h('div', { className: 'mt-card', style: { margin: '10px 14px 0' } }, initNotice) : null,
       h(
         'div',
         { className: 'mt-bar' },

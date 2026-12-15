@@ -22,6 +22,7 @@ import { BLUEPRINTS_DIR, WORKFLOWS_DIR } from './src/kernel/paths.js'
 import { readBuiltinDefinitions } from './src/adapters/builtin-definitions.js'
 import { seedBuiltinDefinitions } from './src/app/builtin-seeding.js'
 import { createProjectBootstrap } from './src/app/project-bootstrap.js'
+import { createProjectInitCommand } from './src/app/project-init-command.js'
 
 export const name = 'myteam'
 
@@ -441,6 +442,14 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     openProject,
     defaultZones: DEFAULT_ZONES,
   })
+  // 人类手动初始化的入口：同一个写入路径，但"人明确要求"取代了预设判断（自动初始化仍只看预设）
+  const forceInitProject = createProjectBootstrap({
+    presetOf: () => 'myteam',
+    rootOf,
+    definitionsFor: (root) => rt.definitionsFor(root),
+    openProject,
+    defaultZones: DEFAULT_ZONES,
+  })
 
   // 会话级自动初始化：**只要这个会话是用 MyTeam 模式开的**，就在根 agent 创建时把项目建起来，
   // 不等面板被点开。不是 MyTeam 的会话一个字节都不写（三条边界见 project-bootstrap.js）。
@@ -718,6 +727,21 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
         handler: async (invocation) => runCancel(invocation?.rawInput),
       })),
     'myteam/run-cancel-command',
+  )
+
+  const projectInit = createProjectInitCommand({ rootOf, init: forceInitProject })
+  ctx.effect(
+    () =>
+      ctx.commands.register(wrapCommand({
+        name: 'myteam_project_init',
+        description: '人类手动初始化当前项目（写 <root>/.myteam/project.json；已有就不覆盖）',
+        input: { hint: '{}（可省略）' },
+        handler: async (invocation) => {
+          const sessionId = invocation?.agent?.id ?? invocation?.agentId ?? invocation?.sessionId ?? null
+          return projectInit(sessionId, invocation?.rawInput)
+        },
+      })),
+    'myteam/project-init-command',
   )
 
   const memberStop = createMemberStopCommand({ runtime: rt, agents })
