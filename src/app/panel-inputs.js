@@ -34,7 +34,13 @@ export function createPanelInputs(deps) {
     const sessionId = invocation?.agent?.id ?? invocation?.agentId ?? null
     const root = typeof sessionId === 'string' ? await deps.rootOf(sessionId) : null
     const preset = typeof sessionId === 'string' ? await deps.presetOf(sessionId) : null
-    const isMyTeamSession = preset === 'myteam'
+    // 「能不能看面板」按**插件是否挂载在这条会话上**判断：面板命令本身就是证据（能执行就说明挂着）。
+    // 真机踩过会话头与挂载不一致：徽章显示「MyTeam 团队」、工具/命令都在，但 header.agentPreset 是
+    // standard —— 只按会话头判断会把用户挡在门外。
+    // 「要不要自动初始化项目」仍只认预设本身：别人的会话一个字节都不写。
+    const pluginMounted = deps.assumePluginMounted === true
+    const isMyTeamSession = preset === 'myteam' || pluginMounted
+    const autoInitProject = preset === 'myteam'
 
     // 卡片要显示职责 / 工具 / Skill，这些在**角色定义文件**里（D18），投影里没有。
     const projectRoles = await readMap(root ? deps.runtime.rolesFor(root) : null, {
@@ -67,7 +73,7 @@ export function createPanelInputs(deps) {
       auditError = cause instanceof Error ? cause.message : String(cause)
     }
 
-    const project = await readProjectState({ root, preset: isMyTeamSession, sessionId, runtime: deps.runtime, defaultZones: deps.defaultZones })
+    const project = await readProjectState({ root, preset: autoInitProject, sessionId, runtime: deps.runtime, defaultZones: deps.defaultZones })
 
     let liveSessions = []
     try {
@@ -89,6 +95,7 @@ export function createPanelInputs(deps) {
       sessionId,
       preset,
       isMyTeamSession,
+      autoInitProject,
       roles: projectRoles.map,
       memberRoles,
       liveSessions,

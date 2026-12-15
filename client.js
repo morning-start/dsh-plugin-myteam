@@ -5597,7 +5597,21 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
         h(
           'div',
           null,
-          h('h2', null, '团队视图', h('span', { className: 'mt-scope' }, '· 当前项目')),
+          h(
+            'h2',
+            null,
+            '团队视图',
+            h('span', { className: 'mt-scope' }, '· 当前项目'),
+            // 会话头偶尔与插件挂载不一致（真机：徽章 MyTeam、工具都在，header 却是 standard）。
+            // 这时面板照样可用，但把真实值标出来，避免"为什么和你说的不一样"。
+            snapshot?.session?.preset && snapshot.session.preset !== 'myteam'
+              ? h(
+                  'span',
+                  { className: 'mt-scope', title: '会话头的 agentPreset 与插件挂载不一致，面板按“插件可用”展示' },
+                  `（会话头：${snapshot.session.preset}）`,
+                )
+              : null,
+          ),
           snapshot?.project?.initialized === false
             ? h(
                 'p',

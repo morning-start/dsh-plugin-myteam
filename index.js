@@ -425,6 +425,9 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
 
   // 面板快照的输入装配（定义文件 / 审计 / 项目状态 / 会话列表）住在 app 层，接线层只调一次。
   const panelInputs = createPanelInputs({
+    // 面板命令能执行，就说明插件在这条会话里挂着：这是"能不能看面板"最可靠的判据
+    // （会话头偶尔与挂载不一致，见 panel-inputs.js 的注释）。
+    assumePluginMounted: true,
     runtime: rt,
     rootOf,
     presetOf,
@@ -508,12 +511,12 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
             return { kind: 'error', text: `折投影失败：${refreshed?.error?.message ?? 'unknown'}` }
           }
           const collected = await panelInputs(invocation)
-          const { preset, isMyTeamSession, sessionId: _sessionId, ...inputs } = collected
+          const { preset, isMyTeamSession, autoInitProject, sessionId: _sessionId, ...inputs } = collected
           return handlePanelRequest(rt.projection, invocation.rawInput, {
             now: clock.now(),
             memory: stores.memoryForCurrent(),
             effects: stores.effectsForCurrent(),
-            session: { preset, isMyTeam: isMyTeamSession },
+            session: { preset, isMyTeam: isMyTeamSession, autoInit: autoInitProject },
             ...inputs,
           })
         },
