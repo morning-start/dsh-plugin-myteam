@@ -26,6 +26,7 @@ import { createProjectInitCommand } from './src/app/project-init-command.js'
 import { createRepeatTracker, repeatNote } from './src/app/panel-repeat.js'
 import { createSessionLifecycle } from './src/app/session-lifecycle.js'
 import { createOnceInitializer } from './src/app/lifecycle-init.js'
+import { createLifecycleCounters } from './src/app/lifecycle-counters.js'
 
 export const name = 'myteam'
 
@@ -370,6 +371,11 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   // presetOf 与 rootOf 只作为它的原料；别的地方不要再各自拼这套判据。
   const sessionLifecycle = createSessionLifecycle({ presetOf, rootOf })
 
+  // 生命周期计数（10-生命周期.md P3）：只计数，不写事件、不影响判定。
+  // 排查时第一眼看面板快照里的 lifecycle 就知道"是没进 S0，还是进了 L2 失败"。
+  const lifecycleCounts = createLifecycleCounters()
+  lifecycleCounts.hit('L0')
+
   // S1 兜底的初始化器（10-生命周期.md P2）：与自动初始化共用 bootstrap，
   // 只是"放行条件"换成身份（预设 **或** 已挂载）——执行上下文本身就证明插件在这个会话里。
   // 每个 (会话, 工作区) 只尝试一次，避免每次工具调用都读 project.json。
@@ -390,6 +396,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   const withSessionProject = async (sessionId, fn, onOpenFailure) => {
     const root = await rootOf(sessionId)
     if (!root) return fn()
+    lifecycleCounts.hit('S1')
     const opened = await rt.ensure(root)
     if (!opened.ok) {
       ctx.logger?.('myteam')?.warn?.(`project ${root} cannot be opened: ${opened.error.message}`)
@@ -400,12 +407,14 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     }
     // 打开项目时把记忆库与回执也准备好，工具里就不用再等异步打开
     await stores.prepare(root)
+    lifecycleCounts.hit('L1')
     // S1 兜底（10-生命周期.md P2）：S0 的自动初始化可能被错过（真机：会话头 standard、插件却挂载）。
     // 每个 (会话, 工作区) 只尝试一次；已有 project.json 时它只读不写。
     const mounted = await sessionLifecycle(sessionId, { mounted: true })
     if (mounted.isMyTeam) {
       try {
-        await ensureProjectOnce(sessionId, root)
+        const attempted = await ensureProjectOnce(sessionId, root)
+        if (!attempted.skipped && attempted.result?.created === true) lifecycleCounts.hit('L2')
       } catch (cause) {
         ctx.logger?.('myteam')?.warn?.(
           `project init fallback failed for ${root}: ${cause instanceof Error ? cause.message : String(cause)}`,
@@ -506,6 +515,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
         void (async () => {
           const preset = await presetOf(id)
           if (preset !== 'myteam') return
+          lifecycleCounts.hit('S0')
           const root = await rootOf(id)
           if (root) await rt.ensure(root)
           await ensureProjectInitialized(id)
@@ -561,24 +571,22 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
           if (answered?.kind === 'success' && typeof answered.text === 'string') {
             try {
               const snapshot = JSON.parse(answered.text)
+              // 生命周期计数随每次读一起回（很小，但排查时第一眼就要看到）
+              snapshot.lifecycle = lifecycleCounts.snapshot()
               // quiet = 界面轮询自己的读：不计重复、不附提示（它每 30 秒一条，不是"有人在读"）
-              if (snapshot?.quiet === true) return answered
+              if (snapshot?.quiet === true) return { ...answered, text: JSON.stringify(snapshot) }
               const count = trackPanelRead(collected.sessionId ?? null, snapshot?.stamp ?? null)
               const note = repeatNote(count)
-              let touched = false
-              if (note) {
-                snapshot.repeat = note
-                touched = true
-              }
+              if (note) snapshot.repeat = note
               if ((snapshot?.totals?.teams ?? 0) === 0 && !snapshot.hints) {
                 snapshot.hints = [
                   '项目里还没有团队。下一步是动作，不是再读快照：',
                   'myteam_create_team {name, goal} 建队，或 myteam_create_team {blueprintId} 按蓝图建队；',
                   '然后 myteam_appoint 聘成员、myteam_task_create 建任务。',
                 ]
-                touched = true
               }
-              if (touched) return { ...answered, text: JSON.stringify(snapshot) }
+              // lifecycle 每次都要带回去（即使没有 repeat/hints）
+              return { ...answered, text: JSON.stringify(snapshot) }
             } catch {
               // 返回不是 JSON 就原样给出，不因为提示失败改变结果
             }

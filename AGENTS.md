@@ -273,7 +273,7 @@ Memory / Effect 回执**也按工作区隔离**了：`<root>/.myteam/memory/{ban
 
 **人面（2026-12-11，[台账](docs/caption/human-intervention-2026-12-11.md)）**：人类新增三条直接入口——`/myteam_run_close`（收口，任务全 done 才过）、`/myteam_run_cancel`（终止，原因缺省「人类在面板上终止」）、`/myteam_member_stop`（叫停成员回合，**不写业务事件**）。`run.completed` / `run.cancelled` 的授权放开为 `requireHumanOrCaptain`（设计 02 §二唯一破的一处边界）。`task.dispatch.failed` 记"派活没送到"的原因、**不改状态**。**事件名必须过信封门禁**（`EVENT_TYPE_PATTERN`：段是小写开头的词，`task.dep.added` 是三段式先例），`task.dispatch_failed` 这种下划线会被写入与读取同时拒掉、整个项目变 `STORE_READ_FAILED`——`test/unit/event-type-shape.test.js` 对每条类型跑一次 `validateEvent`，且 `withSessionProject` 现在把"项目打不开"原样报给工具与命令，不再静默降级成"没有项目"。
 
-**生命周期（2026-12-15，[10-生命周期](docs/architecture/10-生命周期.md)）**：插件 / 项目 / 会话 / 回合四层现在有明确的名字与不变量。**会话身份只有一个真源**：`src/app/session-lifecycle.js` 的 `describe()` —— 身份 = 预设是 myteam **或**插件在该会话确实挂载（命令能执行就是证据）；**自动初始化仍只认预设**（别人的项目一个字节都不写）。真机踩过的形状：徽章 MyTeam、命令可用、`header.agentPreset` 却是 `standard`——三处各自判定就会"面板拒绝 + 初始化不跑 + 命令却能执行"。面板轮询 15s→30s，且只读命令不该被当作会话活动。**新增任何"这个会话能不能读项目"的判断，都必须走 `describe()`。**
+**生命周期（2026-12-15，[10-生命周期](docs/architecture/10-生命周期.md)）**：插件 / 项目 / 会话 / 回合四层现在有明确的名字与不变量。**会话身份只有一个真源**：`src/app/session-lifecycle.js` 的 `describe()` —— 身份 = 预设是 myteam **或**插件在该会话确实挂载（命令能执行就是证据）；**自动初始化仍只认预设**（别人的项目一个字节都不写）。真机踩过的形状：徽章 MyTeam、命令可用、`header.agentPreset` 却是 `standard`——三处各自判定就会"面板拒绝 + 初始化不跑 + 命令却能执行"。**P0** 把判定收成一处（`5244940`）；**P1** 面板轮询发 `{"quiet":true}`，不再计入重复读、不再带回提示（`1078f8e`）；**P2** 每次工具/命令执行兜底初始化一次（`422d225`，`src/app/lifecycle-init.js` 保证每个 `(会话, 工作区)` 只试一次）；**P3** 快照里带 `lifecycle: {L0,L1,L2,S0,S1}` 计数——排查先看数。**新增任何"这个会话能不能读项目"的判断，都必须走 `describe()`。**
 
 已完成：主体解析 `resolvePrincipal`、**34 个工具**（4 个成员 + 30 个队长，沙盒里确认过工具注册形状）、
 面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；
