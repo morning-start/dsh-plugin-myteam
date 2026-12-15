@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 
 import { POLL_MS, createSessionMemory, resolveSessionId, sameSnapshot } from '../../client/state.js'
 
-test('the polling interval stays fifteen seconds', () => {
-  assert.equal(POLL_MS, 15000)
+test('the polling interval stays at half a minute', () => {
+  // 每一次轮询都是一条会话命令，会在会话轨迹里留下一条记录；15 秒太吵，改成 30 秒。
+  assert.equal(POLL_MS, 30000)
 })
 
 test('resolveSessionId prefers the tab session, then the remembered one, then the list head', () => {
