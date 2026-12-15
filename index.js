@@ -23,6 +23,7 @@ import { readBuiltinDefinitions } from './src/adapters/builtin-definitions.js'
 import { seedBuiltinDefinitions } from './src/app/builtin-seeding.js'
 import { createProjectBootstrap } from './src/app/project-bootstrap.js'
 import { createProjectInitCommand } from './src/app/project-init-command.js'
+import { createRepeatTracker, repeatNote } from './src/app/panel-repeat.js'
 
 export const name = 'myteam'
 
@@ -424,6 +425,8 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   })
 
   // 面板快照的输入装配（定义文件 / 审计 / 项目状态 / 会话列表）住在 app 层，接线层只调一次。
+  // 同一个会话连续读到同一份快照时，提醒模型"别读了，去做事"（真机出现过连读十几次）
+  const trackPanelRead = createRepeatTracker()
   const panelInputs = createPanelInputs({
     // 面板命令能执行，就说明插件在这条会话里挂着：这是"能不能看面板"最可靠的判据
     // （会话头偶尔与挂载不一致，见 panel-inputs.js 的注释）。
@@ -512,13 +515,39 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
           }
           const collected = await panelInputs(invocation)
           const { preset, isMyTeamSession, autoInitProject, sessionId: _sessionId, ...inputs } = collected
-          return handlePanelRequest(rt.projection, invocation.rawInput, {
+          const answered = await handlePanelRequest(rt.projection, invocation.rawInput, {
             now: clock.now(),
             memory: stores.memoryForCurrent(),
             effects: stores.effectsForCurrent(),
             session: { preset, isMyTeam: isMyTeamSession, autoInit: autoInitProject },
             ...inputs,
           })
+          // 同一份 stamp 读到第 3 次起，附一句"别读了，去做事"；空项目再附 hints。
+          // 模型只会照着看到的字段行动，光靠"它应该自己想到"不管用。
+          if (answered?.kind === 'success' && typeof answered.text === 'string') {
+            try {
+              const snapshot = JSON.parse(answered.text)
+              const count = trackPanelRead(collected.sessionId ?? null, snapshot?.stamp ?? null)
+              const note = repeatNote(count)
+              let touched = false
+              if (note) {
+                snapshot.repeat = note
+                touched = true
+              }
+              if ((snapshot?.totals?.teams ?? 0) === 0 && !snapshot.hints) {
+                snapshot.hints = [
+                  '项目里还没有团队。下一步是动作，不是再读快照：',
+                  'myteam_create_team {name, goal} 建队，或 myteam_create_team {blueprintId} 按蓝图建队；',
+                  '然后 myteam_appoint 聘成员、myteam_task_create 建任务。',
+                ]
+                touched = true
+              }
+              if (touched) return { ...answered, text: JSON.stringify(snapshot) }
+            } catch {
+              // 返回不是 JSON 就原样给出，不因为提示失败改变结果
+            }
+          }
+          return answered
         },
       })),
     'myteam/panel-command',
