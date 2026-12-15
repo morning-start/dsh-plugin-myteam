@@ -700,6 +700,7 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
       return h(Team, {
         snapshot,
         onOpen: setOpenMemberId,
+        onGo: go,
         onLoadAgentLog: runAgentLog,
         dissolve: {
           confirmingId: dissolveId,

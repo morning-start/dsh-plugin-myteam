@@ -15,7 +15,7 @@ const classCount = (node, prefix, found = []) => {
 
 const ui = makeCoreComponents({ h, useState: fakeUseState })
 const noop = () => {}
-const base = { h, snapshot: makeSnapshot(), onOpen: noop, dissolve: null, onLoadAgentLog: async () => ({ lines: [] }), useState: fakeUseState, ui }
+const base = { h, snapshot: makeSnapshot(), onOpen: noop, onGo: noop, dissolve: null, onLoadAgentLog: async () => ({ lines: [] }), useState: fakeUseState, ui }
 
 const buttonWith = (node, text) => byTag(node, 'button').find((button) => textOf(button).includes(text))
 
@@ -274,6 +274,33 @@ test('the blueprint wizard expands the roster into appoint instructions', () => 
 test('an empty project still offers the create button', () => {
   const node = renderTeam({ ...base, snapshot: makeSnapshot({ teams: [], members: [] }) })
   assert.ok(byTag(node, 'button').some((button) => textOf(button).trim() === '新建团队'))
+})
+
+test('an empty project explains the two ways to start, and offers the blueprint chips', () => {
+  const empty = renderTeam({ ...base, snapshot: makeSnapshot({ teams: [], members: [], global: { roles: [], blueprints: [], workflows: [] } }) })
+  const emptyText = textOf(empty)
+  assert.match(emptyText, /还没有团队：先建一支/)
+  assert.match(emptyText, /手动建队/)
+  assert.ok(buttonWith(empty, '去定义页新建蓝图'), 'no blueprint: point at the definitions page')
+
+  const withBlueprint = renderTeam({
+    ...base,
+    snapshot: makeSnapshot({
+      teams: [],
+      members: [],
+      global: {
+        roles: [{ id: 'product', name: '需求负责人', writeZones: ['product'], allow: ['read'] }],
+        blueprints: [
+          { id: 'basic-squad', name: '最小可跑队', purpose: '跑闭环', roster: [{ roleId: 'product', count: 1 }, { roleId: 'reviewer', count: 1 }] },
+        ],
+        workflows: [],
+      },
+    }),
+  })
+  const chip = buttonWith(withBlueprint, '用蓝图「最小可跑队」建队')
+  assert.ok(chip, 'each blueprint gets a one-click entry')
+  assert.match(chip.props.title, /product×1/)
+  assert.match(chip.props.title, /reviewer×1/)
 })
 
 test('the roles tab copies global roles and appoints each selected count', () => {

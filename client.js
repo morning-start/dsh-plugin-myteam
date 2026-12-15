@@ -2800,7 +2800,7 @@ function TeamWizard({ h, snapshot, initial, onClose, useState }) {
   )
 }
 
-function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useState, ui }) {
+function renderTeam({ h, snapshot, onOpen, onGo, dissolve, onLoadAgentLog, useState, ui }) {
   const [tree, setTree] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const [wizard, setWizard] = useState(null)
@@ -2813,8 +2813,8 @@ function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useState, u
   const leftAll = members.filter((member) => member.status === 'released' || member.status === 'archived').length
   // 团队页是名册 + 历史：解散的照样列（标「已解散」），但数字要说清有几支已经没了
   const dissolvedCount = teams.filter((team) => team.status === 'dissolved').length
-  const openWizard = (mode) => {
-    setWizard({ mode })
+  const openWizard = (mode, extra) => {
+    setWizard({ mode, ...(extra ?? {}) })
     setMenuOpen(false)
   }
 
@@ -2912,7 +2912,55 @@ function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useState, u
           })
         : null,
     teams.length === 0
-      ? h('div', { className: 'mt-empty', style: { marginTop: 10 } }, '还没有团队。点上面的「新建团队」，或从右侧 ▾ 选择「从蓝图构建」。')
+      ? h(
+          'div',
+          { className: 'mt-card', style: { marginTop: 10, padding: '14px 16px' } },
+          h('h3', { className: 'mt-h2', style: { margin: '0 0 6px' } }, '还没有团队：先建一支'),
+          h(
+            'p',
+            { className: 'mt-muted-sm', style: { margin: '0 0 10px', lineHeight: 1.8 } },
+            '这个项目还没有团队。最省事的是挑一张全局蓝图（队形、写集、门禁都预填好），也可以手动建一支空队。',
+          ),
+          blueprints.length > 0
+            ? h(
+                'div',
+                { className: 'mt-kws', style: { marginBottom: 10 } },
+                blueprints.map((blueprint) =>
+                  h(
+                    'button',
+                    {
+                      key: blueprint.id,
+                      type: 'button',
+                      className: 'mt-btn',
+                      title: `${blueprint.purpose ?? ''}${
+                        (blueprint.roster ?? []).length > 0
+                          ? ` · 队形 ${(blueprint.roster ?? []).map((slot) => `${slot.roleId}×${slot.count}`).join(' ')}`
+                          : ''
+                      }`,
+                      onClick: () => openWizard('blueprint', { blueprintId: blueprint.id }),
+                    },
+                    `用蓝图「${blueprint.name || blueprint.id}」建队`,
+                  ),
+                ),
+              )
+            : h(
+                'p',
+                { className: 'mt-muted-sm', style: { margin: '0 0 10px' } },
+                '全局库还没有蓝图：可以先手动建队，或者去定义页新建一张蓝图，再回来一键预填。',
+                onGo
+                  ? h(
+                      'button',
+                      { type: 'button', className: 'mt-btn', style: { marginLeft: 8 }, onClick: () => onGo('definitions') },
+                      '去定义页新建蓝图',
+                    )
+                  : null,
+              ),
+          h(
+            'div',
+            { className: 'mt-actions' },
+            h('button', { type: 'button', className: 'mt-btn primary', onClick: () => openWizard('manual') }, '手动建队'),
+          ),
+        )
       : null,
     appointingTeam
       ? h(ui.InstructionCard, {
@@ -5509,6 +5557,7 @@ function MyTeamPanel({ scope = 'project', sessionId = null, sessionsHook = null 
       return h(Team, {
         snapshot,
         onOpen: setOpenMemberId,
+        onGo: go,
         onLoadAgentLog: runAgentLog,
         dissolve: {
           confirmingId: dissolveId,
