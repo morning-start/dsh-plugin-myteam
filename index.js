@@ -27,6 +27,7 @@ import { createRepeatTracker, repeatNote } from './src/app/panel-repeat.js'
 import { createSessionLifecycle } from './src/app/session-lifecycle.js'
 import { createOnceInitializer } from './src/app/lifecycle-init.js'
 import { createLifecycleCounters } from './src/app/lifecycle-counters.js'
+import { classifyOpenFailure } from './src/app/project-open-failure.js'
 
 export const name = 'myteam'
 
@@ -433,11 +434,15 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
         withSessionProject(
           /** @type {any} */ (exec)?.agent?.id ?? null,
           () => tool.execute(args, exec),
-          (root, error) => ({
-            ok: false,
-            code: error?.code ?? 'STORE_READ_FAILED',
-            message: `project "${root}" cannot be opened: ${error?.message ?? 'unknown'}; repair it before retrying (C29)`,
-          }),
+          (root, error) => {
+            // 三类（数据坏 / 权限 / 磁盘）给人的下一步完全不同，分类在 app 层做（纯函数）
+            const failure = classifyOpenFailure(error)
+            return {
+              ok: false,
+              code: failure.code,
+              message: `project "${root}" cannot be opened: ${failure.headline}。${failure.next}（${failure.code}: ${failure.message}）`,
+            }
+          },
         )
     }
     if (typeof tool.run === 'function') {
@@ -445,11 +450,15 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
         withSessionProject(
           sessionId ?? actor?.session?.id ?? null,
           () => tool.run(args, actor, sessionId),
-          (root, error) => ({
-            ok: false,
-            code: error?.code ?? 'STORE_READ_FAILED',
-            message: `project "${root}" cannot be opened: ${error?.message ?? 'unknown'}; repair it before retrying (C29)`,
-          }),
+          (root, error) => {
+            // 三类（数据坏 / 权限 / 磁盘）给人的下一步完全不同，分类在 app 层做（纯函数）
+            const failure = classifyOpenFailure(error)
+            return {
+              ok: false,
+              code: failure.code,
+              message: `project "${root}" cannot be opened: ${failure.headline}。${failure.next}（${failure.code}: ${failure.message}）`,
+            }
+          },
         )
     }
     return wrapped
@@ -460,10 +469,13 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
       withSessionProject(
         invocation?.agent?.id ?? invocation?.agentId ?? invocation?.sessionId ?? null,
         () => command.handler(invocation),
-        (root, error) => ({
-          kind: 'error',
-          text: `项目打不开（${root}）：${error?.code ?? 'STORE_READ_FAILED'} — ${error?.message ?? 'unknown'}。先修数据（C29），再重试。`,
-        }),
+        (root, error) => {
+          const failure = classifyOpenFailure(error)
+          return {
+            kind: 'error',
+            text: `项目打不开（${root}）：${failure.headline}。${failure.next}（${failure.code}: ${failure.message}）`,
+          }
+        },
       ),
   })
 
