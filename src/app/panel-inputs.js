@@ -13,6 +13,7 @@
 
 import { openProject } from './project-open.js'
 import { projectIdFromRoot } from '../domain/project.js'
+import { createSessionLifecycle } from './session-lifecycle.js'
 
 /**
  * @param {{
@@ -32,15 +33,14 @@ export function createPanelInputs(deps) {
    */
   return async function collectPanelInputs(invocation) {
     const sessionId = invocation?.agent?.id ?? invocation?.agentId ?? null
-    const root = typeof sessionId === 'string' ? await deps.rootOf(sessionId) : null
-    const preset = typeof sessionId === 'string' ? await deps.presetOf(sessionId) : null
-    // 「能不能看面板」按**插件是否挂载在这条会话上**判断：面板命令本身就是证据（能执行就说明挂着）。
-    // 真机踩过会话头与挂载不一致：徽章显示「MyTeam 团队」、工具/命令都在，但 header.agentPreset 是
-    // standard —— 只按会话头判断会把用户挡在门外。
-    // 「要不要自动初始化项目」仍只认预设本身：别人的会话一个字节都不写。
-    const pluginMounted = deps.assumePluginMounted === true
-    const isMyTeamSession = preset === 'myteam' || pluginMounted
-    const autoInitProject = preset === 'myteam'
+    // 身份 / 根 / 是否该自动初始化：**只从 session-lifecycle 取**（I1）。
+    // 面板命令能执行本身就是"插件已挂载"的证据，所以 mounted 由接线层传进来。
+    const lifecycle = deps.lifecycle ?? createSessionLifecycle({ presetOf: deps.presetOf, rootOf: deps.rootOf })
+    const described = await lifecycle(sessionId, { mounted: deps.assumePluginMounted === true })
+    const root = described.root
+    const preset = described.preset
+    const isMyTeamSession = described.isMyTeam
+    const autoInitProject = described.autoInit
 
     // 卡片要显示职责 / 工具 / Skill，这些在**角色定义文件**里（D18），投影里没有。
     const projectRoles = await readMap(root ? deps.runtime.rolesFor(root) : null, {

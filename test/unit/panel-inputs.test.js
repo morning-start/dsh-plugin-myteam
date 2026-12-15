@@ -88,6 +88,16 @@ test('a non-MyTeam session never initializes the project', async () => {
   assert.equal(store.files.size, 0, '别人的会话一个字节都不写')
 })
 
+test('a mounted plugin makes a standard-header session readable, but still not auto-initialized', async () => {
+  // 真机形状：命令可用（说明插件挂着）、header 是 standard、项目里没有 project.json。
+  const { store, collect: run } = collect({ presetOf: async () => 'standard', assumePluginMounted: true })
+  const inputs = await run({ agent: { id: 's1' } })
+
+  assert.equal(inputs.isMyTeamSession, true, '面板放行')
+  assert.equal(inputs.project.initialized, false, '但不会替它创建项目')
+  assert.equal(store.files.size, 0, '别人的项目一个字节都不写')
+})
+
 test('a broken global store is reported, never filled with examples', async () => {
   const { collect: run } = collect({
     globalBlueprints: {

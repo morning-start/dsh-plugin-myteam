@@ -24,6 +24,7 @@ import { seedBuiltinDefinitions } from './src/app/builtin-seeding.js'
 import { createProjectBootstrap } from './src/app/project-bootstrap.js'
 import { createProjectInitCommand } from './src/app/project-init-command.js'
 import { createRepeatTracker, repeatNote } from './src/app/panel-repeat.js'
+import { createSessionLifecycle } from './src/app/session-lifecycle.js'
 
 export const name = 'myteam'
 
@@ -364,6 +365,10 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     }
   }
 
+  // 会话身份 / 工作区 / 是否自动初始化：**唯一入口**（docs/architecture/10-生命周期.md I1）。
+  // presetOf 与 rootOf 只作为它的原料；别的地方不要再各自拼这套判据。
+  const sessionLifecycle = createSessionLifecycle({ presetOf, rootOf })
+
   // 一次工具 / 命令执行先绑到会话的工作区，之后的 `rt.projection` / `rt.store` / 守卫
   // 都落到 `<root>/.myteam` 那一份；没有工作区的会话保持原样（工具自己会报未初始化）。
   const withSessionProject = async (sessionId, fn, onOpenFailure) => {
@@ -431,6 +436,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     // 面板命令能执行，就说明插件在这条会话里挂着：这是"能不能看面板"最可靠的判据
     // （会话头偶尔与挂载不一致，见 panel-inputs.js 的注释）。
     assumePluginMounted: true,
+    lifecycle: sessionLifecycle,
     runtime: rt,
     rootOf,
     presetOf,
