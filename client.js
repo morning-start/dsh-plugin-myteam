@@ -2849,6 +2849,18 @@ function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useState, u
           },
           '▾',
         ),
+        // 蓝图建队不再只藏在 ▾ 菜单里：菜单要两次点击，且之前复用实例会"点了没反应"。
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'mt-btn',
+            disabled: blueprints.length === 0,
+            title: blueprints.length === 0 ? '全局库还没有蓝图：先在「定义 → 蓝图」或全局库建一张' : '按蓝图队形预填成员与写集',
+            onClick: () => openWizard('blueprint'),
+          },
+          '从蓝图建队',
+        ),
         menuOpen
           ? h(
               'div',
@@ -2887,7 +2899,18 @@ function renderTeam({ h, snapshot, onOpen, dissolve, onLoadAgentLog, useState, u
       ),
       h('button', { type: 'button', className: 'mt-btn', onClick: () => setTree(!tree) }, tree ? '名册卡' : '名册树'),
     ),
-    wizard ? h(TeamWizard, { key: 'wizard', h, snapshot, initial: wizard, onClose: () => setWizard(null), useState }) : null,
+    wizard
+        ? h(TeamWizard, {
+            // key 带上 mode：先点「新建团队」（manual）再点「从蓝图构建…」时，旧实现复用同一个实例，
+            // useState 的初值不再生效，tab 停在 manual —— 看起来就是"点了没反应"。
+            key: `wizard-${wizard.mode ?? 'manual'}-${wizard.teamId ?? ''}`,
+            h,
+            snapshot,
+            initial: wizard,
+            onClose: () => setWizard(null),
+            useState,
+          })
+        : null,
     teams.length === 0
       ? h('div', { className: 'mt-empty', style: { marginTop: 10 } }, '还没有团队。点上面的「新建团队」，或从右侧 ▾ 选择「从蓝图构建」。')
       : null,

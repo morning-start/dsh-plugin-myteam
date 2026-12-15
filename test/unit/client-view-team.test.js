@@ -224,6 +224,27 @@ test('the manual wizard generates a create-team instruction', () => {
   assert.match(pre, /结算队/)
 })
 
+test('blueprint team creation is a direct button, not only a menu item', () => {
+  const withBlueprints = makeSnapshot({
+    global: {
+      root: 'C:/repo/myteam/global',
+      roles: [{ id: 'product', name: '需求负责人', writeZones: ['product'], allow: ['read'] }],
+      blueprints: [{ id: 'basic-squad', name: '最小可跑队', purpose: '跑闭环', roster: [{ roleId: 'product', count: 1 }] }],
+      workflows: [],
+    },
+  })
+  const page = renderTeam({ ...base, snapshot: withBlueprints })
+  const direct = byTag(page, 'button').find((button) => textOf(button).trim() === '从蓝图建队')
+  assert.ok(direct, 'a direct 从蓝图建队 button must exist next to 新建团队')
+  assert.equal(direct.props.disabled, false, 'enabled when the global library has a blueprint')
+
+  const empty = renderTeam({ ...base, snapshot: makeSnapshot({ global: { roles: [], blueprints: [], workflows: [] } }) })
+  const blocked = byTag(empty, 'button').find((button) => textOf(button).trim() === '从蓝图建队')
+  assert.ok(blocked)
+  assert.equal(blocked.props.disabled, true, 'disabled with an explanation when there is no blueprint')
+  assert.match(blocked.props.title, /全局库还没有蓝图/)
+})
+
 test('the blueprint wizard expands the roster into appoint instructions', () => {
   const hooks = makeHooks()
   const snapshot = makeSnapshot({
