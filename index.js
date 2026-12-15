@@ -25,6 +25,7 @@ import { createProjectBootstrap } from './src/app/project-bootstrap.js'
 import { createProjectInitCommand } from './src/app/project-init-command.js'
 import { createRepeatTracker, repeatNote } from './src/app/panel-repeat.js'
 import { createSessionLifecycle } from './src/app/session-lifecycle.js'
+import { createOnceInitializer } from './src/app/lifecycle-init.js'
 
 export const name = 'myteam'
 
@@ -369,6 +370,21 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   // presetOf 与 rootOf 只作为它的原料；别的地方不要再各自拼这套判据。
   const sessionLifecycle = createSessionLifecycle({ presetOf, rootOf })
 
+  // S1 兜底的初始化器（10-生命周期.md P2）：与自动初始化共用 bootstrap，
+  // 只是"放行条件"换成身份（预设 **或** 已挂载）——执行上下文本身就证明插件在这个会话里。
+  // 每个 (会话, 工作区) 只尝试一次，避免每次工具调用都读 project.json。
+  const ensureProjectInitializedMounted = createProjectBootstrap({
+    presetOf: async (sessionId) => {
+      const described = await sessionLifecycle(sessionId, { mounted: true })
+      return described.isMyTeam ? 'myteam' : null
+    },
+    rootOf,
+    definitionsFor: (root) => rt.definitionsFor(root),
+    openProject,
+    defaultZones: DEFAULT_ZONES,
+  })
+  const ensureProjectOnce = createOnceInitializer({ init: (sessionId) => ensureProjectInitializedMounted(sessionId) })
+
   // 一次工具 / 命令执行先绑到会话的工作区，之后的 `rt.projection` / `rt.store` / 守卫
   // 都落到 `<root>/.myteam` 那一份；没有工作区的会话保持原样（工具自己会报未初始化）。
   const withSessionProject = async (sessionId, fn, onOpenFailure) => {
@@ -384,6 +400,18 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     }
     // 打开项目时把记忆库与回执也准备好，工具里就不用再等异步打开
     await stores.prepare(root)
+    // S1 兜底（10-生命周期.md P2）：S0 的自动初始化可能被错过（真机：会话头 standard、插件却挂载）。
+    // 每个 (会话, 工作区) 只尝试一次；已有 project.json 时它只读不写。
+    const mounted = await sessionLifecycle(sessionId, { mounted: true })
+    if (mounted.isMyTeam) {
+      try {
+        await ensureProjectOnce(sessionId, root)
+      } catch (cause) {
+        ctx.logger?.('myteam')?.warn?.(
+          `project init fallback failed for ${root}: ${cause instanceof Error ? cause.message : String(cause)}`,
+        )
+      }
+    }
     return rt.withRoot(root, fn)
   }
   const wrapTool = (tool) => {
