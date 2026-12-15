@@ -394,7 +394,9 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   // 一次工具 / 命令执行先绑到会话的工作区，之后的 `rt.projection` / `rt.store` / 守卫
   // 都落到 `<root>/.myteam` 那一份；没有工作区的会话保持原样（工具自己会报未初始化）。
   const withSessionProject = async (sessionId, fn, onOpenFailure) => {
-    const root = await rootOf(sessionId)
+    // 一次执行只解析一次身份与根：两处各取一次会出现"两次看到不同结果"的可能（I1）。
+    const described = await sessionLifecycle(sessionId, { mounted: true })
+    const root = described.root
     if (!root) return fn()
     lifecycleCounts.hit('S1')
     const opened = await rt.ensure(root)
@@ -410,8 +412,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     lifecycleCounts.hit('L1')
     // S1 兜底（10-生命周期.md P2）：S0 的自动初始化可能被错过（真机：会话头 standard、插件却挂载）。
     // 每个 (会话, 工作区) 只尝试一次；已有 project.json 时它只读不写。
-    const mounted = await sessionLifecycle(sessionId, { mounted: true })
-    if (mounted.isMyTeam) {
+    if (described.isMyTeam) {
       try {
         const attempted = await ensureProjectOnce(sessionId, root)
         if (!attempted.skipped && attempted.result?.created === true) lifecycleCounts.hit('L2')
@@ -513,11 +514,11 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
         const depth = agent?.depth ?? agent?.delegationDepth ?? 0
         if (depth !== 0) return
         void (async () => {
-          const preset = await presetOf(id)
-          if (preset !== 'myteam') return
+          // S0 走唯一入口：只看预设（不带 mounted）——自动初始化不能靠"命令能执行"放行。
+          const described = await sessionLifecycle(id)
+          if (described.autoInit !== true || !described.root) return
           lifecycleCounts.hit('S0')
-          const root = await rootOf(id)
-          if (root) await rt.ensure(root)
+          await rt.ensure(described.root)
           await ensureProjectInitialized(id)
         })()
       }),
