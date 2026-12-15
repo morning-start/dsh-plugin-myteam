@@ -28,6 +28,7 @@ import { createSessionLifecycle } from './src/app/session-lifecycle.js'
 import { createOnceInitializer } from './src/app/lifecycle-init.js'
 import { createLifecycleCounters } from './src/app/lifecycle-counters.js'
 import { classifyOpenFailure } from './src/app/project-open-failure.js'
+import { createLifecycleLog } from './src/app/lifecycle-log.js'
 
 export const name = 'myteam'
 
@@ -376,6 +377,8 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   // 排查时第一眼看面板快照里的 lifecycle 就知道"是没进 S0，还是进了 L2 失败"。
   const lifecycleCounts = createLifecycleCounters()
   lifecycleCounts.hit('L0')
+  // 初始化时间线（S0 + S1 合成一条）：只记尝试与结果，不写事件
+  const initLog = createLifecycleLog({ limit: 20 })
 
   // S1 兜底的初始化器（10-生命周期.md P2）：与自动初始化共用 bootstrap，
   // 只是"放行条件"换成身份（预设 **或** 已挂载）——执行上下文本身就证明插件在这个会话里。
@@ -417,6 +420,13 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
       try {
         const attempted = await ensureProjectOnce(sessionId, root)
         if (!attempted.skipped && attempted.result?.created === true) lifecycleCounts.hit('L2')
+        initLog.record({
+          stage: 'S1',
+          sessionId,
+          root,
+          outcome: attempted.skipped ? 'skipped' : attempted.result?.created === true ? 'created' : 'skipped',
+          reason: attempted.skipped ? 'ALREADY_TRIED' : (attempted.result?.reason ?? null),
+        })
       } catch (cause) {
         ctx.logger?.('myteam')?.warn?.(
           `project init fallback failed for ${root}: ${cause instanceof Error ? cause.message : String(cause)}`,
@@ -531,7 +541,14 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
           if (described.autoInit !== true || !described.root) return
           lifecycleCounts.hit('S0')
           await rt.ensure(described.root)
-          await ensureProjectInitialized(id)
+          const initialized = await ensureProjectInitialized(id)
+          initLog.record({
+            stage: 'S0',
+            sessionId: id,
+            root: described.root,
+            outcome: initialized?.created === true ? 'created' : 'skipped',
+            reason: initialized?.reason ?? null,
+          })
         })()
       }),
     'myteam/project-bootstrap',
@@ -586,6 +603,8 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
               const snapshot = JSON.parse(answered.text)
               // 生命周期计数随每次读一起回（很小，但排查时第一眼就要看到）
               snapshot.lifecycle = lifecycleCounts.snapshot()
+              // S0/S1 的初始化尝试合成一条时间线（进程内、有上限）
+              snapshot.initLog = initLog.list()
               // quiet = 界面轮询自己的读：不计重复、不附提示（它每 30 秒一条，不是"有人在读"）
               if (snapshot?.quiet === true) return { ...answered, text: JSON.stringify(snapshot) }
               const count = trackPanelRead(collected.sessionId ?? null, snapshot?.stamp ?? null)
