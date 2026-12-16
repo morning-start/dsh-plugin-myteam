@@ -6,7 +6,8 @@
                       "id":  "docs:links",
                       "type":  "doc-links",
                       "exclude":  [
-                                      "\\.dsh-memory/"
+                                      ".dsh-memory/",
+                                      ".dsh-chat/"
                                   ]
                   },
                   {
@@ -43,6 +44,8 @@
                                       "tmp/",
                                       ".dsh-plugin/",
                                       ".dsh-sandbox.json",
+                                      ".dsh-memory/",
+                                      ".dsh-chat/",
                                       "test/"
                                   ]
                   },
