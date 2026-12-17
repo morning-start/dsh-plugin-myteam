@@ -63,6 +63,8 @@ export const EVENT_TYPES = Object.freeze([
   'knowledge.rejected',
   'knowledge.revised',
   'knowledge.superseded',
+  // 成员↔成员 / 成员↔队长的定向消息（契约 01 #36；11 §2 A）——投递不是事件
+  'message.sent',
 ])
 
 const EVENT_TYPE_PATTERN = /^[a-z][a-zA-Z0-9]*(\.[a-z][a-zA-Z0-9]*)+$/

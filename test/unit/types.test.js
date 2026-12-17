@@ -4,8 +4,11 @@ import assert from 'node:assert/strict'
 import { ENTITY_KINDS, ID_PATTERN, eventKey, isValidId } from '../../src/kernel/types.js'
 import { MAX_PORT_METHODS, PORT_NAMES } from '../../src/ports/ports.js'
 
-test('entity kinds are the eight the catalog declares', () => {
-  assert.deepEqual([...ENTITY_KINDS], ['team', 'captain', 'member', 'task', 'command', 'evidence', 'run', 'knowledge'])
+test('entity kinds are the nine the catalog declares', () => {
+  assert.deepEqual(
+    [...ENTITY_KINDS],
+    ['team', 'captain', 'member', 'task', 'command', 'evidence', 'run', 'knowledge', 'message'],
+  )
 })
 
 test('port names are the eleven from 06, no duplicates', () => {
