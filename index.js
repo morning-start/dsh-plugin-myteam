@@ -32,9 +32,10 @@ import { createLifecycleLog } from './src/app/lifecycle-log.js'
 
 export const name = 'myteam'
 
-// 这五个服务在批 7 的探针里都实测存在（`hasTools/hasSessions/hasAgents/hasWorkspaceChanges/hasWorkingDirectory`）。
+// 批 7 的探针里都实测存在（`hasTools/hasSessions/hasAgents/hasWorkspaceChanges/hasWorkingDirectory`）。
 // 声明了它们，插件就会等它们全部就绪——**这是刻意的**：少一个，工具就会静默地少一半能力。
-export const inject = ['storageDomain', 'tools', 'commands', 'workingDirectory', 'sessions', 'agents', 'subagents', 'workspaceChanges']
+// `storageDomain` 已不再使用（记忆 / 回执 / 事件域都搬到项目工作区，见 src/adapters/project-stores.js 与 project-runtimes.js）。
+export const inject = ['tools', 'commands', 'workingDirectory', 'sessions', 'agents', 'subagents', 'workspaceChanges']
 
 /**
  * `ctx` 用 `any` 而不是宿主自己的 Context 类型：本包不依赖类型包，

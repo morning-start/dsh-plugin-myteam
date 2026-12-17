@@ -46,6 +46,6 @@
     "check:human": "node scripts/human-surface.mjs"
   },
   "engines": {
-    "dsh": ">=0.2.2-rc.5"
+    "dsh": "^0.3.0-rc.3"
   }
 }
