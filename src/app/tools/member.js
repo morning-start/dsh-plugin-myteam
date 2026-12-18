@@ -8,7 +8,8 @@ import { resolvePrincipal } from '../../domain/identity.js'
 import { directChildReports } from '../../domain/drain.js'
 import { COMMAND_KINDS } from '../../domain/projection/command.js'
 import { EVIDENCE_KINDS } from '../../domain/projection/evidence.js'
-import { failure, loadRole, roleForSpawn, text } from './shared.js'
+import { MESSAGE_KINDS } from '../../domain/projection/message.js'
+import { failure, loadRole, messageLine, recipientSessionOf, roleForSpawn, text, tryDeliverMessage } from './shared.js'
 
 export function createMemberTools(deps) {
   /**
@@ -358,7 +359,84 @@ export function createMemberTools(deps) {
     },
   }
 
-  return [reportTool, evidenceTool, knowledgeTool, memoryWriteTool, cloneSelfTool, collectReportsTool]
+  // 消息（契约 01 #36）：成员与成员之间、成员与队长之间的一句话。
+  // 收件箱叫 `myteam_inbox` 而不是与队长同名——成员 setup 会 deny 掉队长工具名。
+  const tellTool = {
+    name: 'myteam_tell',
+    description:
+      'Send one directed message to a teammate (a member id) or to the captain ("captain"). ' +
+      'Use it to ask a question, hand over an interface, or raise a blocker with the person who needs it — ' +
+      'without waiting for the captain to relay it. The message is stored first; if the recipient session is ' +
+      'not loaded right now it waits in their inbox.',
+    parameters: {
+      type: 'object',
+      properties: {
+        to: { type: 'string', description: 'a member id in your team, or "captain"' },
+        kind: { type: 'string', enum: [...MESSAGE_KINDS], description: 'what this message is for' },
+        body: { type: 'string', description: 'one or two sentences; this is a message, not a delivery' },
+        taskId: { type: 'string', description: 'optional: the task this message is about' },
+      },
+      required: ['to', 'kind', 'body'],
+    },
+    output: {
+      schema: { type: 'object', properties: { ok: { type: 'boolean' } } },
+      render: (_args, value) => {
+        const v = /** @type {any} */ (value)
+        if (!v?.ok) return text(`没发出去：${v?.code ?? 'UNKNOWN'} — ${v?.message ?? ''}`)
+        return text(v.delivered ? `已送达 ${v.to}（消息 ${v.messageId}）。` : `已记入 ${v.to} 的收件箱（${v.messageId}）；${v.note}`)
+      },
+    },
+    async execute(args, exec) {
+      const ready = await prepare(/** @type {any} */ (exec)?.agent?.id)
+      if (ready.error) return ready.error
+      const input = /** @type {any} */ (args) ?? {}
+      const result = await deps.messages.sendMessage(deps.runtime.projection, ready.actor, {
+        to: input.to,
+        kind: input.kind,
+        body: input.body,
+        ...(typeof input.taskId === 'string' ? { taskId: input.taskId } : {}),
+      })
+      if (!result.ok) return failure(result.error.code, result.error.message)
+
+      const value = /** @type {any} */ (result).value
+      const delivered = await tryDeliverMessage(deps, {
+        from: /** @type {any} */ (ready.actor).session?.id ?? null,
+        toSession: recipientSessionOf(value.projection, /** @type {any} */ (ready.actor).teamId, value.message.to),
+        message: value.message,
+      })
+      return { ok: true, messageId: value.messageId, to: value.message.to, delivered: delivered.delivered, note: delivered.reason }
+    },
+  }
+
+  const inboxTool = {
+    name: 'myteam_inbox',
+    description:
+      'Read the messages addressed to you, newest first. Read-only: reading writes no event and marks nothing as read.',
+    parameters: {
+      type: 'object',
+      properties: { limit: { type: 'number', description: 'how many to return, newest first (default 20)' } },
+    },
+    output: {
+      schema: { type: 'object', properties: { ok: { type: 'boolean' } } },
+      render: (_args, value) => {
+        const v = /** @type {any} */ (value)
+        if (!v?.ok) return text(`读收件箱失败：${v?.code ?? 'UNKNOWN'} — ${v?.message ?? ''}`)
+        if (!v.messages.length) return text('收件箱是空的。')
+        return text([`${v.address} 的收件箱（${v.messages.length} 条，新→旧）：`, ...v.messages.map(messageLine)].join('\n'))
+      },
+    },
+    async execute(args, exec) {
+      const ready = await prepare(/** @type {any} */ (exec)?.agent?.id)
+      if (ready.error) return ready.error
+      const input = /** @type {any} */ (args) ?? {}
+      const result = deps.messages.inbox(deps.runtime.projection, ready.actor, { limit: input.limit })
+      if (!result.ok) return failure(result.error.code, result.error.message)
+      const value = /** @type {any} */ (result).value
+      return { ok: true, address: value.address, messages: value.messages }
+    },
+  }
+
+  return [reportTool, evidenceTool, knowledgeTool, memoryWriteTool, cloneSelfTool, collectReportsTool, tellTool, inboxTool]
 }
 
 /**

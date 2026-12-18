@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { TOOL_CATALOG } from '../../src/app/tools/catalog.js'
 import { createEffectTools } from '../../src/app/tools/effect.js'
 import { createKnowledgeTools } from '../../src/app/tools/knowledge.js'
+import { createCaptainMessageTools } from '../../src/app/tools/message.js'
 import { createMemoryTools } from '../../src/app/tools/memory.js'
 import { createRunTools } from '../../src/app/tools/run.js'
 import { createTaskTools } from '../../src/app/tools/task.js'
@@ -17,6 +18,7 @@ const DOMAINS = {
   memory: createMemoryTools,
   run: createRunTools,
   knowledge: createKnowledgeTools,
+  message: createCaptainMessageTools,
 }
 
 const build = (spec) => ({ name: spec.name, description: spec.description })

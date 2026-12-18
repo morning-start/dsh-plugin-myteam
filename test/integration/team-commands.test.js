@@ -584,3 +584,88 @@ test('a member with a live attempt cannot be rebound: the attempt remembers the 
   assert.equal(rebound.error.code, 'MEMBER_BUSY')
   assert.equal(env.store.size, before, 'a refused rebind writes nothing')
 })
+
+test('draining: an active member makes a plain dissolve TEAM_BUSY, and force records who was stopped', async () => {
+  const { store, roles, commands } = setup()
+  await seedRole(roles)
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core', name: '核心队', goal: 'x', captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  const appointed = await commands.appointMember(await projectionOf(store), captain, { teamId: 'core', roleId: 'code-front', zoneMap })
+  assert.equal(appointed.ok, true, JSON.stringify(appointed))
+
+  const projection = await projectionOf(store)
+  const busy = await commands.dissolveTeam(projection, { kind: 'human' }, { teamId: 'core' })
+  assert.equal(busy.ok, false)
+  assert.equal(busy.error.code, 'TEAM_BUSY')
+  assert.match(busy.error.message, /active member/)
+  assert.match(busy.error.message, /force:true/, 'the refusal names the escape hatch')
+
+  const forced = await commands.dissolveTeam(projection, { kind: 'human' }, { teamId: 'core', force: true })
+  assert.equal(forced.ok, true, JSON.stringify(forced))
+  assert.deepEqual(/** @type {any} */ (forced).value.stoppedMembers, ['member-1'])
+
+  const after = await projectionOf(store)
+  assert.equal(after.entities.get('team__core').data.status, 'dissolved')
+
+  // 事件里留了"强制"与"停了谁"：这是审计要看的，投影只保留状态
+  const scanned = await store.scanAll()
+  const events = /** @type {any[]} */ (/** @type {any} */ (scanned).value)
+  const last = events[events.length - 1]
+  assert.equal(last.type, 'team.dissolved')
+  assert.equal(last.payload.forced, true)
+  assert.deepEqual(last.payload.stoppedMembers, ['member-1'])
+})
+
+test('draining: an open attempt is TEAM_BUSY even with force, because nothing could ever close it', async () => {
+  const { store, roles, commands } = setup()
+  await seedRole(roles)
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core', name: '核心队', goal: 'x', captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  await commands.appointMember(await projectionOf(store), captain, { teamId: 'core', roleId: 'code-front', zoneMap })
+
+  // 造一个"正在跑"的任务：task.created + task.assigned（attempt 没有 outcome 就是活的）
+  await store.append(makeEvent({
+    type: 'task.created', kind: 'task', id: 't1', revision: 1, at: 500,
+    payload: { title: '改首页', acceptance: ['能跑'], priority: 1, zone: 'frontend' },
+  }))
+  await store.append(makeEvent({
+    type: 'task.assigned', kind: 'task', id: 't1', revision: 2, at: 501,
+    payload: { memberId: 'member-1', attemptId: 't1#1', fromSeq: 0 },
+  }))
+
+  const projection = await projectionOf(store)
+  const busy = await commands.dissolveTeam(projection, { kind: 'human' }, { teamId: 'core', force: true })
+  assert.equal(busy.ok, false)
+  assert.equal(busy.error.code, 'TEAM_BUSY')
+  assert.match(busy.error.message, /open attempt/)
+  assert.match(busy.error.message, /force does not override this/)
+
+  const after = await projectionOf(store)
+  assert.equal(after.entities.get('team__core').data.status, 'active', 'nothing was written')
+})
+
+test('draining: once the attempt is revoked, the dissolve goes through', async () => {
+  const { store, roles, commands } = setup()
+  await seedRole(roles)
+  await commands.createTeam(await projectionOf(store), captain, {
+    teamId: 'core', name: '核心队', goal: 'x', captainSession: { host: 'dsh', id: 's-cap' },
+  })
+  await commands.appointMember(await projectionOf(store), captain, { teamId: 'core', roleId: 'code-front', zoneMap })
+  await store.append(makeEvent({
+    type: 'task.created', kind: 'task', id: 't1', revision: 1, at: 500,
+    payload: { title: '改首页', acceptance: ['能跑'], priority: 1, zone: 'frontend' },
+  }))
+  await store.append(makeEvent({
+    type: 'task.assigned', kind: 'task', id: 't1', revision: 2, at: 501,
+    payload: { memberId: 'member-1', attemptId: 't1#1', fromSeq: 0 },
+  }))
+  await store.append(makeEvent({
+    type: 'task.revoked', kind: 'task', id: 't1', revision: 3, at: 502,
+    payload: { attemptId: 't1#1', toSeq: 0, reason: '解散前收口' },
+  }))
+
+  const forced = await commands.dissolveTeam(await projectionOf(store), { kind: 'human' }, { teamId: 'core', force: true })
+  assert.equal(forced.ok, true, JSON.stringify(forced))
+})

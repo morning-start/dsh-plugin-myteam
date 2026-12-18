@@ -57,6 +57,7 @@ export async function apply(ctx, config) {
     { createTeamCommands },
     { createRunCommands },
     { createKnowledgeCommands },
+    { createMessageCommands },
     { createAgents },
     { createChangeLog },
     { createSessions },
@@ -90,6 +91,7 @@ export async function apply(ctx, config) {
     import('./src/app/team-commands.js'),
     import('./src/app/run-commands.js'),
     import('./src/app/knowledge-commands.js'),
+    import('./src/app/message-commands.js'),
     import('./src/adapters/agents.js'),
     import('./src/adapters/change-log.js'),
     import('./src/adapters/sessions.js'),
@@ -309,6 +311,8 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   const member = createMemberCommands({ store: rt.store, ids, clock })
   const runs = createRunCommands({ store: rt.store, ids, clock })
   const knowledge = createKnowledgeCommands({ store: rt.store, ids, clock })
+  // 消息（契约 01 #36）：成员↔成员 / 成员↔队长的点对点一句话，不进命令队列。
+  const messages = createMessageCommands({ store: rt.store, ids, clock })
   // 契约 07：把可复用定义变成"这一次具体的队与任务"。定义读的是**当前工作区**的那一份
   // （`runtime.definitionsFor` 按根懒加载），所以这里只传解析入口，不传某个固定的仓库。
   const orchestration = createOrchestrationCommands({
@@ -559,6 +563,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     runtime: rt,
     member,
     knowledge,
+    messages,
     memory: stores.memory,
     ids,
     teams,
@@ -568,7 +573,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   })) {
     ctx.effect(() => ctx.tools.register(wrapTool(tool)), `myteam/${tool.name}`)
   }
-  for (const tool of createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf, agents, ids, globalRoles: () => rt.rolesFor(globalRoot), memory: stores.memory, effects: stores.effects, orchestration, globalBlueprints, globalWorkflows })) {
+  for (const tool of createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, messages, seqOf, rootOf, agents, ids, globalRoles: () => rt.rolesFor(globalRoot), memory: stores.memory, effects: stores.effects, orchestration, globalBlueprints, globalWorkflows })) {
     ctx.effect(() => ctx.tools.register(wrapTool(tool)), `myteam/${tool.name}`)
   }
 
@@ -635,7 +640,7 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
   // 所以"人敲的"是结构保证；**不要**把它改成工具，否则模型能批准自己的计划。
   // 解散团队：`team.dissolved` 的**人类**入口（契约 01 #2，C29）。
   // 和批准计划一样是命令不是工具——队长不能解散自己的队。
-  const dissolve = createDissolveCommand({ runtime: rt, teams })
+  const dissolve = createDissolveCommand({ runtime: rt, teams, agents })
   // 迁移检查（提案 M1 的只读一半，docs/contracts/04）：只做 dry-run；改写历史要同时满足
   // 「有注册过的升级步骤」和「先备份」，两件都没有就不动手。
   const migrate = createMigrateCommand({ runtime: rt })
@@ -795,8 +800,8 @@ const warn = (warning) => ctx.logger?.('myteam')?.warn?.(warning.message ?? Stri
     () =>
       ctx.commands.register(wrapCommand({
         name: 'myteam_dissolve',
-        description: '人类解散团队：把 active 的 Team 置为 dissolved（终态）',
-        input: { hint: '{"teamId":"team-1-xxxx","reason":"交付完成"}' },
+        description: '人类解散团队：把 active 的 Team 置为 dissolved（终态）。有未结束 attempt 会拒，有在册成员要 force:true',
+        input: { hint: '{"teamId":"team-1-xxxx","reason":"交付完成","force":false}' },
         handler: async (invocation) => dissolve(invocation?.rawInput),
       })),
     'myteam/dissolve-command',

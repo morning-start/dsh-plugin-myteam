@@ -8,6 +8,7 @@ import { resolvePrincipal } from '../../domain/identity.js'
 import { failure, text } from './shared.js'
 import { createEffectTools } from './effect.js'
 import { createKnowledgeTools } from './knowledge.js'
+import { createCaptainMessageTools } from './message.js'
 import { createMemoryTools } from './memory.js'
 import { createOrchestrationTools } from './orchestration.js'
 import { createRunTools } from './run.js'
@@ -93,5 +94,6 @@ export function createCaptainTools(deps) {
     ...createRunTools(ctx),
     ...createKnowledgeTools(ctx),
     ...createOrchestrationTools(ctx),
+    ...createCaptainMessageTools(ctx),
   ]
 }

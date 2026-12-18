@@ -17,10 +17,10 @@
 
 ## Plan
 
-- [ ] 1. 契约先改：`01` 加 `message.sent`（#36）与实体 `message`，`02` 加 `TEAM_BUSY`；`EVENT_TYPES` + reducer + 单测（check: 负例红过）→ entry 1
-- [ ] 2. 用例层 `message-commands.js`：谁能发给谁、目标必须存在、正文非空；收件箱只读（check: 单测含"人类不能发"）→ entry 2
-- [ ] 3. 工具面 4 个（成员 tell / inbox，队长 message / messages）+ catalog（check: 目录漂移测试绿）→ entry 3
-- [ ] 4. 解散收尾：`dissolveTeam` 加 precheck + `force`，命令收 `force` 参数（check: 三条负例）→ entry 4
+- [x] 1. 契约先改：`01` 加 `message.sent`（#36）与实体 `message`，`02` 加 `TEAM_BUSY`；`EVENT_TYPES` + reducer + 单测（check: 负例红过）→ entry 1
+- [x] 2. 用例层 `message-commands.js`：谁能发给谁、目标必须存在、正文非空；收件箱只读（check: 单测含"人类不能发"）→ entry 2
+- [x] 3. 工具面 4 个（成员 tell / inbox，队长 message / messages）+ catalog（check: 目录漂移测试绿）→ entry 3
+- [x] 4. 解散收尾：`dissolveTeam` 加 precheck + `force`，命令收 `force` 参数（check: 三条负例）→ entry 4
 - [ ] 5. 真机：沙盒里两成员互发 + 解散被拒（check: 事件落盘 + 命令回话）→ entry 5
 - [ ] 6. 文档与门禁：契约 01/02、10-生命周期 M 链补一行、AGENTS §8（check: 三条门禁 exit 0）→ entry 6
 
@@ -54,32 +54,59 @@
 
 ## 2. 用例层：谁能发给谁
 
-- **Did**：
-  - `src/app/message-commands.js`：`sendMessage` / `inbox` / `sentBy`；
-    - 成员只能发给**同团队**的成员，或 `'captain'`；队长只能发给**本团队**的成员；
-    - 目标成员必须存在且可读（`NOT_FOUND`），正文 1–4000 字，`kind` 取自 `MESSAGE_KINDS`；
-    - `taskId` 可选，但**给了就必须存在**（`NOT_FOUND`）——不做"存一个指不到的引用"。
-  - `inbox` 只读：从投影里筛 `to === 我`（成员 = 自己的 memberId，队长 = `'captain'`），按 `at` 倒序，`limit` 默认 20。
+- **Did**：`src/app/message-commands.js`（`sendMessage` / `inbox` / `sentBy`）：
+  - 只有**成员或队长**能发（人类发 → `FORBIDDEN`：人对会话说话，不对花名册说话）；
+  - 收件人必须是**同团队**的 active 成员，或 `'captain'`；跨队 `FORBIDDEN`、不存在 `NOT_FOUND`、
+    已释放 `MEMBER_NOT_ACTIVE`——不做"先存下、以后也许有人收"；
+  - `kind` 不在 `MESSAGE_KINDS` / 正文空或超 4000 字 → `INVALID_PAYLOAD`，**一个字节都不写**；
+  - `taskId` 可选，给了就必须存在（`NOT_FOUND`）：不存指不到的引用；
+  - `inbox` / `sentBy` **只读投影**，按 `at` 倒序（同毫秒按 id 倒序保证两次读顺序一致），`limit` 默认 20、上限 100。
+- **Evidence**（`test/integration/message-commands.test.js`，8 条）：
+  - 成员→成员（双方都看得到，发件人收件箱里没有它、发件箱里有）；
+  - 成员→队长 `'captain'`、队长→成员；不存在 / 跨队 / 已释放三种收件人各一条负例；
+  - 人类不能发；`taskId` 指不到任务被拒；三种形状错误被拒**且存储条数不变**；读收件箱不写事件（I3）；新→旧与 limit。
+  - **验红**：把跨队判据改成 `if (false && …)` → `the recipient must exist...` 立刻红；改回即绿。
+- **Outcome: done**
 
 ## 3. 工具面
 
+- **Decided**：成员那一对叫 `myteam_tell` / `myteam_inbox`，队长那一对叫 `myteam_message` / `myteam_messages`。
+  **故意不同名**：成员作用域会 `deny` 掉队长工具名，同名会把成员自己的收件箱摘掉（`member-setup.test.js` 钉过同类坑）。
 - **Did**：
-  - `src/app/tools/message.js`：成员 `myteam_tell`（发给成员或队长）/ `myteam_inbox`（只读收件箱）；
-    队长 `myteam_message`（发给成员）/ `myteam_messages`（收件箱）；
-  - `src/app/tools/catalog.js`：38 → 42 条（两个名字分开是**故意的**：成员作用域会 `deny` 掉队长工具名，
-    同名会让成员的收件箱被自己的 `deny` 摘掉——`test/member-setup.test.js` 钉过同一类坑）；
-  - `src/app/tools/member.js` / `captain.js`：接上两个工厂。
+  - 成员两个工具住在 `member.js`（成员工具都在那儿）；队长两个住在 `src/app/tools/message.js`；
+  - 三个共用件进 `shared.js`：`messageLine` / `recipientSessionOf` / `tryDeliverMessage`——
+    两份实现里总有一份会忘记"送不到只降级、不改写事实"；
+  - `catalog.js` 38 → **42**（34 队长 + 8 成员）；`captain.js` 装配末尾接上队长消息工具。
+- **口径**：先写 `message.sent`，再**尽力**投递（`agents.deliver`）。送不到只回一句
+  "已记入收件箱、没唤醒对方"——消息已经在收件箱里，退回去等于假装没发过。
+- **Evidence**：
+  - `captain-tools.test.js` 新增 `ACCEPTANCE: two members talk to each other directly`：
+    m1 经 `myteam_tell` 发给 m2 → `delivered: true` 且投递目标是 m2 的会话（不是队长）；
+    m2 的 `myteam_inbox` 读得到；**队长收件箱仍是空的**（这条消息根本没经过队长）；队长再 `myteam_message` 给 m1 也通。
+  - 目录/隔离/注册三条结构测试全绿（`tool-catalog`、`tool-modules`、`member-setup` 的名单与 34/8 计数同步更新）。
+- **Outcome: done**
 
 ## 4. 解散收尾
 
 - **Saw**：`dissolveTeam` 只校验"是人类 / 团队存在 / 非 dissolved"就写 `team.dissolved`；
   reducer 不级联，成员还是 `active`、attempt 还在跑。
 - **Decided**：
-  - **有未结束 attempt → 永远拒**（哪怕 `force`）：解散后没有人会再推进它，投影里会留一条永远 `running` 的任务，
-    而"不猜"要求投影说真话；
-  - **有活跃成员 → 默认拒**，`force: true` 才过；`force` 时把事件里记下 `{forced, activeMembers, openAttempts}`，
-    并由命令层对活跃成员逐个"叫停回合"（与 `/myteam_member_stop` 同一落点，不写业务事件）。
-- **Did**：`team-commands.dissolveTeam` 加 precheck；`dissolve-command.js` 解析 `force`。
+  - **有未结束 attempt → 永远拒**（哪怕 `force`）：解散后没人会再推进它，投影里会留一条永远 `running` 的任务，
+    "不猜"要求投影说真话；
+  - **有活跃成员 → 默认拒**，`force: true` 才过；强制时事件里记 `{forced, stoppedMembers}`，
+    命令层逐个**请求叫停**成员会话（`agents.interrupt`，与 `/myteam_member_stop` 同一口径，不写业务事件）。
+- **Did**：`team-commands.dissolveTeam` 加 draining 检查；`dissolve-command.js` 解析 `force` + 强制时叫停并如实回报；
+  `02-错误码.md` 的 `TEAM_BUSY` 从「预留」改为已落地（对账测试要求：标了预留但真在返回 → 红）。
+- **Evidence**：
+  - `team-commands.test.js` 新增 3 条：有 active 成员 → `TEAM_BUSY`（且文案给出 `force:true` 这条出路）；
+    `force` → 成功且事件 payload 带 `forced: true` / `stoppedMembers: ['member-1']`；
+    **有未结束 attempt 时 `force` 也拒**（`force does not override this`），团队仍是 active、什么都没写；
+    revoke 之后同一个 `force` 解散通过。
+  - `dissolve-command.test.js` 从 3 条扩到 **9 条**：`force` 透传、逐个 `interrupt` 到成员会话、
+    没有会话 / 打断失败 / 没有 `agents` 三种降级都**如实说出来但解散仍成功**、普通解散不叫停任何人。
+  - **验红**：把"未结束 attempt"判据改成 `if (false && …)` → `an open attempt is TEAM_BUSY...` 立刻红；改回即绿。
+  - `npm test` **867 pass / 0 fail**（含 `error-code-contract` 双向对账）。
+- **Outcome: done**
 
 ## 5. 真机
 

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 
 import { createKnowledgeCommands } from '../../src/app/knowledge-commands.js'
 import { createMemberCommands } from '../../src/app/member-commands.js'
+import { createMessageCommands } from '../../src/app/message-commands.js'
 import { createRunCommands } from '../../src/app/run-commands.js'
 import { createCaptainTools, createMemberTools } from '../../src/app/tools.js'
 import { createTaskCommands } from '../../src/app/task-commands.js'
@@ -59,6 +60,7 @@ async function setup() {
   const member = createMemberCommands({ store: rt.store, ids, clock })
   const runs = createRunCommands({ store: rt.store, ids, clock })
   const knowledge = createKnowledgeCommands({ store: rt.store, ids, clock })
+  const messages = createMessageCommands({ store: rt.store, ids, clock })
 
   const idleMode = { value: false }
   // 会话被卸载时读 seq 会抛错；空闲成员就是这种状态（回归：派活前要先把会话叫醒）
@@ -140,12 +142,12 @@ async function setup() {
     },
   }
   const captainTools = Object.fromEntries(
-    createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, seqOf, rootOf: async () => root, agents, ids, memory, effects }).map((tool) => [tool.name, tool]),
+    createCaptainTools({ runtime: rt, teams, tasks, runs, knowledge, messages, seqOf, rootOf: async () => root, agents, ids, memory, effects }).map((tool) => [tool.name, tool]),
   )
-  const memberTools = Object.fromEntries(createMemberTools({ runtime: rt, member, knowledge, memory, ids }).map((tool) => [tool.name, tool]))
+  const memberTools = Object.fromEntries(createMemberTools({ runtime: rt, member, knowledge, messages, memory, ids, agents }).map((tool) => [tool.name, tool]))
 
   const cleanup = () => rmSync(root, { recursive: true, force: true })
-  return { rt, root, teams, tasks, runs, knowledge, member, captainTools, memberTools, changeLog, delivered, agents, cleanup, idleMode, memory, memoryCalls }
+  return { rt, root, teams, tasks, runs, knowledge, messages, member, captainTools, memberTools, changeLog, delivered, agents, cleanup, idleMode, memory, memoryCalls }
 }
 
 const captainExec = { callId: 'c1', name: 'x', agent: { id: CAPTAIN_SESSION } }
@@ -220,8 +222,7 @@ test('ACCEPTANCE: the captain drives a task from creation to done through the to
   }
 })
 
-test('a member cannot use captain tools, and the refusal says which tool to use instead', async () => {
-  const s = await setup()
+test('a member cannot use captain tools, and the refusal says which tool to use instead', async () => {  const s = await setup()
   try {
     // create_team 是自举动作，谁都能建自己的队；用 task_create 验权限
     const team = await s.captainTools.myteam_create_team.execute({ name: '核心队', goal: 'x' }, captainExec)
@@ -438,7 +439,7 @@ test('every captain tool states its required parameters, so the model cannot cal
     const tools = createCaptainTools({ runtime: s.rt, teams: s.teams, tasks: s.tasks, seqOf: async () => 0, rootOf: async () => s.root })
     assert.deepEqual(
       tools.map((tool) => tool.name),
-      ['myteam_init', 'myteam_create_team', 'myteam_appoint', 'myteam_pause', 'myteam_resume', 'myteam_release', 'myteam_archive', 'myteam_task_create', 'myteam_task_revoke', 'myteam_task_cancel', 'myteam_task_archive', 'myteam_task_dep', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_effect_request', 'myteam_effect_settle', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede', 'myteam_workflow_apply', 'myteam_plan'],
+      ['myteam_init', 'myteam_create_team', 'myteam_appoint', 'myteam_pause', 'myteam_resume', 'myteam_release', 'myteam_archive', 'myteam_task_create', 'myteam_task_revoke', 'myteam_task_cancel', 'myteam_task_archive', 'myteam_task_dep', 'myteam_task_assign', 'myteam_drain', 'myteam_review', 'myteam_complete', 'myteam_interrupt', 'myteam_effect_request', 'myteam_effect_settle', 'myteam_memory_open', 'myteam_memory_write', 'myteam_memory_archive', 'myteam_run_create', 'myteam_run_update', 'myteam_run_cancel', 'myteam_run_complete', 'myteam_knowledge_adopt', 'myteam_knowledge_reject', 'myteam_knowledge_revise', 'myteam_knowledge_supersede', 'myteam_workflow_apply', 'myteam_plan', 'myteam_message', 'myteam_messages'],
     )
     for (const tool of tools) {
       assert.equal(tool.parameters.type, 'object')
@@ -926,6 +927,47 @@ test('ACCEPTANCE: a cold member is rebound to a fresh session before the task is
     const attemptSession =
       attempt?.sessionId ?? s.rt.projection.entities.get('attempt__' + assign.attemptId)?.data?.sessionId ?? null
     if (attemptSession !== null) assert.equal(attemptSession, told)
+  } finally {
+    s.cleanup()
+  }
+})
+
+test('ACCEPTANCE: two members talk to each other directly, and the inbox is the durable record', async () => {
+  // 批 1：成员不再只能"报给队长再等转述"。m1 给 m2 发一条 question，m2 的收件箱读得到，
+  // 队长的收件箱读不到——这条消息根本没有经过队长。
+  const s = await setup()
+  try {
+    const team = await s.captainTools.myteam_create_team.execute({ name: '协作队', goal: '把接口对上' }, captainExec)
+    const m1 = await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm1' }, captainExec)
+    const m2 = await s.captainTools.myteam_appoint.execute({ teamId: team.teamId, roleId: 'code-front', memberId: 'm2', zoneSubset: [] }, captainExec)
+    assert.equal(m1.ok, true, JSON.stringify(m1))
+    assert.equal(m2.ok, true, JSON.stringify(m2))
+
+    const told = await s.memberTools.myteam_tell.execute(
+      { to: 'm2', kind: 'question', body: '接口按 v2 还是 v1？' },
+      memberExecFor(m1.sessionId),
+    )
+    assert.equal(told.ok, true, JSON.stringify(told))
+    assert.equal(told.delivered, true, 'the teammate session is live, so it should be delivered')
+    assert.equal(s.delivered.at(-1).to, m2.sessionId, 'delivered to m2, not to the captain')
+
+    await s.rt.refresh()
+    const inbox = await s.memberTools.myteam_inbox.execute({}, memberExecFor(m2.sessionId))
+    assert.equal(inbox.ok, true, JSON.stringify(inbox))
+    assert.equal(inbox.messages.length, 1)
+    assert.equal(inbox.messages[0].from, 'm1')
+    assert.match(inbox.messages[0].body, /v2 还是 v1/)
+
+    const captainInbox = await s.captainTools.myteam_messages.execute({}, captainExec)
+    assert.equal(captainInbox.ok, true, JSON.stringify(captainInbox))
+    assert.match(captainInbox.message, /空的/, 'the captain is not in this loop')
+
+    // 队长也可以主动发给成员
+    const down = await s.captainTools.myteam_message.execute({ to: 'm1', kind: 'note', body: '先按 v2 做' }, captainExec)
+    assert.equal(down.ok, true, JSON.stringify(down))
+    await s.rt.refresh()
+    const m1Inbox = await s.memberTools.myteam_inbox.execute({}, memberExecFor(m1.sessionId))
+    assert.equal(m1Inbox.messages.at(-1).from, 'captain')
   } finally {
     s.cleanup()
   }

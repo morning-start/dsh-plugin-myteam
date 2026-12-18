@@ -20,6 +20,14 @@ export const TOOL_CATALOG = Object.freeze([
   { name: 'myteam_clone_self', domain: 'member', role: 'member' },
   { name: 'myteam_collect_reports', domain: 'member', role: 'member' },
 
+  // 消息（契约 01 #36）：成员↔成员 / 成员↔队长的定向消息。
+  // 成员两个住在 `member.js`（成员工具都在那儿），队长两个住在 `message.js`。
+  // 名字分开不是风格问题：成员作用域会 deny 掉队长工具名，同名会摘掉成员自己的收件箱。
+  { name: 'myteam_tell', domain: 'member', role: 'member' },
+  { name: 'myteam_inbox', domain: 'member', role: 'member' },
+  { name: 'myteam_message', domain: 'message', role: 'captain' },
+  { name: 'myteam_messages', domain: 'message', role: 'captain' },
+
   // 团队与名册（7）
   { name: 'myteam_init', domain: 'team', role: 'captain' },
   { name: 'myteam_create_team', domain: 'team', role: 'captain' },

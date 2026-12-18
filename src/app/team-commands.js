@@ -405,17 +405,60 @@ export function createTeamCommands(deps) {
         return fail('INVALID_TRANSITION', `team "${input.teamId}" is already dissolved (TM3: dissolved is terminal)`)
       }
 
+      // 解散前的收尾检查（11 §2 C 的 draining）。两条判据，故意区别对待：
+      //
+      // ① **还有未结束的 attempt → 永远拒**，`force` 也不行。解散后没有人会再推进那个 attempt，
+      //    投影里会留下一条永远 `running` 的任务——"不猜"要求投影说真话，这里不能制造一个永远醒不来的状态。
+      // ② **还有 active 成员 → 默认拒**，`force: true` 才过。停成员是"打断回合"，不是状态转移
+      //    （与 `/myteam_member_stop` 同口径），所以可以强制；强制时把停掉了谁记进事件里。
+      const roster = [...projection.entities.values()]
+        .filter((item) => item.kind === 'member' && item.state === ENTITY_STATE.OK && item.data?.teamId === input.teamId)
+      const memberIds = new Set(roster.map((item) => item.id))
+      const activeMembers = roster.filter((item) => item.data?.status === 'active').map((item) => item.id)
+
+      /** @type {{ taskId: string, attemptId: string, memberId: string }[]} */
+      const openAttempts = []
+      for (const item of projection.entities.values()) {
+        if (item.kind !== 'task' || item.state !== ENTITY_STATE.OK) continue
+        for (const attempt of item.data?.attempts ?? []) {
+          if (!attempt || attempt.outcome !== undefined) continue
+          if (!memberIds.has(attempt.memberId)) continue
+          openAttempts.push({ taskId: item.id, attemptId: attempt.id, memberId: attempt.memberId })
+        }
+      }
+
+      if (openAttempts.length > 0) {
+        const names = openAttempts.map((item) => `${item.taskId}/${item.attemptId}`).join(', ')
+        return fail(
+          'TEAM_BUSY',
+          `team "${input.teamId}" still has ${openAttempts.length} open attempt(s): ${names}. ` +
+            'Dissolving now would leave a task running forever. Revoke them first (myteam_task_revoke) or let them finish; ' +
+            'force does not override this.',
+        )
+      }
+      if (activeMembers.length > 0 && input?.force !== true) {
+        return fail(
+          'TEAM_BUSY',
+          `team "${input.teamId}" still has ${activeMembers.length} active member(s): ${activeMembers.join(', ')}. ` +
+            'Stop them first (/myteam_member_stop) or pass force:true to dissolve and stop them now.',
+        )
+      }
+
       const event = createEvent({
         type: 'team.dissolved',
         actor,
         at: deps.clock.now(),
         entity: { kind: 'team', id: input.teamId },
         revision: record.revision + 1,
-        payload: { reason: input.reason ?? null },
+        payload: {
+          reason: input.reason ?? null,
+          // 只在真的强制时记：普通解散不需要在事件里留个"没人被停"的空字段
+          ...(activeMembers.length > 0 ? { forced: true, stoppedMembers: activeMembers } : {}),
+        },
       })
       const written = await appendOne(projection, event)
       if (!written.ok) return written
-      return ok({ teamId: input.teamId, status: 'dissolved' })
+      return ok({ teamId: input.teamId, status: 'dissolved', stoppedMembers: activeMembers })
     },
   }
 }
