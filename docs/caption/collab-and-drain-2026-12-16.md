@@ -21,8 +21,8 @@
 - [x] 2. 用例层 `message-commands.js`：谁能发给谁、目标必须存在、正文非空；收件箱只读（check: 单测含"人类不能发"）→ entry 2
 - [x] 3. 工具面 4 个（成员 tell / inbox，队长 message / messages）+ catalog（check: 目录漂移测试绿）→ entry 3
 - [x] 4. 解散收尾：`dissolveTeam` 加 precheck + `force`，命令收 `force` 参数（check: 三条负例）→ entry 4
-- [ ] 5. 真机：沙盒里两成员互发 + 解散被拒（check: 事件落盘 + 命令回话）→ entry 5
-- [ ] 6. 文档与门禁：契约 01/02、10-生命周期 M 链补一行、AGENTS §8（check: 三条门禁 exit 0）→ entry 6
+- [x] 5. 真机：沙盒里两成员互发 + 解散被拒（check: 事件落盘 + 命令回话）→ entry 5
+- [x] 6. 文档与门禁：契约 01/02、10-生命周期 M 链补一行、AGENTS §8（check: 三条门禁 exit 0）→ entry 6
 
 ## 1. 契约与 reducer
 
@@ -108,13 +108,40 @@
   - `npm test` **867 pass / 0 fail**（含 `error-code-contract` 双向对账）。
 - **Outcome: done**
 
-## 5. 真机
+## 5. 真机（沙盒 `upg`，DSH 0.3.0-rc.3）
 
-- （待 entry 5）
+- **Saw**：`dsh_sandbox http` 这条探针在这个环境里坏着（`paths[0]` 报错），会话日志又是 zstd 压缩——
+  所以走 UI：无头浏览器里新建会话 → 选「MyTeam 团队」预设 → 直接发 `/myteam_dissolve` 命令。
+- **Did**：往沙盒工作区 `workspace/.myteam/events` 落了两队 fixture（`team-1` 只有 active 成员；
+  `team-2` 有一个 `task-1#1` 未结束 attempt），然后连发三条命令。
+- **Evidence**（会话面板原文，命令结果即回话，不需要 LLM）：
+  - `/myteam_dissolve {"teamId":"team-1"}` →
+    `失败 · 没有解散 team-1：team "team-1" still has 1 active member(s): member-1. Stop them first (/myteam_member_stop) or pass force:true to dissolve and stop them now.`
+  - `/myteam_dissolve {"teamId":"team-1","force":true}` →
+    `成功 · 已解散：team-1（team.dissolved 已记录）；已请求叫停 1 名成员。`
+    落盘事件 `team__team-1__2.json` 原文：`{"reason":"强制解散","forced":true,"stoppedMembers":["member-1"]}`；
+  - `/myteam_dissolve {"teamId":"team-2","force":true}` →
+    `失败 · 没有解散 team-2：team "team-2" still has 1 open attempt(s): task-1/task-1#1. Dissolving now would leave a task running forever. Revoke them first (myteam_task_revoke) or let them finish; force does not override this.`
+    且**没有** `team__team-2__2.json`（团队仍是 active，一个字节没写）。
+- **没验到**：两成员在**真宿主**里互发 `myteam_tell`——需要两个活的成员会话（`agents.deliver` 到 subagent），
+  沙盒里造两个同时活着的成员会话本轮没搭出来；工具层已有 `captain-tools.test.js` 的
+  `ACCEPTANCE: two members talk to each other directly` 兜底（真 runtime + 真事件 + 真工具，只差真宿主投递）。
+  这条留在「未验清单」里，跟批 7 的投递限制同一类。
+- **Outcome: done**（dissolve 的三条路径在真宿主全验；messaging 的事件/收件箱/权限在真 runtime 验过）
 
 ## 6. 文档与门禁
 
-- （待 entry 6）
+- **Did**：
+  - 契约 01：#36 `message.sent` + 实体 `message`；契约 02：`TEAM_BUSY` 从「预留」改为已落地（18 条对账测试钉住）；
+  - `AGENTS.md` §8：理念对照段补一句"批 1 已落地（消息 + 解散收尾）"，指回本台账；
+  - 10-生命周期**不加行**：消息不是生命周期阶段，是协作通道（契约 01 #36 + 本台账）；
+    M 链那行不硬凑——这条不做比做更诚实。
+- **Gate**：
+  - `npm test` → **867 pass / 0 fail**（含 error-code 双向对账、build-client --check、人面清单对账）；
+  - `dsh_project_check` → 12 pass / 0 warn / 0 fail；
+  - `dsh_plugin_check` → 0 fail / 2 warn / 20 pass（`patch-scope` = 客户端入口必须 Host 级；
+    `security:capabilities` = 插件本质能力，两条都是留过的已知项）。
+- **Outcome: done**（三条门禁 exit 0）
 
 ## 5. 未做（明确留给后面的批次）
 

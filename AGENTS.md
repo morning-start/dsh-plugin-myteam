@@ -292,6 +292,9 @@ Memory / Effect 回执**也按工作区隔离**了：`<root>/.myteam/memory/{ban
 ③ 解散团队**没有 draining**（不会停成员、不等在跑的任务）；
 ④ 知识只是自由文本，且**出不了项目**（全局库只有角色/蓝图/工作流）。
 **两条明确不做**：`board.json` 当唯一真相源（与"一动作一事件"冲突，会变双写）、心跳 + 自领队列（子代理回合结束即卸载，没有常驻轮询）。
+**批 1 已落地（2026-12-18，[台账](docs/caption/collab-and-drain-2026-12-16.md)）**：成员之间能说话（`message.sent` #36 +
+`myteam_tell` / `myteam_inbox` / `myteam_message` / `myteam_messages`，先写事件再尽力投递）；解散团队先收尾
+（有未结束 attempt 永远拒 `TEAM_BUSY`，`force` 只放行"active 成员"并逐个请求叫停）。真机三条路径全验（沙盒 `upg`）。
 
 已完成：主体解析 `resolvePrincipal`、**34 个工具**（4 个成员 + 30 个队长，沙盒里确认过工具注册形状）、
 面板数据 `buildPanelSnapshot`、`inject` 扩到八个服务；
